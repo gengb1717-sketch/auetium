@@ -1,0 +1,171 @@
+package com.aetherium.arcana.client.ui;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Кастомная анимированная кнопка в стиле Aetherium Arcana:
+ * плавная подсветка при наведении, градиентная обсидиановая подложка,
+ * цветная полоса статуса слева, бегущий блик и аккуратная типографика.
+ */
+public class ArcaneButton extends Button {
+
+    public enum Style {
+        PRIMARY_GOLD,
+        PRIMARY_ICE,
+        PRIMARY_SLIME,
+        PRIMARY_GRAVITY,
+        PRIMARY_ASH,
+        PRIMARY_CLOUD,
+        SPELL_UNLOCKED,
+        SPELL_AVAILABLE,
+        SPELL_LOCKED,
+        DANGER
+    }
+
+    private Style style = Style.PRIMARY_GOLD;
+    private String rightTag = "";
+    private float hoverAnim = 0.0f;
+    private long lastRenderMs = System.currentTimeMillis();
+
+    public ArcaneButton(int x, int y, int width, int height, Component message, OnPress onPress) {
+        super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
+    }
+
+    public ArcaneButton setStyle(Style style) {
+        this.style = style;
+        return this;
+    }
+
+    public ArcaneButton setRightTag(String tag) {
+        this.rightTag = tag != null ? tag : "";
+        return this;
+    }
+
+    @Override
+    protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+        long now = System.currentTimeMillis();
+        float dt = Math.min(0.05f, (now - lastRenderMs) / 1000.0f);
+        lastRenderMs = now;
+
+        float target = (this.isHoveredOrFocused() && this.active) ? 1.0f : (this.isHoveredOrFocused() ? 0.45f : 0.0f);
+        hoverAnim += (target - hoverAnim) * Math.min(1.0f, dt * 14.0f);
+
+        int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+        float timeSec = (now % 60000L) / 1000.0f;
+
+        int bgTop, bgBot, borderCol, accentCol, textCol;
+        switch (style) {
+            case PRIMARY_ICE -> {
+                bgTop = 0xEE102A42; bgBot = 0xEE0A1829;
+                borderCol = active ? 0xFF5CE1FF : 0xFF284860;
+                accentCol = 0xFF80F0FF;
+                textCol = active ? 0xFFE6FAFF : 0xFF6A8599;
+            }
+            case PRIMARY_SLIME -> {
+                bgTop = 0xEE0D2E1B; bgBot = 0xEE071A10;
+                borderCol = active ? 0xFF39E66B : 0xFF235935;
+                accentCol = 0xFF7BFF98;
+                textCol = active ? 0xFFE3FFEB : 0xFF6A9478;
+            }
+            case PRIMARY_GRAVITY -> {
+                bgTop = 0xEE22103D; bgBot = 0xEE110722;
+                borderCol = active ? 0xFFB96BFF : 0xFF4C2B73;
+                accentCol = 0xFFFFE09E;
+                textCol = active ? 0xFFF5E6FF : 0xFF8C73A8;
+            }
+            case PRIMARY_ASH -> {
+                bgTop = 0xEE291C1B; bgBot = 0xEE161010;
+                borderCol = active ? 0xFFE07A48 : 0xFF593D35;
+                accentCol = 0xFFFFC9A8;
+                textCol = active ? 0xFFFFE8DC : 0xFF917A74;
+            }
+            case PRIMARY_CLOUD -> {
+                bgTop = 0xEE1B2C47; bgBot = 0xEE101A2E;
+                borderCol = active ? 0xFFBCE4FF : 0xFF446388;
+                accentCol = 0xFFFFF0A8;
+                textCol = active ? 0xFFF2FAFF : 0xFF8DA6C4;
+            }
+            case SPELL_UNLOCKED -> {
+                bgTop = 0xEE132C24; bgBot = 0xEE0A1A16;
+                borderCol = 0xFF42C98E;
+                accentCol = 0xFF66F2B0;
+                textCol = 0xFFADFAD6;
+            }
+            case SPELL_AVAILABLE -> {
+                bgTop = 0xEE241736; bgBot = 0xEE140C21;
+                borderCol = active ? 0xFFF0B446 : 0xFF6E518A;
+                accentCol = active ? 0xFFFFD86B : 0xFF9C7DC2;
+                textCol = active ? 0xFFFFF4D6 : 0xFFB0A3C7;
+            }
+            case SPELL_LOCKED -> {
+                bgTop = 0xDD140E1A; bgBot = 0xDD0D0912;
+                borderCol = 0xFF453654;
+                accentCol = 0xFF7D546B;
+                textCol = 0xFF807291;
+            }
+            case DANGER -> {
+                bgTop = 0xEE36121A; bgBot = 0xEE1E090E;
+                borderCol = active ? 0xFFFF5E6E : 0xFF5C2B33;
+                accentCol = 0xFFFF7A85;
+                textCol = active ? 0xFFFFD6DA : 0xFF8C5D64;
+            }
+            default -> { // PRIMARY_GOLD
+                bgTop = 0xEE2B1B12; bgBot = 0xEE190E0A;
+                borderCol = active ? 0xFFE8A438 : 0xFF594430;
+                accentCol = 0xFFFFD466;
+                textCol = active ? 0xFFFFF0CC : 0xFF8C7B6B;
+            }
+        }
+
+        // Подсветка фона при наведении
+        int hiTop = ArcaneUiUtils.lerpColor(bgTop, (0xEE000000 | (accentCol & 0xFFFFFF)), hoverAnim * 0.24f);
+        int hiBorder = ArcaneUiUtils.lerpColor(borderCol, 0xFFFFFFFF, hoverAnim * 0.45f);
+
+        // Тонкое внешнее свечение при наведении
+        if (hoverAnim > 0.05f && active) {
+            int ga = (int) (hoverAnim * 70.0f);
+            gg.fill(x - 1, y - 1, x + w + 1, y + h + 1, (ga << 24) | (accentCol & 0xFFFFFF));
+        }
+
+        gg.fillGradient(x, y, x + w, y + h, hiTop, bgBot);
+        gg.renderOutline(x, y, w, h, hiBorder);
+
+        // Акцентная полоска слева
+        gg.fill(x + 1, y + 1, x + 3, y + h - 1, accentCol);
+
+        // Верхний глянцевый блик
+        int sheenA = (int) (18 + hoverAnim * 36);
+        gg.fill(x + 3, y + 1, x + w - 1, y + 3, (sheenA << 24) | 0xFFFFFF);
+
+        // Лёгкий бегущий блик на активных кнопках при наведении
+        if (active && hoverAnim > 0.25f) {
+            float sweep = (timeSec * 1.15f) % 1.0f;
+            int sx = x + 3 + (int) ((w - 22) * sweep);
+            int sa = (int) (hoverAnim * 48.0f);
+            gg.fill(sx, y + 1, Math.min(x + w - 1, sx + 18), y + h - 1, (sa << 24) | 0xFFFFFF);
+        }
+
+        Font font = Minecraft.getInstance().font;
+        int textY = y + (h - 8) / 2;
+
+        if (!rightTag.isEmpty()) {
+            int tagW = font.width(rightTag);
+            int tagX = x + w - tagW - 5;
+            gg.drawString(font, rightTag, tagX, textY, accentCol, false);
+
+            String label = getMessage().getString();
+            int maxLabelW = (tagX - (x + 6)) - 3;
+            String clipped = font.plainSubstrByWidth(label, Math.max(20, maxLabelW));
+            if (clipped.length() < label.length() && clipped.length() > 1) {
+                clipped = clipped.substring(0, clipped.length() - 1) + "…";
+            }
+            gg.drawString(font, clipped, x + 6, textY, textCol, true);
+        } else {
+            gg.drawCenteredString(font, getMessage(), x + w / 2 + 1, textY, textCol);
+        }
+    }
+}

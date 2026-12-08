@@ -1,0 +1,136 @@
+package com.aetherium.arcana.network;
+
+import com.aetherium.arcana.AetheriumMod;
+import com.aetherium.arcana.client.ClientVfxHooks;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+public record VfxPayload(
+        int vfxType,
+        double x, double y, double z,
+        double dx, double dy, double dz,
+        float scale
+) implements CustomPacketPayload {
+
+    // Fire & General VFX
+    public static final int TYPE_CAST_SIGIL = 0;
+    public static final int TYPE_SOLAR_LANCE = 1;
+    public static final int TYPE_SOLAR_IMPACT = 2;
+    public static final int TYPE_INFERNO_VORTEX = 3;
+    public static final int TYPE_ALTAR_RITUAL = 4;
+    public static final int TYPE_PHOENIX_FAN = 5;
+    public static final int TYPE_SUPERNOVA_RING = 6;
+    public static final int TYPE_BLAZING_DASH = 7;
+    public static final int TYPE_FIRE_PILLAR = 8;
+    public static final int TYPE_METEOR_CALL = 9;
+    public static final int TYPE_METEOR_IMPACT = 10;
+    public static final int TYPE_SOLAR_CROWN_AURA = 11;
+    public static final int TYPE_SOLAR_BEAM = 12;
+
+    // Ice School VFX
+    public static final int TYPE_CAST_SIGIL_ICE = 13;
+    public static final int TYPE_ALTAR_RITUAL_ICE = 14;
+    public static final int TYPE_FROST_SHATTER = 15;
+    public static final int TYPE_ICE_BEAM_TETHER = 16;
+    public static final int TYPE_FROST_BEACON = 17;
+    public static final int TYPE_GLACIAL_BASTION = 18;
+    public static final int TYPE_STALACTITE_PORTAL = 19;
+    public static final int TYPE_STALACTITE_DROP = 20;
+    public static final int TYPE_CRYO_ANCHOR = 21;
+    public static final int TYPE_SHATTER_WAVE = 22;
+    public static final int TYPE_GLACIAL_RIFT = 23;
+    public static final int TYPE_WINTERS_DOMAIN = 24;
+    public static final int TYPE_ICE_SPEAR_DART = 25;
+
+    // Slime School VFX (Epic)
+    public static final int TYPE_CAST_SIGIL_SLIME = 26;
+    public static final int TYPE_ALTAR_RITUAL_SLIME = 27;
+    public static final int TYPE_SLIME_SPLASH = 28;
+    public static final int TYPE_SLIME_GLOB_STEP = 29;
+    public static final int TYPE_SLIME_GLIDE_TRAIL = 30;
+    public static final int TYPE_SLIME_SIPHON_BEAM = 31;
+    public static final int TYPE_SLIME_MIRE = 32;
+    public static final int TYPE_SLIME_TRAMPOLINE = 33;
+    public static final int TYPE_VISCOUS_EMBRACE = 34;
+    public static final int TYPE_GELATINOUS_TITAN = 35;
+
+    // Gravity School VFX (Mythic)
+    public static final int TYPE_CAST_SIGIL_GRAVITY = 36;
+    public static final int TYPE_ALTAR_RITUAL_GRAVITY = 37;
+    public static final int TYPE_GRAV_SHOCKWAVE = 38;     // Космическая ударная волна-кратер
+    public static final int TYPE_GRAV_PULSE_WAVE = 39;    // Летящая волна искажения пространства
+    public static final int TYPE_ZERO_G_DRIFT_TRAIL = 40; // Орбитальный шлейф невесомого полёта
+    public static final int TYPE_GRAV_TETHER_BEAM = 41;   // Гравитационная нить захвата (A->B)
+    public static final int TYPE_ZERO_G_SANCTUARY = 42;   // Космический купол абсолютной невесомости
+    public static final int TYPE_GRAVITY_CRUSH = 43;      // Падающая сверху печать-пресс
+    public static final int TYPE_SATURN_RINGS = 44;       // Наклонные планетные кольца Сатурна с лунами
+    public static final int TYPE_BLACK_HOLE = 45;         // ЧЁРНАЯ ДЫРА (горизонт событий + аккреция + джеты!)
+        public static final int TYPE_SKY_INVERSION = 46;
+
+    // Ash School VFX (Uncommon)
+    public static final int TYPE_CAST_SIGIL_ASH = 47;
+    public static final int TYPE_ALTAR_RITUAL_ASH = 48;
+    public static final int TYPE_ASH_BURST = 49;          // Взрыв пепла и углей
+    public static final int TYPE_CINDER_STREAM = 50;      // Струя пепла Угольной Метки (A->B)
+    public static final int TYPE_ASH_CLOUD = 51;          // Облако дыма (Пепельная Завеса / Удушающий Туман)
+    public static final int TYPE_SMOLDER_BLINK = 52;      // Теневой рывок пеплом (A->B)
+    public static final int TYPE_ASH_DECOY = 53;          // Пепельный фантом-приманка
+    public static final int TYPE_PYROCLASTIC_FALL = 54;   // Грозовая вулканическая туча пеплопада
+    public static final int TYPE_CINDER_PILLAR = 55;      // Столб детонации Угольной Метки
+
+    // Cloud School VFX (Rare)
+    public static final int TYPE_CAST_SIGIL_CLOUD = 56;
+    public static final int TYPE_ALTAR_RITUAL_CLOUD = 57;
+    public static final int TYPE_CUMULUS_STRIKE = 58;
+    public static final int TYPE_CLOUD_IMPACT = 59;
+    public static final int TYPE_LULLABY_CLOUD = 60;
+    public static final int TYPE_NIMBUS_RIDE = 61;
+    public static final int TYPE_THUNDERHEAD = 62;
+    public static final int TYPE_THUNDERHEAD_MOVE = 63;
+    public static final int TYPE_LIGHTNING_STRIKE = 64;
+    public static final int TYPE_SUNBREAK_BLESSING = 65;
+    public static final int TYPE_CLOUD_ANVIL = 66;
+    public static final int TYPE_STARRY_SLUMBER = 67;
+    public static final int TYPE_SUPERCELL_TEMPEST = 68;
+
+    public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
+
+    public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {
+        @Override
+        public VfxPayload decode(ByteBuf buf) {
+            int type = ByteBufCodecs.VAR_INT.decode(buf);
+            double x = buf.readDouble();
+            double y = buf.readDouble();
+            double z = buf.readDouble();
+            double dx = buf.readDouble();
+            double dy = buf.readDouble();
+            double dz = buf.readDouble();
+            float scale = buf.readFloat();
+            return new VfxPayload(type, x, y, z, dx, dy, dz, scale);
+        }
+
+        @Override
+        public void encode(ByteBuf buf, VfxPayload val) {
+            ByteBufCodecs.VAR_INT.encode(buf, val.vfxType);
+            buf.writeDouble(val.x);
+            buf.writeDouble(val.y);
+            buf.writeDouble(val.z);
+            buf.writeDouble(val.dx);
+            buf.writeDouble(val.dy);
+            buf.writeDouble(val.dz);
+            buf.writeFloat(val.scale);
+        }
+    };
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public static void handle(VfxPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ClientVfxHooks.handlePacket(payload));
+    }
+}

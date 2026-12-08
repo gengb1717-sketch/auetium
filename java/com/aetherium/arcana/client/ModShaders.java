@@ -1,0 +1,86 @@
+package com.aetherium.arcana.client;
+
+import com.aetherium.arcana.AetheriumMod;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+
+import java.io.IOException;
+
+@EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public class ModShaders {
+
+    public static ShaderInstance FIRE_PLASMA;
+    public static ShaderInstance FROST_CRYSTAL;
+    public static ShaderInstance ASH_SMOKE;
+    public static ShaderInstance SLIME_GEL;
+    public static ShaderInstance GRAVITY_WARP;
+    public static ShaderInstance EVENT_HORIZON;
+    public static ShaderInstance CLOUD_FLUFF;
+    public static ShaderInstance STORM_BOLT;
+    public static ShaderInstance SUN_RAYS;
+    public static ShaderInstance MAGIC_RING;
+    public static ShaderInstance EMBER_GLOW;
+
+    @SubscribeEvent
+    public static void onRegisterShaders(RegisterShadersEvent event) throws IOException {
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_fire_plasma"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> FIRE_PLASMA = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_frost_crystal"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> FROST_CRYSTAL = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_ash_smoke"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> ASH_SMOKE = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_slime_gel"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> SLIME_GEL = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_gravity_warp"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> GRAVITY_WARP = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_event_horizon"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> EVENT_HORIZON = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_cloud_fluff"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> CLOUD_FLUFF = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_storm_bolt"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> STORM_BOLT = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_sun_rays"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> SUN_RAYS = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> MAGIC_RING = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_ember_glow"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> EMBER_GLOW = shader
+        );
+    }
+}
