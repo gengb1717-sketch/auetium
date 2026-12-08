@@ -17,24 +17,27 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Уникальные мифические механики Школы Пустоты:
+ * Уникальные мифические механики Школы Пустоты (v0.11.1 — CME-safe + Измерение Пустоты):
  * 1. Эрозия Пустоты (Void Erosion, 1..4 стака): усиливает урон Пустоты на +18% за стак (до +72%)
- *    и может быть поглощена лучом «Стирания» для сокрушительной казни.
- * 2. Изгнание в Бездну (Dimensional Exile): стирает врага из реальности в чёрном коконе разлома
- *    (отключает ИИ и делает невидимым), а при возвращении взрывает реальность истинным уроном!
- * 3. Зеркало Ничто (Null Mirror): снижает входящий урон на 50% и отражает 150% урона обратно
- *    в атакующего лучом разрыва пространства + 2 стака Эрозии!
- * 4. Фазовый Сдвиг (Phase): краткая полная неуязвимость при телепортации сквозь Ничто.
+ *    и поглощается лучом «Стирания» для сокрушительной казни.
+ * 2. Изгнание в Бездну (Dimensional Exile): стирает врага из реальности в хрустально-чёрном коконе
+ *    и взрывает реальность истинным уроном при возвращении.
+ * 3. Зеркало Ничто (Null Mirror): -50% входящего урона + отражение 150% урона лучом разрыва!
+ * 4. Измерение Пустоты (Void Realm): карманное измерение — полная неуязвимость, сброс агра мобов,
+ *    защита от падения и бесшовный выход через портал в выбранной точке!
  */
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class VoidManager {
@@ -42,7 +45,9 @@ public class VoidManager {
     private static final Map<UUID, ErosionEntry> EROSION = new HashMap<>();
     private static final Map<UUID, ExileEntry> EXILED = new HashMap<>();
     private static final Map<UUID, MirrorEntry> MIRRORS = new HashMap<>();
+    private static final Map<UUID, RealmEntry> VOID_REALM = new HashMap<>();
     private static final Map<UUID, Integer> PHASE_INVULN = new HashMap<>();
+    private static final Map<UUID, Integer> FALL_SAFE = new HashMap<>();
     private static final Map<UUID, Integer> REFLECT_CD = new HashMap<>();
 
     private static class ErosionEntry {
@@ -91,6 +96,18 @@ public class VoidManager {
         }
     }
 
+    private static class RealmEntry {
+        final ServerLevel level;
+        final LivingEntity entity;
+        int ticksLeft;
+
+        RealmEntry(ServerLevel level, LivingEntity entity, int ticksLeft) {
+            this.level = level;
+            this.entity = entity;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+
     public static int getErosionStacks(LivingEntity entity) {
         ErosionEntry e = EROSION.get(entity.getUUID());
         return e != null ? e.stacks : 0;
@@ -98,6 +115,32 @@ public class VoidManager {
 
     public static boolean isExiled(LivingEntity entity) {
         return EXILED.containsKey(entity.getUUID());
+    }
+
+    public static boolean isInVoidRealm(LivingEntity entity) {
+        return VOID_REALM.containsKey(entity.getUUID());
+    }
+
+    public static void enterVoidRealm(ServerLevel level, LivingEntity entity, int durationTicks) {
+        if (!entity.isAlive() || durationTicks <= 0) return;
+        VOID_REALM.put(entity.getUUID(), new RealmEntry(level, entity, durationTicks));
+        FALL_SAFE.merge(entity.getUUID(), durationTicks + 80, Math::max);
+        // Сбрасываем агро всех ближайших мобов — маг исчез в другом измерении!
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, entity.getBoundingBox().inflate(24.0))) {
+            if (mob.getTarget() != null && mob.getTarget().getUUID().equals(entity.getUUID())) {
+                mob.setTarget(null);
+            }
+        }
+        sync(level, entity);
+    }
+
+    public static void exitVoidRealm(ServerLevel level, LivingEntity entity) {
+        RealmEntry rem = VOID_REALM.remove(entity.getUUID());
+        FALL_SAFE.merge(entity.getUUID(), 60, Math::max);
+        entity.removeEffect(MobEffects.INVISIBILITY);
+        if (rem != null) {
+            sync(level, entity);
+        }
     }
 
     public static void addErosion(ServerLevel level, LivingEntity entity, int addStacks, int durationTicks) {
@@ -173,7 +216,7 @@ public class VoidManager {
             entry.level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.15f, 0.72f);
             entry.level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95f, 1.25f);
             PacketDistributor.sendToPlayersNear(entry.level, null, pos.x, pos.y, pos.z, 112.0,
-                    new VfxPayload(VfxPayload.TYPE_VOID_BURST, pos.x, pos.y, pos.z, 1, 1, 0, 2.2f));
+                    new VfxPayload(VfxPayload.TYPE_VOID_BURST, pos.x, pos.y, pos.z, 1, 1, 0, 2.35f));
 
             ServerPlayer caster = entry.level.getServer().getPlayerList().getPlayer(entry.casterId);
             float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
@@ -186,8 +229,7 @@ public class VoidManager {
             if (caster != null) {
                 WizardProgressionManager.grantCombatXp(caster, "dimensional_exile", entity, wasAlive && !entity.isAlive(), 4);
             }
-            // Возврат из Бездны также ранит стоящих рядом врагов разрывом пространства
-            for (LivingEntity near : entry.level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(3.2),
+            for (LivingEntity near : entry.level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(3.4),
                     e -> e.isAlive() && !e.getUUID().equals(entry.casterId) && !e.getUUID().equals(entity.getUUID()))) {
                 near.hurt(entry.level.damageSources().magic(), 5.5f * mult);
                 addErosion(entry.level, near, 1, 100);
@@ -199,31 +241,33 @@ public class VoidManager {
         ErosionEntry er = EROSION.get(entity.getUUID());
         ExileEntry ex = EXILED.get(entity.getUUID());
         MirrorEntry mi = MIRRORS.get(entity.getUUID());
+        RealmEntry rl = VOID_REALM.get(entity.getUUID());
         PacketDistributor.sendToPlayersNear(level, null, entity.getX(), entity.getY(), entity.getZ(), 96.0,
                 new VoidStatusSyncPayload(entity.getId(),
                         er != null ? er.stacks : 0,
                         er != null ? er.ticksLeft : 0,
                         ex != null ? ex.ticksLeft : 0,
-                        mi != null ? mi.ticksLeft : 0));
+                        mi != null ? mi.ticksLeft : 0,
+                        rl != null ? rl.ticksLeft : 0));
     }
 
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity entity = event.getEntity();
 
-        // 1. Фазовый Сдвиг: полная неуязвимость при переносе сквозь Пустоту
-        if (PHASE_INVULN.containsKey(entity.getUUID())) {
+        // 1. В Измерении Пустоты или Фазовом Сдвиге — полная неуязвимость!
+        if (VOID_REALM.containsKey(entity.getUUID()) || PHASE_INVULN.containsKey(entity.getUUID())) {
             event.setCanceled(true);
             return;
         }
 
-        // 2. Изгнанный враг временно вне реальности (не получает обычный спам-урон до возврата)
+        // 2. Изгнанный враг временно вне реальности
         if (EXILED.containsKey(entity.getUUID())) {
             event.setCanceled(true);
             return;
         }
 
-        // 3. Зеркало Ничто: -50% урона + отражение 150% урона лучом разрыва в атакующего!
+        // 3. Зеркало Ничто: -50% урона + отражение 150% урона лучом разрыва!
         MirrorEntry mirror = MIRRORS.get(entity.getUUID());
         if (mirror != null && event.getAmount() > 0.25f) {
             float rawIncoming = event.getAmount();
@@ -238,7 +282,7 @@ public class VoidManager {
                 Vec3 from = entity.position().add(0, entity.getBbHeight() * 0.55, 0);
                 Vec3 to = livingAttacker.position().add(0, livingAttacker.getBbHeight() * 0.55, 0);
                 PacketDistributor.sendToPlayersNear(mirror.level, null, from.x, from.y, from.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_VOID_BEAM, from.x, from.y, from.z, to.x, to.y, to.z, 0.75f));
+                        new VfxPayload(VfxPayload.TYPE_VOID_BEAM, from.x, from.y, from.z, to.x, to.y, to.z, 0.85f));
 
                 float reflectDmg = Math.max(5.0f, Math.min(28.0f, rawIncoming * 1.50f));
                 boolean wasAlive = livingAttacker.isAlive();
@@ -252,38 +296,34 @@ public class VoidManager {
     }
 
     @SubscribeEvent
+    public static void onLivingFall(LivingFallEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (VOID_REALM.containsKey(entity.getUUID()) || FALL_SAFE.containsKey(entity.getUUID())) {
+            event.setDamageMultiplier(0.0f);
+            event.setDistance(0.0f);
+        }
+    }
+
+    @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         LivingEntity entity = event.getEntity();
         ErosionEntry er = EROSION.remove(entity.getUUID());
         ExileEntry ex = EXILED.remove(entity.getUUID());
         MirrorEntry mi = MIRRORS.remove(entity.getUUID());
+        RealmEntry rl = VOID_REALM.remove(entity.getUUID());
         PHASE_INVULN.remove(entity.getUUID());
+        FALL_SAFE.remove(entity.getUUID());
         REFLECT_CD.remove(entity.getUUID());
         if (ex != null) releaseExile(ex, false);
-        ServerLevel lvl = er != null ? er.level : (ex != null ? ex.level : (mi != null ? mi.level : null));
+        ServerLevel lvl = er != null ? er.level : (ex != null ? ex.level : (mi != null ? mi.level : (rl != null ? rl.level : null)));
         if (lvl != null) sync(lvl, entity);
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (!PHASE_INVULN.isEmpty()) {
-            Iterator<Map.Entry<UUID, Integer>> pit = PHASE_INVULN.entrySet().iterator();
-            while (pit.hasNext()) {
-                Map.Entry<UUID, Integer> en = pit.next();
-                int v = en.getValue() - 1;
-                if (v <= 0) pit.remove();
-                else en.setValue(v);
-            }
-        }
-        if (!REFLECT_CD.isEmpty()) {
-            Iterator<Map.Entry<UUID, Integer>> rit = REFLECT_CD.entrySet().iterator();
-            while (rit.hasNext()) {
-                Map.Entry<UUID, Integer> en = rit.next();
-                int v = en.getValue() - 1;
-                if (v <= 0) rit.remove();
-                else en.setValue(v);
-            }
-        }
+        tickCountdownMap(PHASE_INVULN);
+        tickCountdownMap(FALL_SAFE);
+        tickCountdownMap(REFLECT_CD);
 
         if (!EROSION.isEmpty()) {
             Iterator<Map.Entry<UUID, ErosionEntry>> it = EROSION.entrySet().iterator();
@@ -303,20 +343,25 @@ public class VoidManager {
             }
         }
 
+        // CME-безопасный цикл EXILED: сначала собираем завершившихся, потом взрываем вне итератора!
         if (!EXILED.isEmpty()) {
+            List<ExileEntry> toRelease = null;
+            List<ExileEntry> toCancel = null;
             Iterator<Map.Entry<UUID, ExileEntry>> it = EXILED.entrySet().iterator();
             while (it.hasNext()) {
                 ExileEntry ex = it.next().getValue();
                 LivingEntity ent = ex.entity;
                 if (!ent.isAlive() || ent.isRemoved()) {
                     it.remove();
-                    releaseExile(ex, false);
+                    if (toCancel == null) toCancel = new ArrayList<>();
+                    toCancel.add(ex);
                     continue;
                 }
                 ex.ticksLeft--;
                 if (ex.ticksLeft <= 0) {
                     it.remove();
-                    releaseExile(ex, true);
+                    if (toRelease == null) toRelease = new ArrayList<>();
+                    toRelease.add(ex);
                     continue;
                 }
                 ent.setDeltaMovement(Vec3.ZERO);
@@ -325,6 +370,12 @@ public class VoidManager {
                     ent.setPos(ex.anchorX, ex.anchorY, ex.anchorZ);
                 }
                 if (ex.ticksLeft % 15 == 0) sync(ex.level, ent);
+            }
+            if (toCancel != null) {
+                for (ExileEntry ex : toCancel) releaseExile(ex, false);
+            }
+            if (toRelease != null) {
+                for (ExileEntry ex : toRelease) releaseExile(ex, true);
             }
         }
 
@@ -344,6 +395,35 @@ public class VoidManager {
                     sync(m.level, m.entity);
                 }
             }
+        }
+
+        if (!VOID_REALM.isEmpty()) {
+            Iterator<Map.Entry<UUID, RealmEntry>> it = VOID_REALM.entrySet().iterator();
+            while (it.hasNext()) {
+                RealmEntry r = it.next().getValue();
+                if (!r.entity.isAlive() || r.entity.isRemoved()) {
+                    it.remove();
+                    continue;
+                }
+                r.ticksLeft--;
+                if (r.ticksLeft <= 0) {
+                    it.remove();
+                    sync(r.level, r.entity);
+                } else if (r.ticksLeft % 10 == 0) {
+                    sync(r.level, r.entity);
+                }
+            }
+        }
+    }
+
+    private static void tickCountdownMap(Map<UUID, Integer> map) {
+        if (map.isEmpty()) return;
+        Iterator<Map.Entry<UUID, Integer>> it = map.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Integer> en = it.next();
+            int v = en.getValue() - 1;
+            if (v <= 0) it.remove();
+            else en.setValue(v);
         }
     }
 }

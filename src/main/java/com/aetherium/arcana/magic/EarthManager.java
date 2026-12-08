@@ -21,7 +21,9 @@ import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
@@ -196,6 +198,7 @@ public class EarthManager {
         }
 
         if (!AEGIS.isEmpty()) {
+            List<TimedEntry> expired = null;
             Iterator<Map.Entry<UUID, TimedEntry>> it = AEGIS.entrySet().iterator();
             while (it.hasNext()) {
                 TimedEntry t = it.next().getValue();
@@ -207,10 +210,14 @@ public class EarthManager {
                 if (t.ticksLeft <= 0) {
                     it.remove();
                     sync(t.level, t.entity);
-                    triggerAegisShatter(t.level, t.entity, true);
+                    if (expired == null) expired = new ArrayList<>();
+                    expired.add(t);
                 } else if (t.ticksLeft % 20 == 0) {
                     sync(t.level, t.entity);
                 }
+            }
+            if (expired != null) {
+                for (TimedEntry t : expired) triggerAegisShatter(t.level, t.entity, true);
             }
         }
 

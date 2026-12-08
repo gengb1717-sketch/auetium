@@ -21,7 +21,9 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
@@ -196,6 +198,7 @@ public class AshManager {
         }
 
         if (!REBIRTHS.isEmpty()) {
+            List<RebirthEntry> expired = null;
             Iterator<Map.Entry<UUID, RebirthEntry>> rit = REBIRTHS.entrySet().iterator();
             while (rit.hasNext()) {
                 RebirthEntry r = rit.next().getValue();
@@ -207,11 +210,14 @@ public class AshManager {
                 if (r.ticksLeft <= 0) {
                     rit.remove();
                     sync(r.level, r.player);
-                    // Если смертельного удара не было — выпускаем финальную волну углей!
-                    triggerRebirthBurst(r.level, r.player, false);
+                    if (expired == null) expired = new ArrayList<>();
+                    expired.add(r);
                 } else if (r.ticksLeft % 20 == 0) {
                     sync(r.level, r.player);
                 }
+            }
+            if (expired != null) {
+                for (RebirthEntry r : expired) triggerRebirthBurst(r.level, r.player, false);
             }
         }
     }

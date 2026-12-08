@@ -2,6 +2,8 @@ package com.aetherium.arcana.magic;
 
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.network.VfxPayload;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -27,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -35,6 +38,11 @@ import java.util.UUID;
 public class SpellManager {
 
     private static final List<ActiveSpellInstance> ACTIVE = new ArrayList<>();
+    private static final List<ActiveSpellInstance> PENDING_ADD = new ArrayList<>();
+
+    private static void scheduleTask(ActiveSpellInstance task) {
+        PENDING_ADD.add(task);
+    }
     private static int nextCloudVfxId = 1;
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
@@ -636,21 +644,31 @@ public class SpellManager {
                         new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, start.x, start.y, start.z, end.x, end.y, end.z, 1.0f));
             }
             case VOID_BLINK -> {
-                Vec3 fromPos = player.position();
-                Vec3 dest = findSafeBlinkTarget(level, player, 11.0);
-                VoidManager.grantPhaseInvuln(player, 20);
-                player.teleportTo(dest.x, dest.y, dest.z);
+                Vec3 flat = flatDirection(look);
+                Vec3 entryPortalPos = player.position().add(flat.scale(1.65)).add(0, 1.45, 0);
+
+                // Открываем величественные Врата в Измерение Пустоты прямо перед магом и шагаем внутрь!
+                VoidManager.enterVoidRealm(level, player, 80);
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 84, 3, false, false));
+                player.addEffect(new MobEffectInstance(MobEffects.JUMP, 84, 2, false, false));
+                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 96, 0, false, false));
+                player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 84, 0, false, false));
+
+                // Плавный шаг внутрь портала
+                player.setDeltaMovement(flat.x * 0.95, 0.24, flat.z * 0.95);
                 player.fallDistance = 0.0f;
-                player.setDeltaMovement(look.scale(0.28));
                 player.hurtMarked = true;
 
-                level.playSound(null, fromPos.x, fromPos.y + 1.0, fromPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 0.72f);
-                level.playSound(null, dest.x, dest.y + 1.0, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.1f, 1.35f);
-                ACTIVE.add(new VoidBlinkCollapseTask(level, player.getUUID(), fromPos));
-                PacketDistributor.sendToPlayersNear(level, null, dest.x, dest.y + 1.0, dest.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_VOID_BLINK_PORTALS,
-                                fromPos.x, fromPos.y + 1.0, fromPos.z,
-                                dest.x, dest.y + 1.0, dest.z, 1.0f));
+                level.playSound(null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.65f, 1.45f);
+                level.playSound(null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.25f, 0.68f);
+
+                // Спавним величественный 3D-портал входа (scale=1.0)
+                PacketDistributor.sendToPlayersNear(level, null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_PORTAL_GATE,
+                                entryPortalPos.x, entryPortalPos.y, entryPortalPos.z,
+                                flat.x, 42, flat.z, 1.0f));
+
+                scheduleTask(new VoidDimensionWalkTask(level, player.getUUID(), entryPortalPos));
             }
             case DIMENSIONAL_EXILE -> {
                 Vec3 target = raycastGround(level, player, 18.0);
@@ -930,12 +948,20 @@ public class SpellManager {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        if (!PENDING_ADD.isEmpty()) {
+            ACTIVE.addAll(PENDING_ADD);
+            PENDING_ADD.clear();
+        }
         if (ACTIVE.isEmpty()) return;
         Iterator<ActiveSpellInstance> it = ACTIVE.iterator();
         while (it.hasNext()) {
             if (!it.next().tick()) {
                 it.remove();
             }
+        }
+        if (!PENDING_ADD.isEmpty()) {
+            ACTIVE.addAll(PENDING_ADD);
+            PENDING_ADD.clear();
         }
     }
 
@@ -3960,46 +3986,149 @@ public class SpellManager {
         }
     }
 
-    private static class VoidBlinkCollapseTask implements ActiveSpellInstance {
+    /**
+     * «Путь сквозь Пустоту»:
+     * - Игрок входит в Измерение Пустоты через высокий 3D-портал (полная неуязвимость, сброс агра,
+     *   ускоренное парение и звёздное небо Пустоты вокруг).
+     * - Входной портал через 0.7 сек. схлопывается за спиной, разрывая оставшихся там врагов!
+     * - В любой момент после 0.4 сек. нажмите [Shift] (или дождитесь окончания 4.0 сек.) —
+     *   прямо перед вами разрывается 2-й величественный портал выхода с волной разрезов Пустоты!
+     */
+    private static class VoidDimensionWalkTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 portalPos;
+        private final Vec3 entryPortalPos;
         private int age = 0;
+        private boolean entryImploded = false;
+        private static final int MAX_DURATION = 80;
 
-        VoidBlinkCollapseTask(ServerLevel level, UUID casterId, Vec3 portalPos) {
+        VoidDimensionWalkTask(ServerLevel level, UUID casterId, Vec3 entryPortalPos) {
             this.level = level;
             this.casterId = casterId;
-            this.portalPos = portalPos;
+            this.entryPortalPos = entryPortalPos;
         }
 
         @Override
         public boolean tick() {
             age++;
-            // Первые 8 тиков входной портал слегка подтягивает преследователей к себе
-            if (age <= 8 && age % 2 == 0) {
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(portalPos, portalPos).inflate(4.8, 3.0, 4.8),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    Vec3 pull = portalPos.subtract(e.position());
-                    if (pull.lengthSqr() > 0.25) {
-                        e.setDeltaMovement(e.getDeltaMovement().scale(0.5).add(pull.normalize().scale(0.32)));
-                        e.hurtMarked = true;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+
+            // 1. Входной портал за спиной подтягивает врагов и схлопывается на 14-м тике!
+            if (!entryImploded) {
+                if (age <= 12 && age % 3 == 0) {
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(entryPortalPos, entryPortalPos).inflate(4.8, 3.2, 4.8),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                        Vec3 pull = entryPortalPos.subtract(e.position());
+                        if (pull.lengthSqr() > 0.25) {
+                            e.setDeltaMovement(e.getDeltaMovement().scale(0.55).add(pull.normalize().scale(0.30)));
+                            e.hurtMarked = true;
+                        }
+                    }
+                }
+                if (age >= 14) {
+                    entryImploded = true;
+                    level.playSound(null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z,
+                            SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95f, 1.35f);
+                    PacketDistributor.sendToPlayersNear(level, null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_VOID_BURST, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, 1, 1, 0, 2.0f));
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(entryPortalPos, entryPortalPos).inflate(4.2, 3.2, 4.2),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                        if (e.position().distanceTo(entryPortalPos) <= 4.5) {
+                            dealVoidMagicDamage(level, casterId, e, 7.5f, 2, false, false, "void_blink", 2);
+                        }
                     }
                 }
             }
-            // Тик 10: входной портал за спиной схлопывается взрывом Пустоты!
-            if (age == 10) {
-                level.playSound(null, portalPos.x, portalPos.y + 1.0, portalPos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.05f, 1.35f);
-                PacketDistributor.sendToPlayersNear(level, null, portalPos.x, portalPos.y + 1.0, portalPos.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, portalPos.x, portalPos.y + 1.0, portalPos.z, 1, 1, 0, 2.15f));
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(portalPos, portalPos).inflate(4.4, 3.2, 4.4),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    if (e.position().distanceTo(portalPos) <= 4.6) {
-                        dealVoidMagicDamage(level, casterId, e, 9.5f, 2, false, false, "void_blink", 3);
-                    }
-                }
+
+            if (caster == null || !caster.isAlive() || caster.isRemoved()) {
                 return false;
             }
-            return age < 12;
+
+            // Поддерживаем парение и сброс урона от падения в Измерении Пустоты
+            caster.fallDistance = 0.0f;
+            if (!caster.onGround() && !caster.isShiftKeyDown()) {
+                // Мягкое эфирное скольжение по направлению взгляда, когда игрок в прыжке!
+                Vec3 look = caster.getLookAngle().normalize();
+                Vec3 curV = caster.getDeltaMovement();
+                double targetVy = Math.max(-0.18, Math.min(0.34, look.y * 0.48 + 0.03));
+                caster.setDeltaMovement(
+                        curV.x * 0.86 + look.x * 0.14,
+                        curV.y * 0.65 + targetVy * 0.35,
+                        curV.z * 0.86 + look.z * 0.14
+                );
+                caster.hurtMarked = true;
+            }
+
+            // Показываем элегантный таймер Измерения Пустоты в ActionBar
+            if (age % 4 == 1 && age < MAX_DURATION) {
+                String sec = String.format(Locale.ROOT, "%.1f", (MAX_DURATION - age) / 20.0f);
+                caster.displayClientMessage(
+                        Component.literal("✦ Измерение Пустоты — [Shift] выйти через портал (" + sec + "с)")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE), true);
+            }
+
+            // Выход через 2-й Портал Пустоты: по [Shift] (после 0.4с) или по истечении 4.0 сек.!
+            boolean wantsExit = (age >= 8 && caster.isShiftKeyDown()) || age >= MAX_DURATION || !VoidManager.isInVoidRealm(caster);
+            if (wantsExit) {
+                emergeThroughExitPortal(caster);
+                return false;
+            }
+            return true;
+        }
+
+        private void emergeThroughExitPortal(ServerPlayer caster) {
+            VoidManager.exitVoidRealm(level, caster);
+            VoidManager.grantPhaseInvuln(caster, 12);
+
+            Vec3 look = caster.getLookAngle().normalize();
+            Vec3 flat = flatDirection(look);
+            Vec3 exitPortalPos = caster.position().add(0, 1.45, 0);
+
+            // Грациозный шаг вперёд из открывшегося Портала Выхода!
+            Vec3 stepOut = findSafeBlinkTarget(level, caster, 2.2);
+            if (stepOut.distanceTo(caster.position()) <= 3.0) {
+                caster.teleportTo(stepOut.x, stepOut.y, stepOut.z);
+            }
+            caster.setDeltaMovement(flat.x * 0.55, 0.20, flat.z * 0.55);
+            caster.fallDistance = 0.0f;
+            caster.hurtMarked = true;
+
+            caster.displayClientMessage(Component.literal("✦ Выход из Измерения Пустоты!").withStyle(ChatFormatting.AQUA), true);
+
+            level.playSound(null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.85f, 1.25f);
+            level.playSound(null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.25f, 1.15f);
+            level.playSound(null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.45f);
+
+            // Величественный Портал Выхода (scale = 1.35f) + взрыв Пустоты!
+            PacketDistributor.sendToPlayersNear(level, null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 128.0,
+                    new VfxPayload(VfxPayload.TYPE_VOID_PORTAL_GATE,
+                            exitPortalPos.x, exitPortalPos.y, exitPortalPos.z,
+                            flat.x, 44, flat.z, 1.35f));
+            PacketDistributor.sendToPlayersNear(level, null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 128.0,
+                    new VfxPayload(VfxPayload.TYPE_VOID_BURST, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 1, 1, 0, 2.75f));
+
+            // 2 перекрёстных 3D-разреза пространства при выходе из портала!
+            Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
+            Vec3 s1 = exitPortalPos.subtract(right.scale(4.2)).add(0, -0.6, 0);
+            Vec3 e1 = exitPortalPos.add(right.scale(4.2)).add(0, 1.2, 0);
+            Vec3 s2 = exitPortalPos.subtract(right.scale(4.2)).add(0, 1.2, 0);
+            Vec3 e2 = exitPortalPos.add(right.scale(4.2)).add(0, -0.6, 0);
+            PacketDistributor.sendToPlayersNear(level, null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 112.0,
+                    new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, s1.x, s1.y, s1.z, e1.x, e1.y, e1.z, 1.05f));
+            PacketDistributor.sendToPlayersNear(level, null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 112.0,
+                    new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, s2.x, s2.y, s2.z, e2.x, e2.y, e2.z, 1.05f));
+
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(exitPortalPos, exitPortalPos).inflate(4.8, 3.5, 4.8),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                if (e.position().distanceTo(exitPortalPos) <= 5.0) {
+                    dealVoidMagicDamage(level, casterId, e, 10.5f, 2, false, false, "void_blink", 4);
+                    Vec3 out = e.position().subtract(exitPortalPos);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? flat : h.normalize();
+                    e.setDeltaMovement(h.x * 0.85, 0.42, h.z * 0.85);
+                    e.hurtMarked = true;
+                }
+            }
         }
     }
 
@@ -4115,7 +4244,7 @@ public class SpellManager {
                 PacketDistributor.sendToPlayersNear(level, null, mid.x, mid.y, mid.z, 128.0,
                         new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, s.x, s.y, s.z, e.x, e.y, e.z, 1.35f));
 
-                ACTIVE.add(new RiftSlashTask(level, casterId, s, e));
+                scheduleTask(new RiftSlashTask(level, casterId, s, e));
             }
 
             // Финал на 116 тике: все разломы схлопываются разом!

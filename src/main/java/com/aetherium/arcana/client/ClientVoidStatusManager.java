@@ -29,22 +29,24 @@ public class ClientVoidStatusManager {
         public int erosionTicks;
         public int exileTicks;
         public int mirrorTicks;
+        public int realmTicks;
 
-        VoidClientEntry(int entityId, int erosionStacks, int erosionTicks, int exileTicks, int mirrorTicks) {
+        VoidClientEntry(int entityId, int erosionStacks, int erosionTicks, int exileTicks, int mirrorTicks, int realmTicks) {
             this.entityId = entityId;
             this.erosionStacks = erosionStacks;
             this.erosionTicks = erosionTicks;
             this.exileTicks = exileTicks;
             this.mirrorTicks = mirrorTicks;
+            this.realmTicks = realmTicks;
         }
     }
 
     public static void handleSync(VoidStatusSyncPayload p) {
-        if (p.erosionTicks() <= 0 && p.exileTicks() <= 0 && p.mirrorTicks() <= 0) {
+        if (p.erosionTicks() <= 0 && p.exileTicks() <= 0 && p.mirrorTicks() <= 0 && p.realmTicks() <= 0) {
             ENTRIES.remove(p.entityId());
         } else {
             ENTRIES.put(p.entityId(), new VoidClientEntry(
-                    p.entityId(), p.erosionStacks(), p.erosionTicks(), p.exileTicks(), p.mirrorTicks()));
+                    p.entityId(), p.erosionStacks(), p.erosionTicks(), p.exileTicks(), p.mirrorTicks(), p.realmTicks()));
         }
     }
 
@@ -69,8 +71,9 @@ public class ClientVoidStatusManager {
             else e.erosionStacks = 0;
             if (e.exileTicks > 0) e.exileTicks--;
             if (e.mirrorTicks > 0) e.mirrorTicks--;
+            if (e.realmTicks > 0) e.realmTicks--;
             Entity ent = mc.level.getEntity(e.entityId);
-            if ((e.erosionTicks <= 0 && e.exileTicks <= 0 && e.mirrorTicks <= 0)
+            if ((e.erosionTicks <= 0 && e.exileTicks <= 0 && e.mirrorTicks <= 0 && e.realmTicks <= 0)
                     || !(ent instanceof LivingEntity living) || !living.isAlive()) {
                 it.remove();
                 continue;
@@ -80,14 +83,25 @@ public class ClientVoidStatusManager {
                 double rad = Math.max(0.45, living.getBbWidth() * 0.72);
                 Vec3 sp = living.position().add(Math.cos(ang) * rad, living.getBbHeight() * 0.55, Math.sin(ang) * rad);
                 boolean cyan = (tickCounter / 5) % 3 == 0;
-                VfxEngine.spawnEmber(sp, new Vec3(0, 0.04, 0), 0.10f, 16,
-                        cyan ? 0.34f : 1.00f, cyan ? 0.96f : 0.18f, cyan ? 1.00f : 0.56f);
+                VfxEngine.spawnEmber(sp, new Vec3(0, 0.04, 0), 0.11f, 16,
+                        cyan ? 0.36f : 1.00f, cyan ? 0.96f : 0.22f, cyan ? 1.00f : 0.62f);
             }
             if (e.exileTicks > 0 && tickCounter % 3 == 0) {
                 double ang = (tickCounter * 1.1 + e.entityId) % (Math.PI * 2.0);
                 Vec3 sp = living.position().add(Math.cos(ang) * 0.85, living.getBbHeight() * 0.5, Math.sin(ang) * 0.85);
-                VfxEngine.spawnEmber(sp, new Vec3(-Math.cos(ang) * 0.06, 0.02, -Math.sin(ang) * 0.06),
-                        0.12f, 14, 1.00f, 0.16f, 0.54f);
+                VfxEngine.spawnEmber(sp, new Vec3(-Math.cos(ang) * 0.06, 0.03, -Math.sin(ang) * 0.06),
+                        0.12f, 14, 1.00f, 0.20f, 0.60f);
+            }
+            if (e.realmTicks > 0 && tickCounter % 2 == 0) {
+                // Звёздная пыль Измерения Пустоты и следы шагов
+                for (int k = 0; k < 2; k++) {
+                    double ang = (tickCounter * 0.65 + k * 3.14 + e.entityId) % (Math.PI * 2.0);
+                    double rad = 1.6 + (tickCounter % 7) * 0.75;
+                    Vec3 sp = living.position().add(Math.cos(ang) * rad, 0.3 + ((tickCounter + k * 5) % 10) * 0.35, Math.sin(ang) * rad);
+                    boolean cyan = (k == 0);
+                    VfxEngine.spawnEmber(sp, new Vec3(0, 0.045, 0), 0.13f, 22,
+                            cyan ? 0.36f : 1.00f, cyan ? 0.96f : 0.22f, cyan ? 1.00f : 0.62f);
+                }
             }
         }
     }

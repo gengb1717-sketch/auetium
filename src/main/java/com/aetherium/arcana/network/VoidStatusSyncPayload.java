@@ -8,7 +8,9 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record VoidStatusSyncPayload(int entityId, int erosionStacks, int erosionTicks, int exileTicks, int mirrorTicks) implements CustomPacketPayload {
+public record VoidStatusSyncPayload(
+        int entityId, int erosionStacks, int erosionTicks, int exileTicks, int mirrorTicks, int realmTicks
+) implements CustomPacketPayload {
 
     public static final Type<VoidStatusSyncPayload> TYPE = new Type<>(AetheriumMod.id("void_status_sync"));
 
@@ -18,6 +20,7 @@ public record VoidStatusSyncPayload(int entityId, int erosionStacks, int erosion
             ByteBufCodecs.VAR_INT, VoidStatusSyncPayload::erosionTicks,
             ByteBufCodecs.VAR_INT, VoidStatusSyncPayload::exileTicks,
             ByteBufCodecs.VAR_INT, VoidStatusSyncPayload::mirrorTicks,
+            ByteBufCodecs.VAR_INT, VoidStatusSyncPayload::realmTicks,
             VoidStatusSyncPayload::new
     );
 
