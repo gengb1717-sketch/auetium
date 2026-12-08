@@ -1132,4 +1132,129 @@ public final class VfxMeshBuilder {
                                        float r, float g, float b, float a) {
         drawMagicRing(poseStack, center, new Vec3(0, 1, 0), radius, yawRad, r, g, b, a);
     }
+
+    // =========================================================================
+    // MYTHIC VOID SCHOOL 3D GEOMETRY: РАЗРЕЗЫ ПРОСТРАНСТВА, ПОРТАЛЫ, ОСКОЛКИ
+    // =========================================================================
+
+    /**
+     * Бритвенно-острый 3D-разрез ткани реальности от start до end с заострёнными концами и зигзагом!
+     */
+    public static void drawVoidRiftTear(PoseStack poseStack, Vec3 start, Vec3 end, Vec3 camPos,
+                                        float maxHalfWidth, float openFraction, float seed,
+                                        float r, float g, float b, float a) {
+        Vec3 diff = end.subtract(start);
+        double len = diff.length();
+        if (len < 0.05 || openFraction <= 0.01f) return;
+
+        Vec3 dir = diff.scale(1.0 / len);
+        Vec3 mid = start.add(end).scale(0.5);
+        Vec3 toCam = camPos.subtract(mid);
+        Vec3 side = dir.cross(toCam);
+        if (side.lengthSqr() < 1e-6) side = dir.cross(new Vec3(0, 1, 0));
+        if (side.lengthSqr() < 1e-6) side = new Vec3(1, 0, 0);
+        side = side.normalize();
+
+        int segs = 12;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < segs; i++) {
+            float v0 = (float) i / segs;
+            float v1 = (float) (i + 1) / segs;
+
+            // Заострённый веретенообразный профиль разреза (узкий на концах, широкий в середине)
+            float w0 = (float) Math.pow(Math.sin(v0 * Math.PI), 0.75) * maxHalfWidth * openFraction;
+            float w1 = (float) Math.pow(Math.sin(v1 * Math.PI), 0.75) * maxHalfWidth * openFraction;
+
+            float jag0 = (float) Math.sin(v0 * 14.0 + seed) * maxHalfWidth * 0.28f * (float) Math.sin(v0 * Math.PI);
+            float jag1 = (float) Math.sin(v1 * 14.0 + seed) * maxHalfWidth * 0.28f * (float) Math.sin(v1 * Math.PI);
+
+            Vec3 c0 = start.lerp(end, v0).add(side.scale(jag0));
+            Vec3 c1 = start.lerp(end, v1).add(side.scale(jag1));
+
+            Vec3 l0 = c0.subtract(side.scale(w0));
+            Vec3 r0 = c0.add(side.scale(w0));
+            Vec3 r1 = c1.add(side.scale(w1));
+            Vec3 l1 = c1.subtract(side.scale(w1));
+
+            bb.addVertex(mat, (float) l0.x, (float) l0.y, (float) l0.z).setUv(0f, v0).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) r0.x, (float) r0.y, (float) r0.z).setUv(1f, v0).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) r1.x, (float) r1.y, (float) r1.z).setUv(1f, v1).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) l1.x, (float) l1.y, (float) l1.z).setUv(0f, v1).setColor(r, g, b, a);
+        }
+        flush(bb);
+    }
+
+    /**
+     * Пространственный портал / Око Бездны (ориентированный 3D-эллипс для шейдера aether_void_tear).
+     */
+    public static void drawVoidPortalDisc(PoseStack poseStack, Vec3 center, Vec3 normal,
+                                          float radiusX, float radiusY, float rollRad,
+                                          float r, float g, float b, float a) {
+        Vec3 n = normal.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : normal.normalize();
+        Vec3 upRef = Math.abs(n.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = n.cross(upRef).normalize();
+        Vec3 up = right.cross(n).normalize();
+
+        float cos = (float) Math.cos(rollRad);
+        float sin = (float) Math.sin(rollRad);
+        Vec3 uAxis = right.scale(cos).add(up.scale(sin)).scale(radiusX);
+        Vec3 vAxis = up.scale(cos).subtract(right.scale(sin)).scale(radiusY);
+
+        Vec3 p0 = center.subtract(uAxis).subtract(vAxis);
+        Vec3 p1 = center.add(uAxis).subtract(vAxis);
+        Vec3 p2 = center.add(uAxis).add(vAxis);
+        Vec3 p3 = center.subtract(uAxis).add(vAxis);
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setUv(1f, 1f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setUv(0f, 1f).setColor(r, g, b, a);
+        flush(bb);
+    }
+
+    /**
+     * Острый 3D-осколок Пустоты (вытянутый чёрный ромб-клинок для стаков Эрозии и снарядов Врат Бездны).
+     */
+    public static void drawVoidShard(PoseStack poseStack, Vec3 center, Vec3 axisDir,
+                                     float halfLength, float halfWidth, float rollRad,
+                                     float r, float g, float b, float a) {
+        Vec3 axis = axisDir.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : axisDir.normalize();
+        Vec3 ref = Math.abs(axis.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = axis.cross(ref).normalize();
+        Vec3 fwd = right.cross(axis).normalize();
+
+        float cos = (float) Math.cos(rollRad), sin = (float) Math.sin(rollRad);
+        Vec3 sA = right.scale(cos).add(fwd.scale(sin)).scale(halfWidth);
+        Vec3 sB = fwd.scale(cos).subtract(right.scale(sin)).scale(halfWidth);
+
+        Vec3 tipTop = center.add(axis.scale(halfLength));
+        Vec3 tipBot = center.subtract(axis.scale(halfLength));
+        Vec3[] ring = {
+                center.add(sA),
+                center.add(sB),
+                center.subtract(sA),
+                center.subtract(sB)
+        };
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        for (int i = 0; i < 4; i++) {
+            Vec3 pA = ring[i];
+            Vec3 pB = ring[(i + 1) % 4];
+            bb.addVertex(mat, (float) tipTop.x, (float) tipTop.y, (float) tipTop.z).setUv(0.5f, 0f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) pA.x,     (float) pA.y,     (float) pA.z).setUv(0f, 0.5f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) pB.x,     (float) pB.y,     (float) pB.z).setUv(1f, 0.5f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) tipTop.x, (float) tipTop.y, (float) tipTop.z).setUv(0.5f, 0f).setColor(r, g, b, a);
+
+            bb.addVertex(mat, (float) tipBot.x, (float) tipBot.y, (float) tipBot.z).setUv(0.5f, 1f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) pB.x,     (float) pB.y,     (float) pB.z).setUv(1f, 0.5f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) pA.x,     (float) pA.y,     (float) pA.z).setUv(0f, 0.5f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) tipBot.x, (float) tipBot.y, (float) tipBot.z).setUv(0.5f, 1f).setColor(r, g, b, a);
+        }
+        flush(bb);
+    }
 }

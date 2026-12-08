@@ -110,6 +110,18 @@ public record VfxPayload(
     public static final int TYPE_MONOLITH_CATACLYSM = 79;
     public static final int TYPE_MONOLITH_SLAM = 80;
 
+    // Mythic Void School VFX
+    public static final int TYPE_CAST_SIGIL_VOID = 81;
+    public static final int TYPE_ALTAR_RITUAL_VOID = 82;
+    public static final int TYPE_VOID_BURST = 83;
+    public static final int TYPE_RIFT_SLASH = 84;
+    public static final int TYPE_VOID_BLINK_PORTALS = 85;
+    public static final int TYPE_VOID_BEAM = 86;
+    public static final int TYPE_RIFT_TURRET = 87;
+    public static final int TYPE_ANNIHILATION_RAY = 88;
+    public static final int TYPE_RIFT_STORM = 89;
+    public static final int TYPE_REALITY_COLLAPSE = 90;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

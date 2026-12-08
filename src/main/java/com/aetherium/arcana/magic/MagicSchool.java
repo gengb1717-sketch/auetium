@@ -7,32 +7,35 @@ import java.util.List;
 
 /**
  * Школы магии с собственной редкостью и весом выпадения при крутке в Алтаре Арканы.
- * Сумма весов = 100 (26 + 24 + 15 + 13 + 10 + 8 + 4).
+ * Сумма весов = 100 (25 + 23 + 15 + 12 + 10 + 7 + 4 + 4).
  */
 public enum MagicSchool {
     NONE("none", "Не пробуждена", RarityTier.COMMON, 0, false,
             0x99A0B0, 0.65f, 0.70f, 0.85f),
 
-    FIRE("fire", "Школа Пламени", RarityTier.COMMON, 26, true,
+    FIRE("fire", "Школа Пламени", RarityTier.COMMON, 25, true,
             0xFF6A1A, 1.00f, 0.42f, 0.08f),
 
-    EARTH("earth", "Школа Земли", RarityTier.COMMON, 24, true,
+    EARTH("earth", "Школа Земли", RarityTier.COMMON, 23, true,
             0xD49A42, 0.83f, 0.60f, 0.26f),
 
     ICE("ice", "Школа Льда", RarityTier.UNCOMMON, 15, true,
             0x5CE1FF, 0.35f, 0.86f, 1.00f),
 
-    ASH("ash", "Школа Пепла", RarityTier.UNCOMMON, 13, true,
+    ASH("ash", "Школа Пепла", RarityTier.UNCOMMON, 12, true,
             0xE07A48, 0.88f, 0.46f, 0.26f),
 
     CLOUD("cloud", "Школа Облаков", RarityTier.RARE, 10, true,
             0xBCE4FF, 0.74f, 0.90f, 1.00f),
 
-    SLIME("slime", "Школа Слизи", RarityTier.EPIC, 8, true,
+    SLIME("slime", "Школа Слизи", RarityTier.EPIC, 7, true,
             0x39E66B, 0.22f, 0.94f, 0.42f),
 
     GRAVITY("gravity", "Школа Гравитации", RarityTier.MYTHIC, 4, true,
-            0xB466FF, 0.70f, 0.40f, 1.00f);
+            0xB466FF, 0.70f, 0.40f, 1.00f),
+
+    VOID("void", "Школа Пустоты", RarityTier.MYTHIC, 4, true,
+            0xFF2E88, 1.00f, 0.18f, 0.53f);
 
     public enum RarityTier {
         COMMON("Обычная", 0xD8D8E6),

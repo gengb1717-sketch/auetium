@@ -46,8 +46,8 @@ public class SpellManager {
 
         float sigilScale = switch (spell) {
             case INFERNO_VORTEX, PILLARS_OF_GEHENNA, STALACTITE_HAIL, SHATTER_RESONANCE -> 1.45f;
-            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST, EARTHQUAKE_FAULT, MONOLITH_CATACLYSM -> 1.85f;
-            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL, STONE_AEGIS, EARTHEN_RAMPART, BURROW_SURGE, GAIA_HAMMER -> 1.40f;
+            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST, EARTHQUAKE_FAULT, MONOLITH_CATACLYSM, RIFT_STORM, REALITY_COLLAPSE -> 1.85f;
+            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL, STONE_AEGIS, EARTHEN_RAMPART, BURROW_SURGE, GAIA_HAMMER, DIMENSIONAL_EXILE, NULL_MIRROR, RIFT_TURRET, ANNIHILATION_RAY -> 1.40f;
             default -> 1.0f;
         };
         int sigilType = switch (spell.getSchool()) {
@@ -57,6 +57,7 @@ public class SpellManager {
             case ASH -> VfxPayload.TYPE_CAST_SIGIL_ASH;
             case CLOUD -> VfxPayload.TYPE_CAST_SIGIL_CLOUD;
             case EARTH -> VfxPayload.TYPE_CAST_SIGIL_EARTH;
+            case VOID -> VfxPayload.TYPE_CAST_SIGIL_VOID;
             default -> VfxPayload.TYPE_CAST_SIGIL;
         };
         PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 80.0,
@@ -619,6 +620,101 @@ public class SpellManager {
                 PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 140.0,
                         new VfxPayload(VfxPayload.TYPE_MONOLITH_CATACLYSM, target.x, target.y, target.z, 0, 130, 0, 9.5f));
             }
+
+            // ==================== MYTHIC VOID SCHOOL SPELLS ====================
+            case RIFT_SLASH -> {
+                Vec3 start = castOrigin.add(look.scale(0.6));
+                Vec3 end = start.add(look.scale(11.5));
+                BlockHitResult blockHit = level.clip(new ClipContext(eyePos, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                if (blockHit.getType() != HitResult.Type.MISS) {
+                    end = blockHit.getLocation();
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.1f, 1.55f);
+                level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.9f, 0.65f);
+                ACTIVE.add(new RiftSlashTask(level, player.getUUID(), start, end));
+                PacketDistributor.sendToPlayersNear(level, null, start.x, start.y, start.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, start.x, start.y, start.z, end.x, end.y, end.z, 1.0f));
+            }
+            case VOID_BLINK -> {
+                Vec3 fromPos = player.position();
+                Vec3 dest = findSafeBlinkTarget(level, player, 11.0);
+                VoidManager.grantPhaseInvuln(player, 20);
+                player.teleportTo(dest.x, dest.y, dest.z);
+                player.fallDistance = 0.0f;
+                player.setDeltaMovement(look.scale(0.28));
+                player.hurtMarked = true;
+
+                level.playSound(null, fromPos.x, fromPos.y + 1.0, fromPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 0.72f);
+                level.playSound(null, dest.x, dest.y + 1.0, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.1f, 1.35f);
+                ACTIVE.add(new VoidBlinkCollapseTask(level, player.getUUID(), fromPos));
+                PacketDistributor.sendToPlayersNear(level, null, dest.x, dest.y + 1.0, dest.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_BLINK_PORTALS,
+                                fromPos.x, fromPos.y + 1.0, fromPos.z,
+                                dest.x, dest.y + 1.0, dest.z, 1.0f));
+            }
+            case DIMENSIONAL_EXILE -> {
+                Vec3 target = raycastGround(level, player, 18.0);
+                level.playSound(null, target.x, target.y + 0.8, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.55f, 1.45f);
+                level.playSound(null, target.x, target.y + 0.8, target.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 0.55f);
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y + 0.6, target.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, target.x, target.y + 0.6, target.z, 0, 1, 0, 2.5f));
+
+                List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(4.5, 3.5, 4.5),
+                                e -> e.isAlive() && !e.getUUID().equals(player.getUUID()) && e.position().distanceTo(target) <= 4.7)
+                        .stream()
+                        .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(target)))
+                        .limit(4)
+                        .toList();
+                for (LivingEntity v : victims) {
+                    VoidManager.exileEntity(level, v, player.getUUID(), 70);
+                    WizardProgressionManager.grantCombatXp(player, "dimensional_exile", v, false, 3);
+                }
+            }
+            case NULL_MIRROR -> {
+                VoidManager.applyNullMirror(level, player, 110); // 5.5 сек чёрной отражающей призмы!
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0f, 1.55f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.2f, 0.68f);
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.0, player.getZ(), 96.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, player.getX(), player.getY() + 1.0, player.getZ(), 0, 1, 0, 1.45f));
+            }
+            case RIFT_TURRET -> {
+                Vec3 center = raycastGround(level, player, 16.0);
+                level.playSound(null, center.x, center.y + 2.5, center.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 0.65f);
+                level.playSound(null, center.x, center.y + 2.5, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9f, 0.72f);
+                ACTIVE.add(new RiftTurretTask(level, player.getUUID(), center));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_RIFT_TURRET, center.x, center.y, center.z, 0, 120, 0, 1.0f));
+            }
+            case ANNIHILATION_RAY -> {
+                Vec3 rayStart = eyePos.add(look.scale(1.6)).add(0, -0.1, 0);
+                Vec3 rayEnd = rayStart.add(look.scale(18.0));
+                BlockHitResult blockHit = level.clip(new ClipContext(eyePos, rayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                if (blockHit.getType() != HitResult.Type.MISS) {
+                    rayEnd = blockHit.getLocation();
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.75f, 1.35f);
+                level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.4f, 0.62f);
+                ACTIVE.add(new AnnihilationRayTask(level, player.getUUID(), rayStart, rayEnd));
+                PacketDistributor.sendToPlayersNear(level, null, rayStart.x, rayStart.y, rayStart.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_ANNIHILATION_RAY, rayStart.x, rayStart.y, rayStart.z,
+                                rayEnd.x, rayEnd.y, rayEnd.z, 1.0f));
+            }
+            case RIFT_STORM -> {
+                Vec3 target = raycastGround(level, player, 20.0);
+                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.85f, 1.15f);
+                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.0f, 1.35f);
+                ACTIVE.add(new RiftStormTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_RIFT_STORM, target.x, target.y, target.z, 0, 120, 0, 10.5f));
+            }
+            case REALITY_COLLAPSE -> {
+                Vec3 target = raycastGround(level, player, 22.0);
+                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.2f, 0.65f);
+                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.3f, 0.55f);
+                ACTIVE.add(new RealityCollapseTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_REALITY_COLLAPSE, target.x, target.y, target.z, 0, 116, 0, 11.0f));
+            }
         }
     }
 
@@ -782,6 +878,51 @@ public class SpellManager {
             EarthManager.applySunder(level, target, 110);
         }
         return wasSundered;
+    }
+
+    private static Vec3 findSafeBlinkTarget(ServerLevel level, ServerPlayer player, double maxDist) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 end = eye.add(look.scale(maxDist));
+        BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        Vec3 raw = (hit.getType() != HitResult.Type.MISS)
+                ? hit.getLocation().subtract(look.scale(0.85))
+                : end;
+        Vec3 grounded = snapToSurface(level, raw);
+        // Если точка в воздухе (игрок блинкнулся вверх), оставляем выше без резкого сброса
+        if (Math.abs(grounded.y - raw.y) > 4.5 && raw.y > player.getY() + 1.0) {
+            return new Vec3(raw.x, raw.y - 1.2, raw.z);
+        }
+        return grounded.add(0, 0.15, 0);
+    }
+
+    private static int dealVoidMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                           int addErosionStacks, boolean consumeErosion, boolean executeLowHp,
+                                           String spellId, int extraComboXp) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        int stacks = consumeErosion ? VoidManager.consumeAllErosion(level, target) : VoidManager.getErosionStacks(target);
+        float erosionBonus = consumeErosion ? (1.0f + stacks * 0.30f) : (1.0f + stacks * 0.18f);
+        float dmg = baseAmount * mult * erosionBonus;
+
+        // Казнь «Стирания»: если у врага осталось <18% ХП (и это не сверх-босс >150 ХП) — мгновенное стирание!
+        if (executeLowHp && target.isAlive() && target.getMaxHealth() <= 150.0f && (target.getHealth() / target.getMaxHealth()) < 0.18f) {
+            dmg = Math.max(dmg, target.getHealth() + 20.0f);
+        }
+
+        boolean wasAlive = target.isAlive();
+        if (caster != null) {
+            // Истинный урон Пустоты (magic() пробивает броню!)
+            target.hurt(level.damageSources().magic(), dmg);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(),
+                    extraComboXp + (consumeErosion && stacks > 0 ? stacks * 2 : 0));
+        } else {
+            target.hurt(level.damageSources().magic(), dmg);
+        }
+        if (target.isAlive() && addErosionStacks > 0) {
+            VoidManager.addErosion(level, target, addErosionStacks, 120);
+        }
+        return stacks;
     }
 
 
@@ -3754,6 +3895,297 @@ public class SpellManager {
                             e.setDeltaMovement(h.x * (isFinal ? 1.45 : 0.75), isFinal ? 0.80 : 0.45, h.z * (isFinal ? 1.45 : 0.75));
                             e.hurtMarked = true;
                         }
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    // =========================================================================
+    // MYTHIC VOID SCHOOL TASKS (8 ОРИГИНАЛЬНЫХ ЗАКЛИНАНИЙ)
+    // =========================================================================
+
+    private static class RiftSlashTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 start, end;
+        private int age = 0;
+
+        RiftSlashTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 end) {
+            this.level = level;
+            this.casterId = casterId;
+            this.start = start;
+            this.end = end;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Тик 1: первый бритвенный разрез пространства
+            if (age == 1) {
+                strikeLine(5.8f, 1, false);
+            }
+            // Тик 11: разлом резко схлопывается с истинным уроном и подтягиванием к линии трещины!
+            if (age == 11) {
+                Vec3 mid = start.lerp(end, 0.5);
+                level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.15f, 1.55f);
+                level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9f, 0.65f);
+                strikeLine(7.2f, 1, true);
+                return false;
+            }
+            return age < 12;
+        }
+
+        private void strikeLine(float dmg, int stacks, boolean collapse) {
+            AABB bounds = new AABB(start, end).inflate(1.85);
+            Vec3 seg = end.subtract(start);
+            double lenSq = Math.max(1e-4, seg.lengthSqr());
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, bounds,
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                Vec3 p = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                double t = Math.max(0.0, Math.min(1.0, p.subtract(start).dot(seg) / lenSq));
+                Vec3 closest = start.add(seg.scale(t));
+                if (p.distanceTo(closest) <= 1.75) {
+                    dealVoidMagicDamage(level, casterId, e, dmg, stacks, false, false, "rift_slash", collapse ? 2 : 1);
+                    if (collapse) {
+                        Vec3 pull = closest.subtract(p);
+                        if (pull.lengthSqr() > 0.04) {
+                            e.setDeltaMovement(pull.normalize().scale(0.45).add(0, 0.22, 0));
+                            e.hurtMarked = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static class VoidBlinkCollapseTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 portalPos;
+        private int age = 0;
+
+        VoidBlinkCollapseTask(ServerLevel level, UUID casterId, Vec3 portalPos) {
+            this.level = level;
+            this.casterId = casterId;
+            this.portalPos = portalPos;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Первые 8 тиков входной портал слегка подтягивает преследователей к себе
+            if (age <= 8 && age % 2 == 0) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(portalPos, portalPos).inflate(4.8, 3.0, 4.8),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 pull = portalPos.subtract(e.position());
+                    if (pull.lengthSqr() > 0.25) {
+                        e.setDeltaMovement(e.getDeltaMovement().scale(0.5).add(pull.normalize().scale(0.32)));
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+            // Тик 10: входной портал за спиной схлопывается взрывом Пустоты!
+            if (age == 10) {
+                level.playSound(null, portalPos.x, portalPos.y + 1.0, portalPos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.05f, 1.35f);
+                PacketDistributor.sendToPlayersNear(level, null, portalPos.x, portalPos.y + 1.0, portalPos.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, portalPos.x, portalPos.y + 1.0, portalPos.z, 1, 1, 0, 2.15f));
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(portalPos, portalPos).inflate(4.4, 3.2, 4.4),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(portalPos) <= 4.6) {
+                        dealVoidMagicDamage(level, casterId, e, 9.5f, 2, false, false, "void_blink", 3);
+                    }
+                }
+                return false;
+            }
+            return age < 12;
+        }
+    }
+
+    private static class RiftTurretTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 120;
+
+        RiftTurretTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Каждые 18 тиков все 3 парящих портала выпускают залп чёрных лучей-игл по врагам в 12 бл.!
+            if (age >= 10 && age % 18 == 10 && age < DURATION - 4) {
+                List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(12.0, 6.0, 12.0),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId) && !VoidManager.isExiled(e));
+                if (!enemies.isEmpty()) {
+                    double baseRot = age * 0.04;
+                    for (int p = 0; p < 3; p++) {
+                        double ang = baseRot + p * (Math.PI * 2.0 / 3.0);
+                        Vec3 portalPos = center.add(Math.cos(ang) * 2.4, 2.8 + Math.sin(age * 0.15 + p * 2.0) * 0.35, Math.sin(ang) * 2.4);
+                        LivingEntity target = enemies.get(p % enemies.size());
+                        Vec3 tgtPos = target.position().add(0, target.getBbHeight() * 0.5, 0);
+
+                        level.playSound(null, portalPos.x, portalPos.y, portalPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7f, 1.75f);
+                        PacketDistributor.sendToPlayersNear(level, null, portalPos.x, portalPos.y, portalPos.z, 112.0,
+                                new VfxPayload(VfxPayload.TYPE_VOID_BEAM, portalPos.x, portalPos.y, portalPos.z,
+                                        tgtPos.x, tgtPos.y, tgtPos.z, 0.58f));
+
+                        dealVoidMagicDamage(level, casterId, target, 4.6f, 1, false, false, "rift_turret", 1);
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class AnnihilationRayTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 start, end;
+        private int age = 0;
+
+        AnnihilationRayTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 end) {
+            this.level = level;
+            this.casterId = casterId;
+            this.start = start;
+            this.end = end;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Тик 5: основной залп луча Стирания (поглощает все стаки Эрозии + казнь <18% ХП!)
+            if (age == 5) {
+                AABB bounds = new AABB(start, end).inflate(2.4);
+                Vec3 seg = end.subtract(start);
+                double lenSq = Math.max(1e-4, seg.lengthSqr());
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, bounds,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 p = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                    double t = Math.max(0.0, Math.min(1.0, p.subtract(start).dot(seg) / lenSq));
+                    Vec3 closest = start.add(seg.scale(t));
+                    if (p.distanceTo(closest) <= 2.15) {
+                        int consumed = dealVoidMagicDamage(level, casterId, e, 15.5f, 0, true, true, "annihilation_ray", 6);
+                        if (consumed > 0 || !e.isAlive()) {
+                            PacketDistributor.sendToPlayersNear(level, null, p.x, p.y, p.z, 112.0,
+                                    new VfxPayload(VfxPayload.TYPE_VOID_BURST, p.x, p.y, p.z, 1, 1, 0, 1.9f + consumed * 0.35f));
+                        }
+                    }
+                }
+                return false;
+            }
+            return age < 8;
+        }
+    }
+
+    private static class RiftStormTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 120;
+        private static final double RADIUS = 10.5;
+
+        RiftStormTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Каждые 9 тиков — гигантский перекрёстный 3D-разрез реальности сквозь арену!
+            if (age % 9 == 4 && age <= 108) {
+                double ang = level.random.nextDouble() * Math.PI * 2.0;
+                double offsetR = level.random.nextDouble() * (RADIUS * 0.42);
+                double offAng = level.random.nextDouble() * Math.PI * 2.0;
+                Vec3 mid = center.add(Math.cos(offAng) * offsetR, 1.4 + level.random.nextDouble() * 2.6, Math.sin(offAng) * offsetR);
+                Vec3 dir = new Vec3(Math.cos(ang), (level.random.nextDouble() - 0.5) * 0.85, Math.sin(ang)).normalize();
+                Vec3 s = mid.subtract(dir.scale(6.2));
+                Vec3 e = mid.add(dir.scale(6.2));
+
+                level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.95f, 0.72f + level.random.nextFloat() * 0.4f);
+                PacketDistributor.sendToPlayersNear(level, null, mid.x, mid.y, mid.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, s.x, s.y, s.z, e.x, e.y, e.z, 1.35f));
+
+                ACTIVE.add(new RiftSlashTask(level, casterId, s, e));
+            }
+
+            // Финал на 116 тике: все разломы схлопываются разом!
+            if (age == 116) {
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.85f, 0.62f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, center.x, center.y + 1.5, center.z, 1, 1, 0, 4.6f));
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(center) <= RADIUS) {
+                        dealVoidMagicDamage(level, casterId, e, 16.0f, 0, true, true, "rift_storm", 9);
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class RealityCollapseTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 116;
+        private static final double RADIUS = 11.0;
+
+        RealityCollapseTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Фаза схлопывания купола (тики 1..92): втягиваем врагов, замедляем и настакиваем Эрозию!
+            if (age <= 92 && age % 6 == 0) {
+                double pullStrength = 0.14 + (age / 92.0) * 0.24;
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 7.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(center) <= RADIUS) {
+                        Vec3 toC = center.add(0, 1.2, 0).subtract(e.position());
+                        if (toC.lengthSqr() > 0.36) {
+                            e.setDeltaMovement(e.getDeltaMovement().scale(0.55).add(toC.normalize().scale(pullStrength)));
+                            e.hurtMarked = true;
+                        }
+                        if (age % 18 == 0) {
+                            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 28, 2, false, false));
+                            dealVoidMagicDamage(level, casterId, e, 4.2f, 1, false, false, "reality_collapse", 1);
+                        }
+                    }
+                }
+            }
+
+            // Тик 98: СИНГУЛЯРНЫЙ КРАХ РЕАЛЬНОСТИ — купол сжимается в ноль и взрывается белым разрывом!
+            if (age == 98) {
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.5f, 1.45f);
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.52f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.6, center.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, center.x, center.y + 1.6, center.z, 1, 1, 0, 5.5f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 7.5, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(center) <= RADIUS) {
+                        dealVoidMagicDamage(level, casterId, e, 24.0f, 0, true, true, "reality_collapse", 12);
+                        Vec3 out = e.position().subtract(center);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                        e.setDeltaMovement(h.x * 1.55, 0.78, h.z * 1.55);
+                        e.hurtMarked = true;
                     }
                 }
             }

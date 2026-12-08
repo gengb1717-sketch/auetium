@@ -5,6 +5,7 @@ import com.aetherium.arcana.client.ClientFreezeManager;
 import com.aetherium.arcana.client.ClientAshStatusManager;
 import com.aetherium.arcana.client.ClientCloudStatusManager;
 import com.aetherium.arcana.client.ClientEarthStatusManager;
+import com.aetherium.arcana.client.ClientVoidStatusManager;
 import com.aetherium.arcana.client.ClientGravityManager;
 import com.aetherium.arcana.client.ClientSlimeStatusManager;
 import com.aetherium.arcana.client.ModShaders;
@@ -145,6 +146,17 @@ public class VfxEngine {
             case VfxPayload.TYPE_EARTHQUAKE_FAULT -> EFFECTS.add(new EarthquakeFaultEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_MONOLITH_CATACLYSM -> EFFECTS.add(new MonolithCataclysmEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_MONOLITH_SLAM -> EFFECTS.add(new MonolithSlamEffect(pos, new Vec3(p.dx(), 0, p.dz()), p.dy() > 0.5, p.scale()));
+            // Mythic Void School VFX
+            case VfxPayload.TYPE_CAST_SIGIL_VOID -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 7));
+            case VfxPayload.TYPE_ALTAR_RITUAL_VOID -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 7));
+            case VfxPayload.TYPE_VOID_BURST -> EFFECTS.add(new VoidBurstEffect(pos, p.dx() > 0.5, p.scale()));
+            case VfxPayload.TYPE_RIFT_SLASH -> EFFECTS.add(new RiftSlashEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_VOID_BLINK_PORTALS -> EFFECTS.add(new VoidBlinkPortalsEffect(pos, dir));
+            case VfxPayload.TYPE_VOID_BEAM -> EFFECTS.add(new VoidBeamEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_RIFT_TURRET -> EFFECTS.add(new RiftTurretEffect(pos, (int) p.dy()));
+            case VfxPayload.TYPE_ANNIHILATION_RAY -> EFFECTS.add(new AnnihilationRayEffect(pos, dir));
+            case VfxPayload.TYPE_RIFT_STORM -> EFFECTS.add(new RiftStormEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_REALITY_COLLAPSE -> EFFECTS.add(new RealityCollapseEffect(pos, (int) p.dy(), p.scale()));
         }
     }
 
@@ -188,6 +200,7 @@ public class VfxEngine {
                 || ModShaders.GRAVITY_WARP == null || ModShaders.EVENT_HORIZON == null
                 || ModShaders.CLOUD_FLUFF == null || ModShaders.STORM_BOLT == null || ModShaders.SUN_RAYS == null
                 || ModShaders.EARTH_STONE == null || ModShaders.SEISMIC_CRACK == null
+                || ModShaders.VOID_RIFT == null || ModShaders.VOID_TEAR == null
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             return;
@@ -229,6 +242,7 @@ public class VfxEngine {
         renderAshStatuses(poseStack, partialTick, timeSec);
         renderCloudStatuses(poseStack, partialTick, timeSec);
         renderEarthStatuses(poseStack, partialTick, timeSec);
+        renderVoidStatuses(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
         for (VfxEffect effect : EFFECTS) {
@@ -373,6 +387,9 @@ public class VfxEngine {
             } else if (schoolMode == 6) {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.1f, 0.88f, 0.64f, 0.24f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.68f, -t * 3.8f, 1.00f, 0.86f, 0.42f, alpha * 0.90f);
+            } else if (schoolMode == 7) {
+                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 3.2f, 1.00f, 0.16f, 0.54f, alpha);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.66f, -t * 5.2f, 0.34f, 0.96f, 1.00f, alpha * 0.92f);
             } else {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 1.0f, 0.55f, 0.12f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 1.0f, 0.9f, 0.45f, alpha * 0.85f);
@@ -391,9 +408,9 @@ public class VfxEngine {
             this.center = center;
             this.scale = scale;
             this.schoolMode = schoolMode;
-            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : 1.0f)))));
-            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : 0.72f)))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : 0.20f)))));
+            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : 1.0f))))));
+            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : 0.72f))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : 0.20f))))));
             for (int i = 0; i < 36; i++) {
                 double ang = RNG.nextDouble() * Math.PI * 2.0, spd = 0.08 + RNG.nextDouble() * 0.16;
                 spawnEmber(center.add(Math.cos(ang) * 0.4, 0, Math.sin(ang) * 0.4),
@@ -407,9 +424,9 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 44f, alpha = (float) Math.sin(t * Math.PI);
-            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : 1.0f)))));
-            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : 0.65f)))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : 0.15f)))));
+            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : 1.0f))))));
+            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : 0.65f))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : 0.15f))))));
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.2 + t * 2.4, 0), new Vec3(0, 1, 0),
@@ -418,7 +435,7 @@ public class VfxEngine {
                     (0.8f + 2.4f * t) * scale, -timeSec * 4.5f, Math.min(1f, r + 0.4f), Math.min(1f, g + 0.1f), Math.min(1f, b + 0.3f), alpha * 0.85f);
             VfxMeshBuilder.endAdditive();
 
-            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : ModShaders.FIRE_PLASMA)))));
+            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : ModShaders.FIRE_PLASMA))))));
             VfxMeshBuilder.beginAdditive(shader);
             VfxMeshBuilder.drawVortexFunnel(poseStack, center.add(0, -0.35, 0), 3.6f * scale,
                     0.35f * scale, 1.15f * scale, timeSec * 1.5f, r, g, b, alpha * 0.75f);
@@ -4258,6 +4275,516 @@ public class VfxEngine {
                 VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
                 VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.14, 0), new Vec3(0, 1, 0),
                         (1.2f + 4.4f * wt) * scale, wt * 2.4f, 1.00f, 0.78f, 0.28f, (1f - wt) * 0.92f);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // =========================================================================
+    // MYTHIC VOID SCHOOL VFX: РАЗРЕЗЫ РЕАЛЬНОСТИ, ОКО БЕЗДНЫ И КРАХ МИРА
+    // =========================================================================
+
+    private static void renderVoidStatuses(PoseStack poseStack, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var list = ClientVoidStatusManager.getAll();
+        if (list.isEmpty()) return;
+
+        for (ClientVoidStatusManager.VoidClientEntry ve : list) {
+            Entity ent = mc.level.getEntity(ve.entityId);
+            if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
+
+            double x = living.xo + (living.getX() - living.xo) * partialTick;
+            double y = living.yo + (living.getY() - living.yo) * partialTick;
+            double z = living.zo + (living.getZ() - living.zo) * partialTick;
+            float h = living.getBbHeight();
+            float w = Math.max(0.65f, living.getBbWidth());
+
+            // 1. Эрозия Пустоты: 1..4 вращающихся чёрно-малиновых 3D-осколка разлома вокруг врага!
+            if (ve.erosionTicks > 0 && ve.erosionStacks > 0) {
+                float fade = Math.min(1f, ve.erosionTicks / 10f);
+                int stacks = Math.min(4, ve.erosionStacks);
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+                for (int i = 0; i < stacks; i++) {
+                    double ang = timeSec * 2.6 + i * (Math.PI * 2.0 / stacks) + ve.entityId;
+                    double rad = w * 0.92 + 0.25;
+                    Vec3 sPos = new Vec3(x + Math.cos(ang) * rad, y + h * 0.55 + Math.sin(timeSec * 3.8 + i * 1.5) * 0.18, z + Math.sin(ang) * rad);
+                    Vec3 axis = new Vec3(-Math.sin(ang) * 0.35, 1.0, Math.cos(ang) * 0.35).normalize();
+                    VfxMeshBuilder.drawVoidShard(poseStack, sPos, axis, 0.36f * fade, 0.13f * fade, timeSec * 4.0f + i,
+                            1.00f, 0.18f, 0.54f, 0.95f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 2. Изгнание в Бездну: чёрный пульсирующий разлом-кокон на месте стёртого врага!
+            if (ve.exileTicks > 0) {
+                float fade = Math.min(1f, ve.exileTicks / 8f);
+                Vec3 mid = new Vec3(x, y + h * 0.52, z);
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+                VfxMeshBuilder.drawCameraBillboard(poseStack, mid, activeCamRot, (w * 0.95f + 0.45f) * fade,
+                        1.00f, 0.16f, 0.54f, 0.96f * fade);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.10, z), new Vec3(0, 1, 0),
+                        w * 1.25f * fade, timeSec * 3.5f, 1.00f, 0.18f, 0.54f, 0.85f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 3. Зеркало Ничто: вращающаяся 3D-призма чёрного отражения вокруг мага!
+            if (ve.mirrorTicks > 0) {
+                float fade = Math.min(1f, ve.mirrorTicks / 12f);
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+                for (int i = 0; i < 6; i++) {
+                    double ang = timeSec * 1.6 + i * (Math.PI / 3.0);
+                    double rad = w * 1.15 + 0.48;
+                    Vec3 out = new Vec3(Math.cos(ang), 0, Math.sin(ang));
+                    Vec3 pPos = new Vec3(x + out.x * rad, y + h * 0.56, z + out.z * rad);
+                    VfxMeshBuilder.drawVoidPortalDisc(poseStack, pPos, out, 0.42f * fade, 0.72f * fade,
+                            timeSec * 0.6f, 0.34f, 0.96f, 1.00f, 0.82f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.12, z), new Vec3(0, 1, 0),
+                        w * 1.45f + 0.4f, -timeSec * 2.2f, 1.00f, 0.18f, 0.56f, 0.82f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // VOID VFX 1: Взрыв Пустоты / схлопывание реальности (чёрная сфера вакуума + белые и малиновые трещины!)
+    private static class VoidBurstEffect implements VfxEffect {
+        final Vec3 center;
+        final boolean shockFlash;
+        final float scale;
+        int age = 0;
+
+        VoidBurstEffect(Vec3 center, boolean shockFlash, float scale) {
+            this.center = center;
+            this.shockFlash = shockFlash;
+            this.scale = scale;
+            int cnt = Math.min(54, (int) (20 * scale));
+            for (int i = 0; i < cnt; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                double sp = (0.12 + RNG.nextDouble() * 0.28) * Math.min(2.2, scale);
+                boolean cyan = (i % 3 == 0);
+                spawnEmber(center, new Vec3(Math.cos(a) * sp, (RNG.nextDouble() - 0.3) * 0.32, Math.sin(a) * sp),
+                        0.15f, 18 + RNG.nextInt(12),
+                        cyan ? 0.34f : 1.00f, cyan ? 0.96f : 0.16f, cyan ? 1.00f : 0.54f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 24; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 24f;
+            float expand = 1f - (1f - t) * (1f - t);
+            float fade = Math.max(0f, 1f - t * t);
+
+            // Чёрно-малиновая сфера разрыва реальности
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+            VfxMeshBuilder.drawCameraBillboard(poseStack, center, activeCamRot, (0.7f + 1.9f * expand) * scale,
+                    1.00f, 0.16f, 0.54f, fade * 0.94f);
+            VfxMeshBuilder.endAdditive();
+
+            // Разлетающиеся 3D-осколки пространства
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+            int shards = shockFlash ? 8 : 5;
+            for (int i = 0; i < shards; i++) {
+                double ang = i * (Math.PI * 2.0 / shards) + t * 0.9;
+                double elev = ((i % 2 == 0) ? 0.35 : -0.25);
+                Vec3 dir = new Vec3(Math.cos(ang), elev, Math.sin(ang)).normalize();
+                Vec3 p = center.add(dir.scale((0.4 + 2.2 * expand) * scale));
+                VfxMeshBuilder.drawVoidShard(poseStack, p, dir, 0.55f * Math.min(2.0f, scale) * fade,
+                        0.16f * Math.min(2.0f, scale) * fade, timeSec * 5f + i, 1.00f, 0.18f, 0.56f, 0.95f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0),
+                    (0.8f + 2.8f * expand) * scale, t * 4.0f, 1.00f, 0.16f, 0.54f, fade);
+            if (shockFlash) {
+                VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0),
+                        (0.5f + 3.4f * expand) * scale, -t * 5.0f, 0.34f, 0.96f, 1.00f, fade * 0.85f);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // VOID VFX 2: Разрез Реальности (парящая чёрная 3D-трещина в пространстве, которая сначала открывается, а потом схлопывается!)
+    private static class RiftSlashEffect implements VfxEffect {
+        final Vec3 start, end;
+        final float scale, seed;
+        int age = 0;
+        static final int MAX_AGE = 22;
+
+        RiftSlashEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start;
+            this.end = end;
+            this.scale = scale;
+            this.seed = RNG.nextFloat() * 12.0f;
+            for (int i = 0; i < 16; i++) {
+                double f = RNG.nextDouble();
+                Vec3 p = start.lerp(end, f);
+                boolean cyan = (i % 3 == 0);
+                spawnEmber(p, new Vec3((RNG.nextDouble() - 0.5) * 0.12, (RNG.nextDouble() - 0.5) * 0.12, (RNG.nextDouble() - 0.5) * 0.12),
+                        0.12f, 16, cyan ? 0.34f : 1.00f, cyan ? 0.96f : 0.16f, cyan ? 1.00f : 0.54f);
+            }
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == 11) {
+                // Вспышка в момент схлопывания трещины!
+                for (int i = 0; i < 20; i++) {
+                    Vec3 p = start.lerp(end, RNG.nextDouble());
+                    spawnEmber(p, new Vec3((RNG.nextDouble() - 0.5) * 0.25, (RNG.nextDouble() - 0.5) * 0.25, (RNG.nextDouble() - 0.5) * 0.25),
+                            0.15f, 14, 1.00f, 0.92f, 0.98f);
+                }
+            }
+            return age < MAX_AGE;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float openFrac;
+            float alpha;
+            if (cur < 4f) {
+                openFrac = cur / 4f;
+                alpha = 1f;
+            } else if (cur < 11f) {
+                openFrac = 1.0f + (float) Math.sin(cur * 1.4f) * 0.12f;
+                alpha = 1f;
+            } else {
+                // Резкое схлопывание с яркой вспышкой на 11-м тике!
+                float cT = (cur - 11f) / (MAX_AGE - 11f);
+                openFrac = Math.max(0.05f, 1.45f * (1f - cT * cT));
+                alpha = Math.max(0f, 1f - cT);
+            }
+
+            // Главный непроглядный чёрный разрез реальности с неоновой каймой!
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+            VfxMeshBuilder.drawVoidRiftTear(poseStack, start, end, camPos, 0.68f * scale, openFrac, seed,
+                    1.00f, 0.16f, 0.54f, 0.96f * alpha);
+            VfxMeshBuilder.endAdditive();
+
+            // Сияющая внутренняя белая-бирюзовая линия разрыва в момент открытия и схлопывания
+            VfxMeshBuilder.beginAdditive(ModShaders.VOID_RIFT);
+            VfxMeshBuilder.drawVoidRiftTear(poseStack, start, end, camPos, 0.28f * scale, openFrac, seed + 0.5f,
+                    0.42f, 0.96f, 1.00f, alpha * 0.92f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // VOID VFX 3: Шаг сквозь Ничто (2 вертикальных портала Пустоты + связывающая линия разрыва!)
+    private static class VoidBlinkPortalsEffect implements VfxEffect {
+        final Vec3 entryPos, exitPos, dir;
+        int age = 0;
+        static final int MAX_AGE = 24;
+
+        VoidBlinkPortalsEffect(Vec3 entryPos, Vec3 exitPos) {
+            this.entryPos = entryPos;
+            this.exitPos = exitPos;
+            Vec3 d = exitPos.subtract(entryPos);
+            this.dir = d.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : d.normalize();
+        }
+
+        @Override public boolean tick() { return ++age < MAX_AGE; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float fade = Math.max(0f, 1f - cur / MAX_AGE);
+            float entryScale = cur < 10f ? (0.85f + 0.35f * (cur / 10f)) : Math.max(0.05f, 1.2f * (1f - (cur - 10f) / 14f));
+            float exitScale = Math.max(0.05f, 1.0f - cur / 16f);
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+            VfxMeshBuilder.drawVoidPortalDisc(poseStack, entryPos, dir, 1.15f * entryScale, 1.75f * entryScale,
+                    timeSec * 0.8f, 1.00f, 0.16f, 0.54f, 0.96f * fade);
+            if (cur < 16f) {
+                VfxMeshBuilder.drawVoidPortalDisc(poseStack, exitPos, dir, 1.05f * exitScale, 1.60f * exitScale,
+                        -timeSec * 1.1f, 0.34f, 0.96f, 1.00f, 0.92f * exitScale);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // Краткий пространственный след-разрез между порталами
+            if (cur < 10f) {
+                float lf = 1f - cur / 10f;
+                VfxMeshBuilder.beginAdditive(ModShaders.VOID_RIFT);
+                VfxMeshBuilder.drawVoidRiftTear(poseStack, entryPos, exitPos, camPos, 0.36f, lf, 2.3f,
+                        1.00f, 0.22f, 0.62f, lf * 0.88f);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // VOID VFX 4: Луч разрыва Пустоты (для Зеркала Ничто и залпов Врат Бездны!)
+    private static class VoidBeamEffect implements VfxEffect {
+        final Vec3 start, end;
+        final float scale;
+        int age = 0;
+
+        VoidBeamEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start;
+            this.end = end;
+            this.scale = scale;
+        }
+
+        @Override public boolean tick() { return ++age < 12; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 12f;
+            float fade = Math.max(0f, 1f - t * t);
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.26f * scale * fade, 1.00f, 0.16f, 0.54f, fade * 0.95f);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.VOID_RIFT);
+            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.11f * scale * fade, 0.38f, 0.96f, 1.00f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // VOID VFX 5: Врата Бездны (3 парящих вращающихся портала-турели с острыми осколками вокруг!)
+    private static class RiftTurretEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        int age = 0;
+
+        RiftTurretEffect(Vec3 center, int duration) {
+            this.center = center;
+            this.maxAge = duration;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age % 3 == 0) {
+                double ang = RNG.nextDouble() * Math.PI * 2.0;
+                spawnEmber(center.add(Math.cos(ang) * 2.4, 2.8, Math.sin(ang) * 2.4),
+                        new Vec3(0, 0.04, 0), 0.11f, 16, 1.00f, 0.18f, 0.56f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 12f)));
+            double baseRot = cur * 0.04;
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+            for (int p = 0; p < 3; p++) {
+                double ang = baseRot + p * (Math.PI * 2.0 / 3.0);
+                Vec3 pos = center.add(Math.cos(ang) * 2.4, 2.8 + Math.sin(cur * 0.15 + p * 2.0) * 0.35, Math.sin(ang) * 2.4);
+                VfxMeshBuilder.drawCameraBillboard(poseStack, pos, activeCamRot, 1.05f * env,
+                        1.00f, 0.16f, 0.54f, 0.95f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    2.8f * env, timeSec * 1.3f, 1.00f, 0.16f, 0.54f, 0.72f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // VOID VFX 6: Стирание (гигантское Око Бездны + мощнейший чёрно-малиновый луч аннигиляции на 18 бл.!)
+    private static class AnnihilationRayEffect implements VfxEffect {
+        final Vec3 start, end, dir;
+        int age = 0;
+        static final int MAX_AGE = 26;
+
+        AnnihilationRayEffect(Vec3 start, Vec3 end) {
+            this.start = start;
+            this.end = end;
+            Vec3 d = end.subtract(start);
+            this.dir = d.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : d.normalize();
+            for (int i = 0; i < 32; i++) {
+                Vec3 p = start.lerp(end, RNG.nextDouble());
+                boolean cyan = (i % 3 == 0);
+                spawnEmber(p, new Vec3((RNG.nextDouble() - 0.5) * 0.22, (RNG.nextDouble() - 0.5) * 0.22, (RNG.nextDouble() - 0.5) * 0.22),
+                        0.15f, 18, cyan ? 0.34f : 1.00f, cyan ? 0.96f : 0.16f, cyan ? 1.00f : 0.54f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < MAX_AGE; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float fade = cur < 12f ? 1f : Math.max(0f, 1f - (cur - 12f) / (MAX_AGE - 12f));
+            float charge = Math.min(1f, cur / 4.5f);
+
+            // Гигантское Око Бездны в точке старта луча
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+            VfxMeshBuilder.drawVoidPortalDisc(poseStack, start, dir, 1.85f * charge * fade, 1.85f * charge * fade,
+                    timeSec * 1.4f, 1.00f, 0.16f, 0.54f, 0.98f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            // Сам луч Аннигиляции: чёрная оболочка разрыва + ослепительное белое/бирюзовое ядро!
+            if (cur >= 3.0f) {
+                float beamW = (cur < 10f ? 1.0f : fade);
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+                VfxMeshBuilder.drawBeam(poseStack, start, end, 0.82f * beamW, 1.00f, 0.14f, 0.52f, 0.94f * fade);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.VOID_RIFT);
+                VfxMeshBuilder.drawBeam(poseStack, start, end, 0.34f * beamW, 0.42f, 0.98f, 1.00f, fade);
+                VfxMeshBuilder.endAdditive();
+
+                // 3 вращающихся кольца фокусировки вдоль луча
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                for (int i = 1; i <= 3; i++) {
+                    Vec3 rp = start.lerp(end, i * 0.24);
+                    VfxMeshBuilder.drawMagicRing(poseStack, rp, dir, (1.45f - i * 0.22f) * beamW,
+                            timeSec * (i % 2 == 0 ? 5.0f : -5.0f), 1.00f, 0.18f, 0.56f, fade * 0.90f);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // VOID VFX 7: Шторм Разломов (арена с пульсирующей сеткой Пустоты и парящими осколками)
+    private static class RiftStormEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        RiftStormEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < maxAge - 6) {
+                for (int i = 0; i < 6; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                    boolean cyan = (i % 3 == 0);
+                    spawnEmber(center.add(Math.cos(a) * r, 0.4 + RNG.nextDouble() * 4.5, Math.sin(a) * r),
+                            new Vec3(0, 0.05, 0), 0.14f, 18,
+                            cyan ? 0.34f : 1.00f, cyan ? 0.96f : 0.16f, cyan ? 1.00f : 0.54f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 12f), Math.min(1f, (maxAge - cur) / 12f)));
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                    radius * env, timeSec * 0.8f, 1.00f, 0.16f, 0.54f, 0.88f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 5.5, 0), new Vec3(0, 1, 0),
+                    radius * 0.82f * env, -timeSec * 1.2f, 0.34f, 0.96f, 1.00f, 0.72f * env);
+            VfxMeshBuilder.endAdditive();
+
+            // 6 парящих в небе чёрных осколков-монолитов разлома
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+            for (int i = 0; i < 6; i++) {
+                double ang = i * (Math.PI / 3.0) + timeSec * 0.55;
+                Vec3 p = center.add(Math.cos(ang) * radius * 0.65 * env, 4.6 + Math.sin(timeSec * 2.2 + i) * 0.5, Math.sin(ang) * radius * 0.65 * env);
+                VfxMeshBuilder.drawVoidShard(poseStack, p, new Vec3(0, 1, 0), 1.25f * env, 0.38f * env, timeSec * 2.5f + i,
+                        1.00f, 0.16f, 0.54f, 0.92f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // VOID VFX 8: МИФИЧЕСКАЯ УЛЬТА «КРАХ РЕАЛЬНОСТИ» — СЖИМАЮЩИЙСЯ ЧЁРНЫЙ КУПОЛ МИРА + ВЗРЫВ В ТОЧКУ НИЧТО!
+    private static class RealityCollapseEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        RealityCollapseEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < 98) {
+                for (int i = 0; i < 8; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0;
+                    double r = radius * (0.4 + RNG.nextDouble() * 0.6);
+                    Vec3 p = center.add(Math.cos(a) * r, 0.5 + RNG.nextDouble() * 5.0, Math.sin(a) * r);
+                    Vec3 toCenter = center.add(0, 2.0, 0).subtract(p).normalize().scale(0.32);
+                    boolean cyan = (i % 3 == 0);
+                    spawnEmber(p, toCenter, 0.14f, 18,
+                            cyan ? 0.34f : 1.00f, cyan ? 0.96f : 0.16f, cyan ? 1.00f : 0.54f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+
+            if (cur < 98f) {
+                // Фаза 1 (0..18): раскрытие купола -> Фаза 2 (18..86): трещащее ожидание -> Фаза 3 (86..98): стремительный коллапс в точку!
+                float openEnv = Math.min(1f, cur / 16f);
+                float collapseFrac = cur < 84f ? 1.0f : Math.max(0.06f, 1.0f - (cur - 84f) / 14f);
+                float domeR = radius * openEnv * collapseFrac;
+
+                // Сжимающийся купол абсолютной черноты с бритвенными трещинами реальности!
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+                VfxMeshBuilder.drawShockwaveDome(poseStack, center, domeR, 0.85f, timeSec * 1.4f,
+                        1.00f, 0.16f, 0.54f, 0.68f * openEnv);
+                VfxMeshBuilder.endAdditive();
+
+                // Центральное пульсирующее Око Коллапса, растущее к моменту схлопывания
+                float eyeR = (1.1f + (cur / 98f) * 2.6f) * openEnv;
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+                VfxMeshBuilder.drawCameraBillboard(poseStack, center.add(0, 2.6, 0), activeCamRot, eyeR,
+                        1.00f, 0.16f, 0.54f, 0.98f * openEnv);
+                VfxMeshBuilder.endAdditive();
+
+                // 6 гигантских меридианных разрезов реальности, сходящихся к центру!
+                VfxMeshBuilder.beginAdditive(ModShaders.VOID_RIFT);
+                for (int i = 0; i < 6; i++) {
+                    double ang = i * (Math.PI / 3.0) + timeSec * 0.35;
+                    Vec3 rim = center.add(Math.cos(ang) * domeR, 0.25, Math.sin(ang) * domeR);
+                    Vec3 apex = center.add(0, domeR * 0.78 + 0.8, 0);
+                    VfxMeshBuilder.drawVoidRiftTear(poseStack, rim, apex, camPos, 0.48f, openEnv, i * 1.7f,
+                            i % 2 == 0 ? 1.00f : 0.34f, i % 2 == 0 ? 0.16f : 0.96f, i % 2 == 0 ? 0.54f : 1.00f, 0.86f * openEnv);
+                }
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                        domeR, timeSec * 1.1f, 1.00f, 0.16f, 0.54f, 0.90f * openEnv);
+                VfxMeshBuilder.endAdditive();
+            } else {
+                // Пост-взрыв (98..116): белая-малиновая ударная волна восстановленной реальности!
+                float pt = (cur - 98f) / (maxAge - 98f);
+                float fade = Math.max(0f, 1f - pt * pt);
+                float waveR = 1.5f + radius * 1.35f * pt;
+
+                VfxMeshBuilder.beginAdditive(ModShaders.VOID_RIFT);
+                VfxMeshBuilder.drawShockwaveDome(poseStack, center, waveR, 0.55f, timeSec * 3.0f,
+                        0.42f, 0.96f, 1.00f, fade * 0.85f);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                        waveR, -timeSec * 3.5f, 1.00f, 0.18f, 0.56f, fade);
                 VfxMeshBuilder.endAdditive();
             }
         }

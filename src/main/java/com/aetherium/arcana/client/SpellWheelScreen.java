@@ -110,8 +110,9 @@ public class SpellWheelScreen extends Screen {
         boolean isAsh = school == MagicSchool.ASH;
         boolean isCloud = school == MagicSchool.CLOUD;
         boolean isEarth = school == MagicSchool.EARTH;
-        int accentRgb = isGrav ? 0xB466FF : (isSlime ? 0x39E66B : (isCloud ? 0xBCE4FF : (isEarth ? 0xD49A42 : (isIce ? 0x5CE1FF : (isAsh ? 0xE07A48 : 0xFFA234)))));
-        int hotRgb = isGrav ? 0xFFE6B0 : (isSlime ? 0xB8FFC9 : (isCloud ? 0xFFF2AD : (isEarth ? 0xFFE28A : (isIce ? 0xC8F8FF : (isAsh ? 0xFFC8A6 : 0xFFE27D)))));
+        boolean isVoid = school == MagicSchool.VOID;
+        int accentRgb = isVoid ? 0xFF2E88 : (isGrav ? 0xB466FF : (isSlime ? 0x39E66B : (isCloud ? 0xBCE4FF : (isEarth ? 0xD49A42 : (isIce ? 0x5CE1FF : (isAsh ? 0xE07A48 : 0xFFA234))))));
+        int hotRgb = isVoid ? 0x54F5FF : (isGrav ? 0xFFE6B0 : (isSlime ? 0xB8FFC9 : (isCloud ? 0xFFF2AD : (isEarth ? 0xFFE28A : (isIce ? 0xC8F8FF : (isAsh ? 0xFFC8A6 : 0xFFE27D))))));
 
         // 1. Вращающиеся внешние арканные рунические кольца
         int ringAlpha = (int) (alpha * 165.0f);
@@ -140,10 +141,10 @@ public class SpellWheelScreen extends Screen {
             float sIn = rInner + hAnim * 4.0f;
             float sOut = rOuter + hAnim * 12.0f;
 
-            int baseIn = isGrav ? 0xCC140829 : (isSlime ? 0xCC082112 : (isCloud ? 0xCC14223B : (isEarth ? 0xCC1F180E : (isIce ? 0xCC0A1B2E : (isAsh ? 0xCC1A1617 : 0xCC1E101E)))));
-            int baseOut = isGrav ? 0xCC27104A : (isSlime ? 0xCC0F361E : (isCloud ? 0xCC243B61 : (isEarth ? 0xCC362816 : (isIce ? 0xCC102B47 : (isAsh ? 0xCC2E2220 : 0xCC2E1712)))));
+            int baseIn = isVoid ? 0xDD08020A : (isGrav ? 0xCC140829 : (isSlime ? 0xCC082112 : (isCloud ? 0xCC14223B : (isEarth ? 0xCC1F180E : (isIce ? 0xCC0A1B2E : (isAsh ? 0xCC1A1617 : 0xCC1E101E))))));
+            int baseOut = isVoid ? 0xDD1F0418 : (isGrav ? 0xCC27104A : (isSlime ? 0xCC0F361E : (isCloud ? 0xCC243B61 : (isEarth ? 0xCC362816 : (isIce ? 0xCC102B47 : (isAsh ? 0xCC2E2220 : 0xCC2E1712))))));
             if (isCurrent) {
-                baseOut = isGrav ? 0xDD441B7A : (isSlime ? 0xDD1A5C30 : (isCloud ? 0xDD375D94 : (isEarth ? 0xDD59401E : (isIce ? 0xDD1A4A73 : (isAsh ? 0xDD523326 : 0xDD4D2712)))));
+                baseOut = isVoid ? 0xEE4A0830 : (isGrav ? 0xDD441B7A : (isSlime ? 0xDD1A5C30 : (isCloud ? 0xDD375D94 : (isEarth ? 0xDD59401E : (isIce ? 0xDD1A4A73 : (isAsh ? 0xDD523326 : 0xDD4D2712))))));
             }
 
             int fillIn = ArcaneUiUtils.lerpColor(baseIn, (0xDD000000 | accentRgb), hAnim * 0.35f);
