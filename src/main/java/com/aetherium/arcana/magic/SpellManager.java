@@ -40,7 +40,7 @@ public class SpellManager {
         Vec3 eyePos = player.getEyePosition();
         Vec3 castOrigin = eyePos.add(look.scale(1.15)).add(0, -0.15, 0);
 
-        WizardProgressionManager.grantXp(player, spell.getCastWizardXp(), true);
+        WizardProgressionManager.recordCastOnly(player);
 
         float sigilScale = switch (spell) {
             case INFERNO_VORTEX, PILLARS_OF_GEHENNA, STALACTITE_HAIL, SHATTER_RESONANCE -> 1.45f;
@@ -226,6 +226,11 @@ public class SpellManager {
     }
 
     private static void dealFireMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount, float fireSeconds) {
+        dealFireMagicDamage(level, casterId, target, baseAmount, fireSeconds, "fire_generic", 0);
+    }
+
+    private static void dealFireMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                            float fireSeconds, String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
         float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
         float dmg = baseAmount * mult;
@@ -233,7 +238,7 @@ public class SpellManager {
         boolean wasAlive = target.isAlive();
         if (caster != null) {
             target.hurt(level.damageSources().indirectMagic(caster, caster), dmg);
-            WizardProgressionManager.grantXp(caster, wasAlive && !target.isAlive() ? 22 : 5, false);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(), extraComboXp);
         } else {
             target.hurt(level.damageSources().onFire(), dmg);
         }
@@ -241,6 +246,11 @@ public class SpellManager {
     }
 
     private static void dealIceMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount, int freezeTicks) {
+        dealIceMagicDamage(level, casterId, target, baseAmount, freezeTicks, "ice_generic", 0);
+    }
+
+    private static void dealIceMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                           int freezeTicks, String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
         float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
         float dmg = baseAmount * mult;
@@ -248,7 +258,7 @@ public class SpellManager {
         boolean wasAlive = target.isAlive();
         if (caster != null) {
             target.hurt(level.damageSources().freeze(), dmg);
-            WizardProgressionManager.grantXp(caster, wasAlive && !target.isAlive() ? 24 : 5, false);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(), extraComboXp);
         } else {
             target.hurt(level.damageSources().freeze(), dmg);
         }
@@ -320,7 +330,7 @@ public class SpellManager {
                 double dist = target.position().distanceTo(center);
                 if (dist <= 3.6) {
                     float falloff = (float) Math.max(0.45, 1.0 - (dist / 4.2));
-                    dealFireMagicDamage(level, casterId, target, 11.0f * falloff, 5.0f);
+                    dealFireMagicDamage(level, casterId, target, 11.0f * falloff, 5.0f, "solar_lance", 0);
                     Vec3 push = target.position().subtract(center).normalize().scale(0.55 * falloff);
                     target.push(push.x, 0.28, push.z);
                 }
@@ -358,7 +368,7 @@ public class SpellManager {
                 for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(p0, p1).inflate(0.9),
                         e -> e.isAlive() && !e.getUUID().equals(casterId))) {
                     if (hitEntities.add(target.getUUID())) {
-                        dealFireMagicDamage(level, casterId, target, 8.5f, 4.5f);
+                        dealFireMagicDamage(level, casterId, target, 8.5f, 4.5f, "phoenix_fan", 0);
                         target.push(dir.x * 0.55, 0.24, dir.z * 0.55);
                         target.hurtMarked = true;
                     }
@@ -395,7 +405,7 @@ public class SpellManager {
                     double lift = target.getY() < center.y + 3.2 ? 0.08 : -0.02;
                     target.setDeltaMovement(target.getDeltaMovement().scale(0.75).add(pull.x, lift, pull.z));
                     target.hurtMarked = true;
-                    if (age % 10 == 0) dealFireMagicDamage(level, casterId, target, 3.8f, 4.0f);
+                    if (age % 10 == 0) dealFireMagicDamage(level, casterId, target, 3.8f, 4.0f, "inferno_vortex", 0);
                 }
             }
             if (age % 15 == 0) {
@@ -428,7 +438,7 @@ public class SpellManager {
                 double dist = target.position().distanceTo(center);
                 if (dist <= radius + 0.6 && hitEntities.add(target.getUUID())) {
                     float falloff = (float) Math.max(0.55, 1.0 - (dist / 10.5));
-                    dealFireMagicDamage(level, casterId, target, 12.5f * falloff, 6.0f);
+                    dealFireMagicDamage(level, casterId, target, 12.5f * falloff, 6.0f, "supernova_ring", 0);
                     Vec3 push = target.position().subtract(center);
                     Vec3 horiz = new Vec3(push.x, 0, push.z);
                     horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : horiz.normalize();
@@ -461,7 +471,7 @@ public class SpellManager {
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(2.2),
                     e -> e.isAlive() && !e.getUUID().equals(casterId))) {
                 if (hitEntities.add(target.getUUID())) {
-                    dealFireMagicDamage(level, casterId, target, 9.0f, 5.0f);
+                    dealFireMagicDamage(level, casterId, target, 9.0f, 5.0f, "blazing_dash", 0);
                     Vec3 knock = target.position().subtract(pos).normalize().scale(0.65);
                     target.push(knock.x, 0.35, knock.z);
                     target.hurtMarked = true;
@@ -513,7 +523,7 @@ public class SpellManager {
                     AABB col = new AABB(pp.pos.x - 1.9, pp.pos.y - 0.5, pp.pos.z - 1.9, pp.pos.x + 1.9, pp.pos.y + 8.5, pp.pos.z + 1.9);
                     for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, col,
                             e -> e.isAlive() && !e.getUUID().equals(casterId))) {
-                        dealFireMagicDamage(level, casterId, target, localAge == 8 ? 9.5f : 4.5f, 5.0f);
+                        dealFireMagicDamage(level, casterId, target, localAge == 8 ? 9.5f : 4.5f, 5.0f, "pillars_of_gehenna", 0);
                         if (localAge == 8) {
                             target.setDeltaMovement(target.getDeltaMovement().x * 0.3, 0.82, target.getDeltaMovement().z * 0.3);
                             target.hurtMarked = true;
@@ -550,7 +560,7 @@ public class SpellManager {
                     double dist = e.position().distanceTo(target);
                     if (dist <= 6.8) {
                         float falloff = (float) Math.max(0.45, 1.0 - (dist / 8.5));
-                        dealFireMagicDamage(level, casterId, e, 19.0f * falloff, 8.0f);
+                        dealFireMagicDamage(level, casterId, e, 19.0f * falloff, 8.0f, "meteor_cataclysm", 6);
                         Vec3 push = e.position().subtract(target);
                         Vec3 horiz = new Vec3(push.x, 0, push.z);
                         horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : horiz.normalize();
@@ -561,7 +571,7 @@ public class SpellManager {
             } else if (age > 22 && age % 10 == 0) {
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(4.8, 2.5, 4.8),
                         ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    dealFireMagicDamage(level, casterId, e, 3.0f, 4.0f);
+                    dealFireMagicDamage(level, casterId, e, 3.0f, 4.0f, "meteor_cataclysm", 0);
                 }
             }
             return age < 62;
@@ -594,7 +604,7 @@ public class SpellManager {
                     orbIndex = (orbIndex + 1) % 4;
                     Vec3 orbPos = center.add(Math.cos(angle) * 1.45, 0.35 + Math.sin(age * 0.15 + orbIndex) * 0.22, Math.sin(angle) * 1.45);
                     Vec3 hitPos = target.position().add(0, target.getBbHeight() * 0.55, 0);
-                    dealFireMagicDamage(level, casterId, target, 6.5f, 4.0f);
+                    dealFireMagicDamage(level, casterId, target, 6.5f, 4.0f, "solar_crown", 0);
                     level.playSound(null, orbPos.x, orbPos.y, orbPos.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.75f, 1.55f);
                     PacketDistributor.sendToPlayersNear(level, null, orbPos.x, orbPos.y, orbPos.z, 96.0,
                             new VfxPayload(VfxPayload.TYPE_SOLAR_BEAM, orbPos.x, orbPos.y, orbPos.z, hitPos.x, hitPos.y, hitPos.z, 1.0f));
@@ -649,7 +659,7 @@ public class SpellManager {
 
                 level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.AMETHYST_BLOCK_CHIME,
                         SoundSource.PLAYERS, 1.1f, 1.25f + (4 - bouncesLeft) * 0.16f);
-                dealIceMagicDamage(level, casterId, target, 7.5f, 40);
+                dealIceMagicDamage(level, casterId, target, 7.5f, 40, "ricochet_shard", 2);
 
                 if (bouncesLeft <= 0) return false;
 
@@ -723,7 +733,7 @@ public class SpellManager {
                     double dist = t.position().distanceTo(base);
                     if (dist <= 5.5) {
                         Vec3 hitPos = t.position().add(0, t.getBbHeight() * 0.55, 0);
-                        dealIceMagicDamage(level, casterId, t, 3.8f, dist <= 4.6 ? 36 : 0);
+                        dealIceMagicDamage(level, casterId, t, 3.8f, dist <= 4.6 ? 36 : 0, "frost_beacon", 0);
                         t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 2, false, true));
                         PacketDistributor.sendToPlayersNear(level, null, crystalCore.x, crystalCore.y, crystalCore.z, 96.0,
                                 new VfxPayload(VfxPayload.TYPE_ICE_BEAM_TETHER,
@@ -796,7 +806,7 @@ public class SpellManager {
             attacker.setDeltaMovement(horiz.x * 0.65, 0.25, horiz.z * 0.65);
             attacker.hurtMarked = true;
 
-            dealIceMagicDamage(level, casterId, attacker, 7.5f, 60); // 3.0 сек полной заморозки!
+            dealIceMagicDamage(level, casterId, attacker, 7.5f, 60, "glacial_bastion", 5); // 3.0 сек полной заморозки!
             level.playSound(null, aPos.x, aPos.y, aPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.35f);
             PacketDistributor.sendToPlayersNear(level, null, aPos.x, aPos.y, aPos.z, 80.0,
                     new VfxPayload(VfxPayload.TYPE_ICE_BEAM_TETHER, pPos.x, pPos.y, pPos.z, aPos.x, aPos.y, aPos.z, 0.20f));
@@ -851,7 +861,7 @@ public class SpellManager {
                     for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class,
                             new AABB(d.impactPos, d.impactPos).inflate(1.9, 2.2, 1.9),
                             e -> e.isAlive() && !e.getUUID().equals(casterId))) {
-                        dealIceMagicDamage(level, casterId, t, 6.5f, 40);
+                        dealIceMagicDamage(level, casterId, t, 6.5f, 40, "stalactite_hail", 0);
                     }
                 }
             }
@@ -915,7 +925,7 @@ public class SpellManager {
                 level.playSound(null, anchor.x, anchor.y, anchor.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.3f, 0.8f);
                 for (LivingEntity target : tethered) {
                     if (!target.isAlive()) continue;
-                    dealIceMagicDamage(level, casterId, target, 8.5f, 70); // 3.5 сек полной заморозки!
+                    dealIceMagicDamage(level, casterId, target, 8.5f, 70, "cryo_tether", 3); // 3.5 сек полной заморозки!
                 }
                 PacketDistributor.sendToPlayersNear(level, null, anchor.x, anchor.y + 0.6, anchor.z, 96.0,
                         new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, anchor.x, anchor.y + 0.6, anchor.z, 0, 1, 0, 1.55f));
@@ -956,7 +966,7 @@ public class SpellManager {
                     // МАССИВНЫЙ КОМБО-РАСКОЛ ЗАМОРОЖЕННОЙ СТАТУИ!
                     Vec3 tPos = target.position().add(0, target.getBbHeight() * 0.55, 0);
                     FreezeManager.unfreezeEntity(target, true);
-                    dealIceMagicDamage(level, casterId, target, 22.0f, 0);
+                    dealIceMagicDamage(level, casterId, target, 22.0f, 0, "shatter_resonance", 18);
 
                     level.playSound(null, tPos.x, tPos.y, tPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.7f, 0.7f);
                     level.playSound(null, tPos.x, tPos.y, tPos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.9f, 1.55f);
@@ -969,12 +979,12 @@ public class SpellManager {
                             e -> e.isAlive() && !e.getUUID().equals(casterId) && !e.getUUID().equals(target.getUUID()))) {
                         if (splash.position().distanceTo(tPos) <= 4.6) {
                             hitEntities.add(splash.getUUID());
-                            dealIceMagicDamage(level, casterId, splash, 8.5f, 55);
+                            dealIceMagicDamage(level, casterId, splash, 8.5f, 55, "shatter_resonance", 4);
                         }
                     }
                 } else {
                     // По незамороженным — подготовка под следующий раскол
-                    dealIceMagicDamage(level, casterId, target, 7.5f, 45);
+                    dealIceMagicDamage(level, casterId, target, 7.5f, 45, "shatter_resonance", 0);
                 }
             }
             return age < 11;
@@ -1018,7 +1028,7 @@ public class SpellManager {
                             double lateral = t.position().subtract(centerPt).dot(right);
                             Vec3 snapIn = right.scale(-lateral * 0.55);
                             t.setPos(t.getX() + snapIn.x, t.getY() + 0.15, t.getZ() + snapIn.z);
-                            dealIceMagicDamage(level, casterId, t, 18.0f, 90);
+                            dealIceMagicDamage(level, casterId, t, 18.0f, 90, "glacial_rift", 6);
                         }
                     }
                 }
@@ -1076,7 +1086,7 @@ public class SpellManager {
                     Vec3 wallOrigin = center.add(Math.cos(ang) * (RADIUS - 0.6), h, Math.sin(ang) * (RADIUS - 0.6));
                     Vec3 hitPos = target.position().add(0, target.getBbHeight() * 0.55, 0);
 
-                    dealIceMagicDamage(level, casterId, target, 5.5f, 35);
+                    dealIceMagicDamage(level, casterId, target, 5.5f, 35, "winters_domain", 0);
                     level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.5f);
                     PacketDistributor.sendToPlayersNear(level, null, hitPos.x, hitPos.y, hitPos.z, 112.0,
                             new VfxPayload(VfxPayload.TYPE_ICE_SPEAR_DART,
@@ -1091,7 +1101,7 @@ public class SpellManager {
                 level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.3f, 1.25f);
                 for (LivingEntity e : inside) {
                     float dmg = FreezeManager.isFrozen(e) ? 15.0f : 8.0f;
-                    dealIceMagicDamage(level, casterId, e, dmg, 0);
+                    dealIceMagicDamage(level, casterId, e, dmg, 0, "winters_domain", 10);
                     FreezeManager.unfreezeEntity(e, true);
                 }
                 PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 2.0, center.z, 128.0,

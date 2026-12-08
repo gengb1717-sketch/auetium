@@ -1,5 +1,9 @@
 {
   "itemGroup.aetherium": "Aetherium Arcana",
   "item.aetherium.grimoire": "Арканный Гримуар",
-  "block.aetherium.arcane_altar": "Алтарь Арканы"
+  "block.aetherium.arcane_altar": "Алтарь Арканы",
+  "key.categories.aetherium": "Aetherium Arcana",
+  "key.aetherium.spell_wheel": "Колесо заклинаний",
+  "key.aetherium.next_spell": "Следующее заклинание",
+  "key.aetherium.prev_spell": "Предыдущее заклинание"
 }

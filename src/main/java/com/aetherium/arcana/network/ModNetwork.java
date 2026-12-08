@@ -5,10 +5,12 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ModNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
         registrar.playToServer(AltarActionPayload.TYPE, AltarActionPayload.STREAM_CODEC, AltarActionPayload::handle);
+        registrar.playToServer(SelectSpellPayload.TYPE, SelectSpellPayload.STREAM_CODEC, SelectSpellPayload::handle);
         registrar.playToClient(VfxPayload.TYPE, VfxPayload.STREAM_CODEC, VfxPayload::handle);
         registrar.playToClient(WizardSyncPayload.TYPE, WizardSyncPayload.STREAM_CODEC, WizardSyncPayload::handle);
         registrar.playToClient(FreezeSyncPayload.TYPE, FreezeSyncPayload.STREAM_CODEC, FreezeSyncPayload::handle);
+        registrar.playToClient(MagicStateSyncPayload.TYPE, MagicStateSyncPayload.STREAM_CODEC, MagicStateSyncPayload::handle);
     }
 }

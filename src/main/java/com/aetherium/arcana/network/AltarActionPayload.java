@@ -90,14 +90,13 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     }
 
                     MagicSchool rolled = MagicSchool.rollRandom(level.random);
-                    // Стартовое очко даётся только при самом первом пробуждении (анти-абуз очков)
                     int bonusPoints = isPaidReroll ? 0 : 1;
                     GrimoireData updated = data.awaken(rolled, bonusPoints);
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
 
                     if (!isPaidReroll) {
-                        WizardProgressionManager.grantXp(player, 20, false);
+                        WizardProgressionManager.grantXp(player, 15, false);
                     }
 
                     boolean isIce = rolled == MagicSchool.ICE;
@@ -164,25 +163,31 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     ItemStack catalyst = altar.getCatalyst();
                     if (catalyst.isEmpty() || !ArcaneAltarBlockEntity.isCatalyst(catalyst)) return;
 
-                    int xpCost = ArcaneAltarBlockEntity.getCatalystXpCost(catalyst);
+                    int itemCost = ArcaneAltarBlockEntity.getCatalystItemCost(catalyst, data);
+                    int xpCost = ArcaneAltarBlockEntity.getCatalystXpCost(catalyst, data);
                     int yield = ArcaneAltarBlockEntity.getCatalystPointsYield(catalyst);
 
-                    if (!player.isCreative() && player.experienceLevel < xpCost) {
-                        player.displayClientMessage(
-                                Component.literal("Недостаточно опыта! Требуется " + xpCost + " ур.")
-                                        .withStyle(ChatFormatting.RED), true);
-                        return;
+                    if (!player.isCreative()) {
+                        if (catalyst.getCount() < itemCost) {
+                            player.displayClientMessage(
+                                    Component.literal("Недостаточно ресурса! Требуется " + itemCost + " шт.")
+                                            .withStyle(ChatFormatting.RED), true);
+                            return;
+                        }
+                        if (player.experienceLevel < xpCost) {
+                            player.displayClientMessage(
+                                    Component.literal("Недостаточно опыта! Требуется " + xpCost + " ур.")
+                                            .withStyle(ChatFormatting.RED), true);
+                            return;
+                        }
+                        player.giveExperienceLevels(-xpCost);
+                        catalyst.shrink(itemCost);
                     }
 
-                    if (!player.isCreative()) {
-                        player.giveExperienceLevels(-xpCost);
-                        catalyst.shrink(1);
-                    }
-                    GrimoireData updated = data.addPoints(yield);
+                    // Опыт Волшебника больше НЕ начисляется за покупку очков (анти-быстрая прокачка!)
+                    GrimoireData updated = data.addPoints(yield, true);
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
-
-                    WizardProgressionManager.grantXp(player, 10 * yield, false);
 
                     level.playSound(null, msg.pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0f, 1.2f);
                     int vfxType = data.getSchool() == MagicSchool.ICE ? VfxPayload.TYPE_ALTAR_RITUAL_ICE : VfxPayload.TYPE_ALTAR_RITUAL;

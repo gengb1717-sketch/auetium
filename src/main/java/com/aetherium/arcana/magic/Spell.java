@@ -11,117 +11,116 @@ public enum Spell {
             "solar_lance",
             MagicSchool.FIRE,
             "Солнечное Копьё",
-            1, 1, 24, 12,
+            1, 1, 24, 18,
             "Запускает раскалённое копьё плазмы со спиральным следом и взрывом по площади."
     ),
     PHOENIX_FAN(
             "phoenix_fan",
             MagicSchool.FIRE,
             "Веер Феникса",
-            1, 1, 32, 14,
+            1, 1, 32, 22,
             "Выпускает веер из 5 пронзающих огненных дуг-клинков, поджигающих всех на пути."
     ),
     INFERNO_VORTEX(
             "inferno_vortex",
             MagicSchool.FIRE,
             "Вихрь Инферно",
-            2, 3, 110, 24,
+            2, 3, 110, 38,
             "Призывает в точке взгляда огненный торнадо, затягивающий и испепеляющий врагов."
     ),
     SUPERNOVA_RING(
             "supernova_ring",
             MagicSchool.FIRE,
             "Кольцо Сверхновой",
-            2, 3, 80, 20,
+            2, 3, 80, 34,
             "Ударная волна плазмы вокруг мага: отбрасывает врагов и даёт краткую огнестойкость."
     ),
     BLAZING_DASH(
             "blazing_dash",
             MagicSchool.FIRE,
             "Огненный Рывок",
-            2, 3, 55, 18,
+            2, 3, 55, 28,
             "Мгновенный рывок кометой вперёд сквозь врагов со вспышкой плазмы в конце пути."
     ),
     PILLARS_OF_GEHENNA(
             "pillars_of_gehenna",
             MagicSchool.FIRE,
             "Столпы Геенны",
-            3, 6, 120, 28,
+            3, 6, 120, 50,
             "Призывает гряду из 5 извергающихся огненных столпов, подбрасывающих врагов в воздух."
     ),
     METEOR_CATACLYSM(
             "meteor_cataclysm",
             MagicSchool.FIRE,
             "Метеоритный Катаклизм",
-            4, 10, 170, 38,
+            4, 10, 170, 72,
             "Обрушивает с небес гигантский метеор плазмы с колоссальной ударной волной."
     ),
     SOLAR_CROWN(
             "solar_crown",
             MagicSchool.FIRE,
             "Корона Солнца",
-            4, 10, 160, 34,
+            4, 10, 160, 68,
             "На 10 сек. создаёт 4 орбитальных солнца, сами бьющих врагов лучами плазмы."
     ),
 
     // =========================================================================
-    // ШКОЛА ЛЬДА — 8 УНИКАЛЬНЫХ МЕХАНИК (КОНТРОЛЬ, РИКОШЕТ, ТУРЕЛЬ, ЩИТ,
-    // ПОРТАЛ-ГРАД, СТЯЖКА ЦЕПЯМИ, КОМБО-РАСКОЛ, РАЗЛОМ, КУПОЛ ТЕРРИТОРИИ)
+    // ШКОЛА ЛЬДА (8 уникальных тактических заклинаний)
     // =========================================================================
     RICOCHET_SHARD(
             "ricochet_shard",
             MagicSchool.ICE,
             "Осколок Рикошета",
-            1, 1, 28, 13,
+            1, 1, 28, 18,
             "Хрустальная призма, рикошетящая до 4 раз между врагами (и от стен), замораживая каждого на 2 сек."
     ),
     FROST_BEACON(
             "frost_beacon",
             MagicSchool.ICE,
             "Крио-Маяк",
-            1, 1, 75, 16,
+            1, 1, 75, 26,
             "Ставит на 6 сек. парящий кристалл-турель, каждые 1.2 сек. бьющий импульсом заморозки по округе."
     ),
     GLACIAL_BASTION(
             "glacial_bastion",
             MagicSchool.ICE,
             "Ледяной Бастион",
-            2, 3, 95, 22,
+            2, 3, 95, 34,
             "6 орбитальных ледяных щитов на 6 сек.: Поглощение II + контратака и заморозка любого напавшего врага."
     ),
     STALACTITE_HAIL(
             "stalactite_hail",
             MagicSchool.ICE,
             "Каскад Сталактитов",
-            2, 3, 90, 24,
+            2, 3, 90, 38,
             "Открывает морозный портал в небе, обрушивая град из 16 острых сталактитов по площади 5 бл."
     ),
     CRYO_TETHER(
             "cryo_tether",
             MagicSchool.ICE,
             "Ледяные Цепи",
-            2, 3, 75, 22,
+            2, 3, 75, 32,
             "Якорь приковывает цепями до 6 врагов в радиусе 7.5 бл., резко стягивает их в центр и замораживает на 3.5 сек."
     ),
     SHATTER_RESONANCE(
             "shatter_resonance",
             MagicSchool.ICE,
             "Резонанс Раскола",
-            3, 6, 80, 28,
+            3, 6, 80, 46,
             "Комбо-детонатор: волна взрывает всех замороженных врагов на 22 урона с цепной заморозкой соседей!"
     ),
     GLACIAL_RIFT(
             "glacial_rift",
             MagicSchool.ICE,
             "Ледниковый Разлом",
-            4, 10, 145, 36,
+            4, 10, 145, 68,
             "Рвёт 15-блоковую трещину по земле, захлопывая с боков гигантские ледяные челюсти к центру с заморозкой 4.5 сек."
     ),
     WINTERS_DOMAIN(
             "winters_domain",
             MagicSchool.ICE,
             "Царство Зимы",
-            4, 10, 185, 42,
+            4, 10, 185, 76,
             "8-блоковый хрустальный купол на 5.5 сек.: сковывает врагов, пронзает копьями из стен и взрывает купол в финале."
     );
 
@@ -131,18 +130,18 @@ public enum Spell {
     private final int cost;
     private final int requiredWizardLevel;
     private final int cooldownTicks;
-    private final int castWizardXp;
+    private final int manaCost;
     private final String description;
 
     Spell(String id, MagicSchool school, String displayName, int cost, int requiredWizardLevel,
-          int cooldownTicks, int castWizardXp, String description) {
+          int cooldownTicks, int manaCost, String description) {
         this.id = id;
         this.school = school;
         this.displayName = displayName;
         this.cost = cost;
         this.requiredWizardLevel = requiredWizardLevel;
         this.cooldownTicks = cooldownTicks;
-        this.castWizardXp = castWizardXp;
+        this.manaCost = manaCost;
         this.description = description;
     }
 
@@ -170,8 +169,17 @@ public enum Spell {
         return cooldownTicks;
     }
 
-    public int getCastWizardXp() {
-        return castWizardXp;
+    public int getManaCost() {
+        return manaCost;
+    }
+
+    public String getTierRoman() {
+        return switch (cost) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            default -> "IV";
+        };
     }
 
     public String getDescription() {

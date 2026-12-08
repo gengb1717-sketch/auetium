@@ -7,9 +7,9 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 /**
- * Персональный прогресс волшебника (хранится на игроке отдельно от очков заклинаний Гримуара).
- * Повышается за применение заклинаний, попадания и убийства магией.
- * Открывает доступ к более сильным тирам заклинаний в Алтаре и даёт бонус к силе магии.
+ * Персональный прогресс волшебника (хранится на игроке отдельно от очков Алтаря).
+ * Качается ТОЛЬКО в реальном бою (попадания, комбо, убийства магией).
+ * Открывает тиры заклинаний, увеличивает запас/реген маны и силу магии.
  */
 public record WizardData(int level, int xp, int totalCasts) {
 
@@ -29,10 +29,14 @@ public record WizardData(int level, int xp, int totalCasts) {
             WizardData::new
     );
 
+    /**
+     * Сбалансированная RPG-кривая опыта:
+     * Ур.1->2: 200 | Ур.2->3: 340 | Ур.3->4: 520 | Ур.5->6: 1000 | Ур.9->10: 2440
+     */
     public static int xpForNextLevel(int currentLevel) {
         if (currentLevel >= MAX_LEVEL) return 0;
-        // Плавная кривая: Ур.1->2: 100, Ур.2->3: 155, Ур.3->4: 220 ... Ур.9->10: 820
-        return 100 + (currentLevel - 1) * 45 + (currentLevel - 1) * (currentLevel - 1) * 10;
+        int d = currentLevel - 1;
+        return 200 + d * 120 + d * d * 20;
     }
 
     public int getXpToNextLevel() {
@@ -46,11 +50,22 @@ public record WizardData(int level, int xp, int totalCasts) {
         return Math.max(0.0f, Math.min(1.0f, (float) this.xp / (float) req));
     }
 
-    /**
-     * Пассивный бонус к урону заклинаний: +2.5% за каждый уровень выше 1-го (до +47.5% на 20 ур.).
-     */
     public float getDamageMultiplier() {
         return 1.0f + Math.max(0, this.level - 1) * 0.025f;
+    }
+
+    /**
+     * Запас маны растёт с уровнем Волшебника: 100 на 1 ур. -> 235 на 10 ур. -> 385 на 20 ур.
+     */
+    public float getMaxMana() {
+        return 100.0f + Math.max(0, this.level - 1) * 15.0f;
+    }
+
+    /**
+     * Восстановление маны в секунду: 6.5/с на 1 ур. -> 11.45/с на 10 ур. -> 16.95/с на 20 ур.
+     */
+    public float getManaRegenPerSecond() {
+        return 6.5f + Math.max(0, this.level - 1) * 0.55f;
     }
 
     public String getRankTitle() {
