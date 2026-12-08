@@ -4,6 +4,11 @@ import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.network.VfxPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -644,31 +649,30 @@ public class SpellManager {
                         new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, start.x, start.y, start.z, end.x, end.y, end.z, 1.0f));
             }
             case VOID_BLINK -> {
+                // Если игрок УЖЕ в Измерении Пустоты — повторный каст сразу открывает Портал Выхода!
+                if (VoidManager.isInVoidRealm(player) || level.dimension().equals(VoidManager.VOID_REALM_KEY)) {
+                    VoidManager.requestExitVoidRealm(player.getUUID());
+                    break;
+                }
+
                 Vec3 flat = flatDirection(look);
-                Vec3 entryPortalPos = player.position().add(flat.scale(1.65)).add(0, 1.45, 0);
+                Vec3 gateGround = snapToSurface(level, player.position().add(flat.scale(2.55)));
+                Vec3 entryPortalPos = gateGround.add(0, 1.55, 0);
 
-                // Открываем величественные Врата в Измерение Пустоты прямо перед магом и шагаем внутрь!
-                VoidManager.enterVoidRealm(level, player, 80);
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 84, 3, false, false));
-                player.addEffect(new MobEffectInstance(MobEffects.JUMP, 84, 2, false, false));
-                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 96, 0, false, false));
-                player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 84, 0, false, false));
+                level.playSound(null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.65f, 1.38f);
+                level.playSound(null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.15f, 0.68f);
 
-                // Плавный шаг внутрь портала
-                player.setDeltaMovement(flat.x * 0.95, 0.24, flat.z * 0.95);
-                player.fallDistance = 0.0f;
-                player.hurtMarked = true;
+                player.displayClientMessage(
+                        Component.literal("✦ Проход в Разлом Пустоты открыт — шагните внутрь!")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE), true);
 
-                level.playSound(null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.65f, 1.45f);
-                level.playSound(null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.25f, 0.68f);
-
-                // Спавним величественный 3D-портал входа (scale=1.0)
+                // Ставим высокий 3D-проход в Разлом прямо перед игроком (ждёт до 7 сек., пока вы в него зайдёте!)
                 PacketDistributor.sendToPlayersNear(level, null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, 128.0,
                         new VfxPayload(VfxPayload.TYPE_VOID_PORTAL_GATE,
                                 entryPortalPos.x, entryPortalPos.y, entryPortalPos.z,
-                                flat.x, 42, flat.z, 1.0f));
+                                flat.x, 140, flat.z, 1.15f));
 
-                scheduleTask(new VoidDimensionWalkTask(level, player.getUUID(), entryPortalPos));
+                scheduleTask(new VoidDimensionWalkTask(level, player.getUUID(), entryPortalPos, flat));
             }
             case DIMENSIONAL_EXILE -> {
                 Vec3 target = raycastGround(level, player, 18.0);
@@ -718,12 +722,14 @@ public class SpellManager {
                                 rayEnd.x, rayEnd.y, rayEnd.z, 1.0f));
             }
             case RIFT_STORM -> {
-                Vec3 target = raycastGround(level, player, 20.0);
-                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.85f, 1.15f);
-                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.0f, 1.35f);
-                ACTIVE.add(new RiftStormTask(level, player.getUUID(), target));
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_RIFT_STORM, target.x, target.y, target.z, 0, 120, 0, 10.5f));
+                Vec3 target = snapToSurface(level, raycastGround(level, player, 20.0));
+                level.playSound(null, target.x, target.y + 0.5, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.90f, 0.72f);
+                level.playSound(null, target.x, target.y + 0.5, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.15f, 0.65f);
+                level.playSound(null, target.x, target.y + 0.5, target.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.4f, 0.55f);
+
+                scheduleTask(new VoidEruptionTask(level, player.getUUID(), target, player.position(), flatDirection(look)));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_ERUPTION, target.x, target.y, target.z, 0, 62, 0, 5.5f));
             }
             case REALITY_COLLAPSE -> {
                 Vec3 target = raycastGround(level, player, 22.0);
@@ -912,6 +918,91 @@ public class SpellManager {
             return new Vec3(raw.x, raw.y - 1.2, raw.z);
         }
         return grounded.add(0, 0.15, 0);
+    }
+
+    /**
+     * Гарантированно безопасный поиск позиции для игрока или выброшенного моба:
+     * проверяет реальный хитбокс существа через level.noCollision(...) — НИКОГДА не закинет в блоки!
+     */
+    private static Vec3 findGuaranteedSafePos(ServerLevel level, LivingEntity entity, double x, double refY, double z) {
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        // Убеждаемся, что чанк загружен для корректной проверки блоков
+        level.getChunk(bx >> 4, bz >> 4);
+
+        int minY = level.getMinBuildHeight() + 2;
+        int maxY = level.getMaxBuildHeight() - 3;
+        int startY = Math.max(minY, Math.min(maxY, (int) Math.floor(refY)));
+
+        // 1. Сначала ищем ближайшую твёрдую опору с чистым хитбоксом рядом с refY (вверх и вниз до ±16 бл.)
+        for (int dy = 0; dy <= 16; dy++) {
+            int[] ys = (dy == 0) ? new int[]{startY} : new int[]{startY + dy, startY - dy};
+            for (int cy : ys) {
+                if (cy < minY || cy > maxY) continue;
+                Vec3 cand = checkCandidateAt(level, entity, x, cy, z);
+                if (cand != null) return cand;
+            }
+        }
+
+        // 2. Если рядом сплошная скала/гора — берём чистую поверхность через Heightmap!
+        int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+        for (int dy = 0; dy <= 6; dy++) {
+            Vec3 cand = checkCandidateAt(level, entity, x, Math.min(maxY, topY + dy), z);
+            if (cand != null) return cand;
+        }
+        return new Vec3(x, Math.max(minY + 1, topY + 0.5), z);
+    }
+
+    private static Vec3 checkCandidateAt(ServerLevel level, LivingEntity entity, double x, int footY, double z) {
+        BlockPos feet = BlockPos.containing(x, footY, z);
+        BlockPos below = feet.below();
+        // Под ногами должна быть опора (или вода, но не лава), а на уровне тела не должно быть твёрдых блоков
+        if (!level.getBlockState(below).blocksMotion() && level.getFluidState(below).isEmpty()) {
+            return null;
+        }
+        if (!level.getFluidState(feet).isEmpty() && level.getFluidState(feet).isSource()) {
+            // Не ставим прямо в лаву
+            if (level.getBlockState(feet).is(net.minecraft.world.level.block.Blocks.LAVA)) return null;
+        }
+        if (level.getBlockState(feet).blocksMotion() || level.getBlockState(feet.above()).blocksMotion()) {
+            return null;
+        }
+        Vec3 target = new Vec3(x, footY + 0.08, z);
+        AABB movedBox = entity.getBoundingBox().move(target.x - entity.getX(), target.y - entity.getY(), target.z - entity.getZ());
+        if (level.noCollision(entity, movedBox)) {
+            return target;
+        }
+        return null;
+    }
+
+    private static Vec3 findSafeEjectNearCaster(ServerLevel level, LivingEntity victim, Vec3 casterPos, Vec3 casterLook, int idx, int total) {
+        Vec3 flat = flatDirection(casterLook);
+        double baseAng = Math.atan2(flat.z, flat.x);
+        double spread = total <= 1 ? 0.0 : ((double) idx / (total - 1) - 0.5) * 1.65;
+
+        // Перебираем кольца радиусом 3.4, 4.5, 2.5, 5.4 бл. вокруг/перед магом
+        double[] radii = {3.5, 4.6, 2.6, 5.5};
+        for (double rad : radii) {
+            for (int attempt = 0; attempt < 8; attempt++) {
+                double ang = baseAng + spread + (attempt == 0 ? 0.0 : ((attempt % 2 == 0 ? 1 : -1) * ((attempt + 1) / 2) * 0.42));
+                double tx = casterPos.x + Math.cos(ang) * rad;
+                double tz = casterPos.z + Math.sin(ang) * rad;
+                for (int dy = 0; dy <= 4; dy++) {
+                    int[] ys = (dy == 0) ? new int[]{(int) Math.floor(casterPos.y)} : new int[]{(int) Math.floor(casterPos.y) + dy, (int) Math.floor(casterPos.y) - dy};
+                    for (int cy : ys) {
+                        Vec3 cand = checkCandidateAt(level, victim, tx, cy, tz);
+                        if (cand != null) return cand;
+                    }
+                }
+            }
+        }
+        // Последний 100% безопасный запас — ровно в открытом пространстве у самого мага (где стоит сам игрок!)
+        Vec3 atCaster = casterPos.add(0, 0.35, 0);
+        AABB boxAtCaster = victim.getBoundingBox().move(atCaster.x - victim.getX(), atCaster.y - victim.getY(), atCaster.z - victim.getZ());
+        if (level.noCollision(victim, boxAtCaster)) {
+            return atCaster;
+        }
+        return findGuaranteedSafePos(level, victim, casterPos.x, casterPos.y + 1.0, casterPos.z);
     }
 
     private static int dealVoidMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
@@ -3987,145 +4078,186 @@ public class SpellManager {
     }
 
     /**
-     * «Путь сквозь Пустоту»:
-     * - Игрок входит в Измерение Пустоты через высокий 3D-портал (полная неуязвимость, сброс агра,
-     *   ускоренное парение и звёздное небо Пустоты вокруг).
-     * - Входной портал через 0.7 сек. схлопывается за спиной, разрывая оставшихся там врагов!
-     * - В любой момент после 0.4 сек. нажмите [Shift] (или дождитесь окончания 4.0 сек.) —
-     *   прямо перед вами разрывается 2-й величественный портал выхода с волной разрезов Пустоты!
+     * «Путь сквозь Пустоту» (v0.12.0):
+     * 1) Ставит 3D-проход в Разлом перед игроком (ждёт до 7 сек., пока игрок физически войдёт в портал).
+     * 2) Когда игрок заходит в Разлом — переносит его в настоящее личное Измерение Пустоты (aetherium:void_realm):
+     *    вокруг буквально бескрайний космос Пустоты, обычный мир полностью скрыт!
+     * 3) Игрок свободно ходит по космосу Пустоты (1 блок = 2 блока реального мира, до 12 сек.).
+     * 4) По нажатию [Shift] (или повторному ПКМ / таймеру) — открывается Портал Выхода,
+     *    и маг появляется в реальном мире ровно там, куда дошёл (с проверкой noCollision — никогда не в блоках!).
      */
     private static class VoidDimensionWalkTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private final Vec3 entryPortalPos;
-        private int age = 0;
-        private boolean entryImploded = false;
-        private static final int MAX_DURATION = 80;
+        private static final int GATE_WAIT_TICKS = 140; // 7 сек ожидания входа в портал
+        private static final int VOID_WALK_TICKS = 240; // 12 сек прогулки в космосе Пустоты!
+        private static final double DISTANCE_MULT = 2.0; // 1 блок в Пустоте = 2 блока реального мира
 
-        VoidDimensionWalkTask(ServerLevel level, UUID casterId, Vec3 entryPortalPos) {
-            this.level = level;
+        private final ResourceKey<Level> returnDimKey;
+        private final UUID casterId;
+        private final Vec3 gatePos;
+        private final Vec3 gateNormal;
+        private final MinecraftServer server;
+
+        private boolean insideVoid = false;
+        private boolean usingRealDim = false;
+        private Vec3 entryWorldPos;
+        private Vec3 voidStartPos;
+        private int waitAge = 0;
+        private int voidAge = 0;
+
+        VoidDimensionWalkTask(ServerLevel originLevel, UUID casterId, Vec3 gatePos, Vec3 gateNormal) {
+            this.server = originLevel.getServer();
+            this.returnDimKey = originLevel.dimension();
             this.casterId = casterId;
-            this.entryPortalPos = entryPortalPos;
+            this.gatePos = gatePos;
+            this.gateNormal = gateNormal;
         }
 
         @Override
         public boolean tick() {
-            age++;
-            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-
-            // 1. Входной портал за спиной подтягивает врагов и схлопывается на 14-м тике!
-            if (!entryImploded) {
-                if (age <= 12 && age % 3 == 0) {
-                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(entryPortalPos, entryPortalPos).inflate(4.8, 3.2, 4.8),
-                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                        Vec3 pull = entryPortalPos.subtract(e.position());
-                        if (pull.lengthSqr() > 0.25) {
-                            e.setDeltaMovement(e.getDeltaMovement().scale(0.55).add(pull.normalize().scale(0.30)));
-                            e.hurtMarked = true;
-                        }
-                    }
-                }
-                if (age >= 14) {
-                    entryImploded = true;
-                    level.playSound(null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z,
-                            SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95f, 1.35f);
-                    PacketDistributor.sendToPlayersNear(level, null, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, 112.0,
-                            new VfxPayload(VfxPayload.TYPE_VOID_BURST, entryPortalPos.x, entryPortalPos.y, entryPortalPos.z, 1, 1, 0, 2.0f));
-                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(entryPortalPos, entryPortalPos).inflate(4.2, 3.2, 4.2),
-                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                        if (e.position().distanceTo(entryPortalPos) <= 4.5) {
-                            dealVoidMagicDamage(level, casterId, e, 7.5f, 2, false, false, "void_blink", 2);
-                        }
-                    }
-                }
-            }
-
+            ServerPlayer caster = server.getPlayerList().getPlayer(casterId);
             if (caster == null || !caster.isAlive() || caster.isRemoved()) {
                 return false;
             }
 
-            // Поддерживаем парение и сброс урона от падения в Измерении Пустоты
+            // ФАЗА 1: Проход открыт — ждём, пока игрок зайдёт внутрь разлома!
+            if (!insideVoid) {
+                waitAge++;
+                if (waitAge > GATE_WAIT_TICKS) {
+                    return false;
+                }
+                if (!caster.level().dimension().equals(returnDimKey)) {
+                    return false;
+                }
+
+                // Проверяем, подошёл ли игрок вплотную к проходу (шагнул в портал!)
+                Vec3 playerMid = caster.position().add(0, 1.0, 0);
+                if (waitAge >= 2 && playerMid.distanceTo(gatePos) <= 1.65) {
+                    enterCosmicVoid(caster);
+                }
+                return true;
+            }
+
+            // ФАЗА 2: Игрок ВНУТРИ космоса Пустоты!
+            voidAge++;
             caster.fallDistance = 0.0f;
-            if (!caster.onGround() && !caster.isShiftKeyDown()) {
-                // Мягкое эфирное скольжение по направлению взгляда, когда игрок в прыжке!
-                Vec3 look = caster.getLookAngle().normalize();
-                Vec3 curV = caster.getDeltaMovement();
-                double targetVy = Math.max(-0.18, Math.min(0.34, look.y * 0.48 + 0.03));
-                caster.setDeltaMovement(
-                        curV.x * 0.86 + look.x * 0.14,
-                        curV.y * 0.65 + targetVy * 0.35,
-                        curV.z * 0.86 + look.z * 0.14
-                );
-                caster.hurtMarked = true;
-            }
 
-            // Показываем элегантный таймер Измерения Пустоты в ActionBar
-            if (age % 4 == 1 && age < MAX_DURATION) {
-                String sec = String.format(Locale.ROOT, "%.1f", (MAX_DURATION - age) / 20.0f);
+            Vec3 curPos = caster.position();
+            double dx = (curPos.x - voidStartPos.x) * DISTANCE_MULT;
+            double dz = (curPos.z - voidStartPos.z) * DISTANCE_MULT;
+            int realDist = (int) Math.round(Math.hypot(dx, dz));
+
+            // Поддерживаем скорость и живой индикатор пройденного пути
+            if (voidAge % 5 == 1 && voidAge < VOID_WALK_TICKS) {
+                String sec = String.format(Locale.ROOT, "%.1f", (VOID_WALK_TICKS - voidAge) / 20.0f);
                 caster.displayClientMessage(
-                        Component.literal("✦ Измерение Пустоты — [Shift] выйти через портал (" + sec + "с)")
-                                .withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                        Component.literal("✦ Космос Пустоты: путь " + realDist + "м  •  [Shift] — выйти в реальный мир (" + sec + "с)")
+                                .withStyle(ChatFormatting.AQUA), true);
             }
 
-            // Выход через 2-й Портал Пустоты: по [Shift] (после 0.4с) или по истечении 4.0 сек.!
-            boolean wantsExit = (age >= 8 && caster.isShiftKeyDown()) || age >= MAX_DURATION || !VoidManager.isInVoidRealm(caster);
+            boolean wantsExit = (voidAge >= 12 && caster.isShiftKeyDown())
+                    || VoidManager.consumeExitRequest(casterId)
+                    || voidAge >= VOID_WALK_TICKS;
+
             if (wantsExit) {
-                emergeThroughExitPortal(caster);
+                emergeAtWalkedDestination(caster, dx, dz);
                 return false;
             }
             return true;
         }
 
-        private void emergeThroughExitPortal(ServerPlayer caster) {
-            VoidManager.exitVoidRealm(level, caster);
-            VoidManager.grantPhaseInvuln(caster, 12);
+        private void enterCosmicVoid(ServerPlayer caster) {
+            insideVoid = true;
+            entryWorldPos = caster.position();
+            ServerLevel originLevel = caster.serverLevel();
 
-            Vec3 look = caster.getLookAngle().normalize();
-            Vec3 flat = flatDirection(look);
-            Vec3 exitPortalPos = caster.position().add(0, 1.45, 0);
+            // Пробуем перенести в настоящее измерение aetherium:void_realm!
+            ServerLevel voidLevel = server.getLevel(VoidManager.VOID_REALM_KEY);
+            if (voidLevel != null) {
+                usingRealDim = true;
+                double vx = Math.floor(entryWorldPos.x) + 0.5;
+                double vz = Math.floor(entryWorldPos.z) + 0.5;
+                voidStartPos = new Vec3(vx, 64.0, vz);
 
-            // Грациозный шаг вперёд из открывшегося Портала Выхода!
-            Vec3 stepOut = findSafeBlinkTarget(level, caster, 2.2);
-            if (stepOut.distanceTo(caster.position()) <= 3.0) {
-                caster.teleportTo(stepOut.x, stepOut.y, stepOut.z);
+                // Переносим игрока в бескрайний космос Пустоты (обычный мир полностью отсутствует!)
+                caster.teleportTo(voidLevel, vx, 64.0, vz, caster.getYRot(), caster.getXRot());
+                caster.setDeltaMovement(gateNormal.scale(0.35));
+                caster.fallDistance = 0.0f;
+                caster.hurtMarked = true;
+
+                VoidManager.enterVoidRealm(voidLevel, caster, VOID_WALK_TICKS + 10);
+                // Ставим Врата Входа позади игрока в космосе Пустоты, чтобы видеть точку отправления!
+                Vec3 backGate = voidStartPos.subtract(gateNormal.scale(2.2)).add(0, 1.55, 0);
+                PacketDistributor.sendToPlayersNear(voidLevel, null, backGate.x, backGate.y, backGate.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_PORTAL_GATE,
+                                backGate.x, backGate.y, backGate.z,
+                                gateNormal.x, VOID_WALK_TICKS, gateNormal.z, 1.15f));
+                voidLevel.playSound(null, vx, 65.0, vz, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.70f, 1.55f);
+                voidLevel.playSound(null, vx, 65.0, vz, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 0.75f);
+            } else {
+                // Авто-фоллбэк для старых миров, где level.dat заблокировал новые измерения:
+                // 100% непрозрачная сфера космоса на клиенте полностью скрывает обычный мир!
+                usingRealDim = false;
+                voidStartPos = entryWorldPos;
+                VoidManager.enterVoidRealm(originLevel, caster, VOID_WALK_TICKS + 10);
+                originLevel.playSound(null, entryWorldPos.x, entryWorldPos.y + 1.0, entryWorldPos.z,
+                        SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.70f, 1.55f);
             }
-            caster.setDeltaMovement(flat.x * 0.55, 0.20, flat.z * 0.55);
+
+            caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, VOID_WALK_TICKS + 10, 1, false, false));
+            caster.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, VOID_WALK_TICKS + 10, 0, false, false));
+        }
+
+        private void emergeAtWalkedDestination(ServerPlayer caster, double dx, double dz) {
+            ServerLevel returnLevel = server.getLevel(returnDimKey);
+            if (returnLevel == null) returnLevel = server.overworld();
+
+            double destX = entryWorldPos.x + dx;
+            double destZ = entryWorldPos.z + dz;
+            Vec3 safeDest = findGuaranteedSafePos(returnLevel, caster, destX, entryWorldPos.y, destZ);
+
+            VoidManager.exitVoidRealm(caster.serverLevel(), caster);
+            VoidManager.grantPhaseInvuln(caster, 24);
+            VoidManager.grantFallProtection(caster, 100);
+            caster.removeEffect(MobEffects.MOVEMENT_SPEED);
+            caster.removeEffect(MobEffects.INVISIBILITY);
+
+            if (usingRealDim) {
+                caster.teleportTo(returnLevel, safeDest.x, safeDest.y, safeDest.z, caster.getYRot(), caster.getXRot());
+            } else {
+                caster.teleportTo(safeDest.x, safeDest.y, safeDest.z);
+            }
+            Vec3 flat = flatDirection(caster.getLookAngle());
+            caster.setDeltaMovement(flat.x * 0.45, 0.16, flat.z * 0.45);
             caster.fallDistance = 0.0f;
             caster.hurtMarked = true;
 
-            caster.displayClientMessage(Component.literal("✦ Выход из Измерения Пустоты!").withStyle(ChatFormatting.AQUA), true);
+            int distM = (int) Math.round(Math.hypot(dx, dz));
+            caster.displayClientMessage(
+                    Component.literal("✦ Вы вышли из Разлома Пустоты (перенесено на " + distM + "м)!")
+                            .withStyle(ChatFormatting.LIGHT_PURPLE), true);
 
-            level.playSound(null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.85f, 1.25f);
-            level.playSound(null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.25f, 1.15f);
-            level.playSound(null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.45f);
+            Vec3 portalPos = safeDest.subtract(flat.scale(1.1)).add(0, 1.55, 0);
+            returnLevel.playSound(null, portalPos.x, portalPos.y, portalPos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.85f, 1.25f);
+            returnLevel.playSound(null, portalPos.x, portalPos.y, portalPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.25f, 1.15f);
+            returnLevel.playSound(null, portalPos.x, portalPos.y, portalPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.95f, 1.45f);
 
-            // Величественный Портал Выхода (scale = 1.35f) + взрыв Пустоты!
-            PacketDistributor.sendToPlayersNear(level, null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 128.0,
+            // Величественный Портал Выхода позади игрока + взрыв Пустоты!
+            PacketDistributor.sendToPlayersNear(returnLevel, null, portalPos.x, portalPos.y, portalPos.z, 128.0,
                     new VfxPayload(VfxPayload.TYPE_VOID_PORTAL_GATE,
-                            exitPortalPos.x, exitPortalPos.y, exitPortalPos.z,
-                            flat.x, 44, flat.z, 1.35f));
-            PacketDistributor.sendToPlayersNear(level, null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 128.0,
-                    new VfxPayload(VfxPayload.TYPE_VOID_BURST, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 1, 1, 0, 2.75f));
+                            portalPos.x, portalPos.y, portalPos.z,
+                            flat.x, 48, flat.z, 1.35f));
+            PacketDistributor.sendToPlayersNear(returnLevel, null, safeDest.x, safeDest.y + 1.0, safeDest.z, 128.0,
+                    new VfxPayload(VfxPayload.TYPE_VOID_BURST, safeDest.x, safeDest.y + 1.0, safeDest.z, 1, 1, 0, 2.5f));
 
-            // 2 перекрёстных 3D-разреза пространства при выходе из портала!
-            Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
-            Vec3 s1 = exitPortalPos.subtract(right.scale(4.2)).add(0, -0.6, 0);
-            Vec3 e1 = exitPortalPos.add(right.scale(4.2)).add(0, 1.2, 0);
-            Vec3 s2 = exitPortalPos.subtract(right.scale(4.2)).add(0, 1.2, 0);
-            Vec3 e2 = exitPortalPos.add(right.scale(4.2)).add(0, -0.6, 0);
-            PacketDistributor.sendToPlayersNear(level, null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 112.0,
-                    new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, s1.x, s1.y, s1.z, e1.x, e1.y, e1.z, 1.05f));
-            PacketDistributor.sendToPlayersNear(level, null, exitPortalPos.x, exitPortalPos.y, exitPortalPos.z, 112.0,
-                    new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, s2.x, s2.y, s2.z, e2.x, e2.y, e2.z, 1.05f));
-
-            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(exitPortalPos, exitPortalPos).inflate(4.8, 3.5, 4.8),
+            // Лёгкая волна выхода отталкивает врагов рядом с точкой появления
+            for (LivingEntity e : returnLevel.getEntitiesOfClass(LivingEntity.class, new AABB(safeDest, safeDest).inflate(4.5, 3.0, 4.5),
                     ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                if (e.position().distanceTo(exitPortalPos) <= 5.0) {
-                    dealVoidMagicDamage(level, casterId, e, 10.5f, 2, false, false, "void_blink", 4);
-                    Vec3 out = e.position().subtract(exitPortalPos);
+                if (e.position().distanceTo(safeDest) <= 4.7) {
+                    dealVoidMagicDamage(returnLevel, casterId, e, 8.5f, 2, false, false, "void_blink", 3);
+                    Vec3 out = e.position().subtract(safeDest);
                     Vec3 h = new Vec3(out.x, 0, out.z);
                     h = h.lengthSqr() < 1e-4 ? flat : h.normalize();
-                    e.setDeltaMovement(h.x * 0.85, 0.42, h.z * 0.85);
+                    e.setDeltaMovement(h.x * 0.85, 0.38, h.z * 0.85);
                     e.hurtMarked = true;
                 }
             }
@@ -4213,53 +4345,165 @@ public class SpellManager {
         }
     }
 
-    private static class RiftStormTask implements ActiveSpellInstance {
+    /**
+     * «Извержение Пустоты» (v0.12.0):
+     * - Тики 1..14: землю разрывает огромная пасть Пустоты.
+     * - Тики 14..46: из разлома вылезают щупальца Пустоты, хватают врагов в 8.5 бл. и затягивают их внутрь!
+     * - Тик 46: разлом с грохотом захлопывается, поглощая затянутых врагов!
+     * - Тик 94 (через 2.4 сек.): возле мага открывается разлом выброса и выкидывает всех врагов
+     *   СТРОГО НЕ В БЛОКАХ (проверка реального хитбокса noCollision!) с сокрушительным уроном!
+     */
+    private static class VoidEruptionTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 center;
+        private final Vec3 riftCenter;
+        private Vec3 lastCasterPos;
+        private Vec3 lastCasterLook;
+        private final List<LivingEntity> grabbed = new ArrayList<>();
+        private final Set<UUID> grabbedIds = new HashSet<>();
+        private final List<LivingEntity> swallowed = new ArrayList<>();
         private int age = 0;
-        private static final int DURATION = 120;
-        private static final double RADIUS = 10.5;
 
-        RiftStormTask(ServerLevel level, UUID casterId, Vec3 center) {
+        VoidEruptionTask(ServerLevel level, UUID casterId, Vec3 riftCenter, Vec3 casterPos, Vec3 casterLook) {
             this.level = level;
             this.casterId = casterId;
-            this.center = center;
+            this.riftCenter = riftCenter;
+            this.lastCasterPos = casterPos;
+            this.lastCasterLook = casterLook;
         }
 
         @Override
         public boolean tick() {
             age++;
-            // Каждые 9 тиков — гигантский перекрёстный 3D-разрез реальности сквозь арену!
-            if (age % 9 == 4 && age <= 108) {
-                double ang = level.random.nextDouble() * Math.PI * 2.0;
-                double offsetR = level.random.nextDouble() * (RADIUS * 0.42);
-                double offAng = level.random.nextDouble() * Math.PI * 2.0;
-                Vec3 mid = center.add(Math.cos(offAng) * offsetR, 1.4 + level.random.nextDouble() * 2.6, Math.sin(offAng) * offsetR);
-                Vec3 dir = new Vec3(Math.cos(ang), (level.random.nextDouble() - 0.5) * 0.85, Math.sin(ang)).normalize();
-                Vec3 s = mid.subtract(dir.scale(6.2));
-                Vec3 e = mid.add(dir.scale(6.2));
-
-                level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.95f, 0.72f + level.random.nextFloat() * 0.4f);
-                PacketDistributor.sendToPlayersNear(level, null, mid.x, mid.y, mid.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_RIFT_SLASH, s.x, s.y, s.z, e.x, e.y, e.z, 1.35f));
-
-                scheduleTask(new RiftSlashTask(level, casterId, s, e));
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster != null && caster.isAlive() && caster.serverLevel() == level) {
+                lastCasterPos = caster.position();
+                lastCasterLook = flatDirection(caster.getLookAngle());
             }
 
-            // Финал на 116 тике: все разломы схлопываются разом!
-            if (age == 116) {
-                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.85f, 0.62f);
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 140.0,
-                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, center.x, center.y + 1.5, center.z, 1, 1, 0, 4.6f));
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    if (e.position().distanceTo(center) <= RADIUS) {
-                        dealVoidMagicDamage(level, casterId, e, 16.0f, 0, true, true, "rift_storm", 9);
+            // ФАЗА 2 (тики 14..45): Щупальца вылезают из разлома, хватают врагов и затягивают в центр!
+            if (age == 14 || age == 22) {
+                List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class,
+                                new AABB(riftCenter, riftCenter).inflate(8.8, 5.0, 8.8),
+                                e -> e.isAlive() && !e.getUUID().equals(casterId)
+                                        && !VoidManager.isExiled(e)
+                                        && e.position().distanceTo(riftCenter) <= 8.8)
+                        .stream()
+                        .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(riftCenter)))
+                        .toList();
+
+                for (LivingEntity e : nearby) {
+                    if (grabbed.size() >= 8) break;
+                    if (grabbedIds.add(e.getUUID())) {
+                        grabbed.add(e);
+                        dealVoidMagicDamage(level, casterId, e, 5.2f, 1, false, false, "rift_storm", 2);
+                        level.playSound(null, e.getX(), e.getY() + 0.8, e.getZ(),
+                                SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.85f, 0.55f);
+                        // Отправляем клиенту 3D-щупальце, привязанное прямо к этому мобу!
+                        PacketDistributor.sendToPlayersNear(level, null, riftCenter.x, riftCenter.y, riftCenter.z, 128.0,
+                                new VfxPayload(VfxPayload.TYPE_VOID_TENTACLE_GRAB,
+                                        riftCenter.x, riftCenter.y + 0.1, riftCenter.z,
+                                        e.getId(), 46 - age, 0, 1.0f));
                     }
                 }
             }
-            return age < DURATION;
+
+            // Активное затягивание всех схваченных щупальцами врагов в пасть разлома!
+            if (age >= 14 && age < 46 && !grabbed.isEmpty()) {
+                for (LivingEntity e : grabbed) {
+                    if (!e.isAlive() || e.isRemoved()) continue;
+                    Vec3 targetCenter = riftCenter.add(0, 0.25, 0);
+                    Vec3 pull = targetCenter.subtract(e.position());
+                    double dist = pull.length();
+                    if (dist > 0.35) {
+                        double speed = Math.min(0.68, 0.24 + dist * 0.11);
+                        e.setDeltaMovement(pull.scale(speed / dist).add(0, 0.05, 0));
+                    } else {
+                        e.setDeltaMovement(0, -0.08, 0);
+                    }
+                    e.fallDistance = 0.0f;
+                    e.hurtMarked = true;
+                }
+            }
+
+            // ФАЗА 3 (тик 46): РАЗЛОМ ЗАХЛОПЫВАЕТСЯ И ПРОГЛАТЫВАЕТ ВРАГОВ!
+            if (age == 46) {
+                level.playSound(null, riftCenter.x, riftCenter.y + 0.5, riftCenter.z,
+                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.45f, 0.58f);
+                level.playSound(null, riftCenter.x, riftCenter.y + 0.5, riftCenter.z,
+                        SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.70f, 1.45f);
+                PacketDistributor.sendToPlayersNear(level, null, riftCenter.x, riftCenter.y + 0.5, riftCenter.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, riftCenter.x, riftCenter.y + 0.5, riftCenter.z, 1, 1, 0, 3.4f));
+
+                // Проглатываем всех схваченных + тех, кто оказался в центре разлома
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(riftCenter, riftCenter).inflate(5.2, 4.0, 5.2),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && !VoidManager.isExiled(ent))) {
+                    if (grabbedIds.add(e.getUUID())) {
+                        grabbed.add(e);
+                    }
+                }
+
+                Vec3 holdPos = riftCenter.add(0, 0.2, 0);
+                for (LivingEntity e : grabbed) {
+                    if (!e.isAlive() || e.isRemoved()) continue;
+                    VoidManager.swallowIntoRift(level, e, holdPos, 64);
+                    swallowed.add(e);
+                }
+
+                // Если никого не поймали — завершаем досрочно после закрытия разлома
+                if (swallowed.isEmpty()) {
+                    return false;
+                }
+                if (caster != null) {
+                    caster.displayClientMessage(
+                            Component.literal("✦ Разлом поглотил врагов (" + swallowed.size() + ") — скоро выброс рядом с вами!")
+                                    .withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                }
+            }
+
+            // Предупреждающий разрыв выброса возле мага за 6 тиков до выплёвывания (тик 88)!
+            if (age == 88 && !swallowed.isEmpty()) {
+                Vec3 ejectGate = snapToSurface(level, lastCasterPos.add(lastCasterLook.scale(3.6)));
+                level.playSound(null, ejectGate.x, ejectGate.y + 0.6, ejectGate.z,
+                        SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.25f, 0.62f);
+                PacketDistributor.sendToPlayersNear(level, null, ejectGate.x, ejectGate.y, ejectGate.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_EJECT_PORTAL, ejectGate.x, ejectGate.y, ejectGate.z,
+                                lastCasterLook.x, 38, lastCasterLook.z, 1.0f));
+            }
+
+            // ФАЗА 4 (тик 94): ВЫБРОС ПОГЛОЩЁННЫХ ВРАГОВ ВОЗЛЕ МАГА — СТРОГО НЕ В БЛОКАХ + СОКРУШИТЕЛЬНЫЙ УРОН!
+            if (age >= 94) {
+                Vec3 ejectOrigin = snapToSurface(level, lastCasterPos.add(lastCasterLook.scale(3.5)));
+                level.playSound(null, ejectOrigin.x, ejectOrigin.y + 0.8, ejectOrigin.z,
+                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.75f, 0.68f);
+                level.playSound(null, ejectOrigin.x, ejectOrigin.y + 0.8, ejectOrigin.z,
+                        SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.85f, 1.25f);
+                PacketDistributor.sendToPlayersNear(level, null, ejectOrigin.x, ejectOrigin.y + 0.8, ejectOrigin.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_VOID_BURST, ejectOrigin.x, ejectOrigin.y + 0.8, ejectOrigin.z, 1, 1, 0, 3.8f));
+
+                int total = swallowed.size();
+                for (int i = 0; i < total; i++) {
+                    LivingEntity victim = swallowed.get(i);
+                    VoidManager.releaseFromRift(victim);
+                    if (!victim.isAlive() || victim.isRemoved()) continue;
+
+                    // 100% безопасная позиция по реальному хитбоксу моба (НИКОГДА не застрянет в блоках!)
+                    Vec3 safeSpot = findSafeEjectNearCaster(level, victim, lastCasterPos, lastCasterLook, i, total);
+                    victim.teleportTo(safeSpot.x, safeSpot.y, safeSpot.z);
+                    victim.fallDistance = 0.0f;
+
+                    // Сокрушительный урон Пустоты при выбросе из разлома!
+                    dealVoidMagicDamage(level, casterId, victim, 22.0f, 2, false, true, "rift_storm", 8);
+
+                    Vec3 out = safeSpot.subtract(lastCasterPos);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? lastCasterLook : h.normalize();
+                    victim.setDeltaMovement(h.x * 0.55, 0.62, h.z * 0.55);
+                    victim.hurtMarked = true;
+                }
+                return false;
+            }
+            return true;
         }
     }
 

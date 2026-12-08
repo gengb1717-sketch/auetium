@@ -158,6 +158,9 @@ public class VfxEngine {
             case VfxPayload.TYPE_RIFT_STORM -> EFFECTS.add(new RiftStormEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_REALITY_COLLAPSE -> EFFECTS.add(new RealityCollapseEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_VOID_PORTAL_GATE -> EFFECTS.add(new VoidPortalGateEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_VOID_ERUPTION -> EFFECTS.add(new VoidEruptionEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_VOID_TENTACLE_GRAB -> EFFECTS.add(new VoidTentacleGrabEffect(pos, (int) p.dx(), (int) p.dy()));
+            case VfxPayload.TYPE_VOID_EJECT_PORTAL -> EFFECTS.add(new VoidEjectPortalEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy()));
         }
     }
 
@@ -181,6 +184,19 @@ public class VfxEngine {
             }
         }
 
+        boolean inVoidCosm = mc.level.dimension().location().equals(AetheriumMod.id("void_realm"))
+                || ClientVoidStatusManager.isLocalPlayerInRealm();
+        if (inVoidCosm && mc.player != null && clientTickCounter % 2 == 0) {
+            for (int k = 0; k < 2; k++) {
+                double ang = RNG.nextDouble() * Math.PI * 2.0;
+                double rad = 2.0 + RNG.nextDouble() * 14.0;
+                Vec3 p = mc.player.position().add(Math.cos(ang) * rad, 0.3 + RNG.nextDouble() * 6.5, Math.sin(ang) * rad);
+                boolean cyan = (k == 0);
+                spawnEmber(p, new Vec3(0, 0.03 + RNG.nextDouble() * 0.03, 0), 0.14f, 34,
+                        cyan ? 0.36f : 1.00f, cyan ? 0.96f : 0.24f, cyan ? 1.00f : 0.66f);
+            }
+        }
+
         if (clientTickCounter % 4 == 0) {
             for (ClientFreezeManager.ClientFrozenEntity fe : ClientFreezeManager.getFrozenEntities()) {
                 Entity ent = mc.level.getEntity(fe.entityId);
@@ -201,7 +217,7 @@ public class VfxEngine {
                 || ModShaders.GRAVITY_WARP == null || ModShaders.EVENT_HORIZON == null
                 || ModShaders.CLOUD_FLUFF == null || ModShaders.STORM_BOLT == null || ModShaders.SUN_RAYS == null
                 || ModShaders.EARTH_STONE == null || ModShaders.SEISMIC_CRACK == null
-                || ModShaders.VOID_RIFT == null || ModShaders.VOID_TEAR == null || ModShaders.VOID_DIMENSION == null
+                || ModShaders.VOID_RIFT == null || ModShaders.VOID_TEAR == null || ModShaders.VOID_DIMENSION == null || ModShaders.VOID_FLOOR == null
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             return;
@@ -217,6 +233,9 @@ public class VfxEngine {
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+
+        // 0. Бескрайний Космос Измерения Пустоты (если игрок внутри разлома — скрывает обычный мир на 100%!)
+        renderVoidDimensionEnvironment(poseStack, camPos, partialTick, timeSec);
 
         // 1. Ауры Алтарей
         if (!ALTAR_AURAS.isEmpty()) {
@@ -4301,49 +4320,12 @@ public class VfxEngine {
             float h = living.getBbHeight();
             float w = Math.max(0.65f, living.getBbWidth());
 
-            // 1. КАРМАННОЕ ИЗМЕРЕНИЕ ПУСТОТЫ («Путь сквозь Пустоту»):
-            // Окутывает игрока гигантским звёздным небосводом Пустоты, парящими осколками реальности и руническим компасом!
-            if (ve.realmTicks > 0) {
+            // 1. Для других игроков в мультиплеере — эфирный силуэт странника в Разломе
+            if (ve.realmTicks > 0 && living != mc.player) {
                 float fade = Math.min(1f, ve.realmTicks / 8f);
-                Vec3 center = new Vec3(x, y + 1.0, z);
-
-                if (living == mc.player) {
-                    // Огромный небосвод Измерения Пустоты вокруг камеры (авроры + звёзды + геометрическая сетка реальности!)
-                    VfxMeshBuilder.beginTranslucent(ModShaders.VOID_DIMENSION);
-                    VfxMeshBuilder.drawPlasmaSphere(poseStack, center, 16.5f, 16, 26, timeSec * 0.25f,
-                            1.00f, 0.90f, 1.00f, 0.72f * fade);
-                    VfxMeshBuilder.endAdditive();
-
-                    // 12 парящих кристаллов-осколков разбитой реальности вокруг игрока в Измерении Пустоты!
-                    VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
-                    for (int i = 0; i < 12; i++) {
-                        double ang = i * (Math.PI / 6.0) + timeSec * (i % 2 == 0 ? 0.32 : -0.24);
-                        double rad = (i % 2 == 0) ? 5.8 : 9.2;
-                        double yy = -0.6 + ((i * 3) % 7) * 0.85 + Math.sin(timeSec * 1.9 + i * 1.3) * 0.45;
-                        Vec3 sPos = center.add(Math.cos(ang) * rad, yy, Math.sin(ang) * rad);
-                        Vec3 axis = new Vec3(Math.sin(ang) * 0.3, 1.0, Math.cos(ang) * 0.3).normalize();
-                        VfxMeshBuilder.drawVoidShard(poseStack, sPos, axis,
-                                (i % 3 == 0 ? 1.05f : 0.65f) * fade,
-                                (i % 3 == 0 ? 0.30f : 0.20f) * fade,
-                                timeSec * 1.8f + i,
-                                i % 2 == 0 ? 1.00f : 0.38f, i % 2 == 0 ? 0.22f : 0.96f, i % 2 == 0 ? 0.64f : 1.00f,
-                                0.88f * fade);
-                    }
-                    VfxMeshBuilder.endAdditive();
-                } else {
-                    // Для других игроков в мультиплеере — эфирный призрачный разлом Пустоты!
-                    VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
-                    VfxMeshBuilder.drawCameraBillboard(poseStack, center, activeCamRot, 1.15f * fade,
-                            1.00f, 0.20f, 0.60f, 0.75f * fade);
-                    VfxMeshBuilder.endAdditive();
-                }
-
-                // Двойной рунический компас Пустоты прямо под ногами странника!
-                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.08, z), new Vec3(0, 1, 0),
-                        1.85f * fade, timeSec * 1.8f, 1.00f, 0.20f, 0.62f, 0.88f * fade);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.14, z), new Vec3(0, 1, 0),
-                        1.15f * fade, -timeSec * 2.6f, 0.36f, 0.96f, 1.00f, 0.82f * fade);
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+                VfxMeshBuilder.drawCameraBillboard(poseStack, new Vec3(x, y + 1.0, z), activeCamRot, 1.15f * fade,
+                        1.00f, 0.20f, 0.60f, 0.75f * fade);
                 VfxMeshBuilder.endAdditive();
             }
 
@@ -5016,6 +4998,303 @@ public class VfxEngine {
                         waveR * 0.78f, timeSec * 4.5f, 0.36f, 0.96f, 1.00f, fade * 0.88f);
                 VfxMeshBuilder.endAdditive();
             }
+        }
+    }
+
+    /**
+     * Рендерер настоящего Космоса Измерения Пустоты (v0.12.0):
+     * - 100% НЕПРОЗРАЧНЫЙ 360° звёздный космос Пустоты с туманностями и Млечным Путём (обычный мир НЕ ВИДНО!).
+     * - Бесконечный зеркальный пол со звёздной решёткой прямо под ногами (привязан к мировым координатам).
+     * - Парящие в пространстве 3D-монолиты и осколки реальности на детерминированной сетке (честный параллакс при ходьбе!).
+     */
+    private static void renderVoidDimensionEnvironment(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+
+        boolean inRealVoidDim = mc.level.dimension().location().equals(AetheriumMod.id("void_realm"));
+        boolean inVirtualFallback = !inRealVoidDim && ClientVoidStatusManager.isLocalPlayerInRealm();
+        if (!inRealVoidDim && !inVirtualFallback) return;
+
+        double px = mc.player.xo + (mc.player.getX() - mc.player.xo) * partialTick;
+        double py = mc.player.yo + (mc.player.getY() - mc.player.yo) * partialTick;
+        double pz = mc.player.zo + (mc.player.getZ() - mc.player.zo) * partialTick;
+        double floorY = inRealVoidDim ? 64.03 : (py + 0.03);
+
+        // 1. 100% НЕПРОЗРАЧНАЯ 360° сфера глубокого космоса Пустоты вокруг камеры (скрывает обычный мир полностью!)
+        VfxMeshBuilder.beginOpaqueNoDepth(ModShaders.VOID_DIMENSION);
+        VfxMeshBuilder.drawPlasmaSphere(poseStack, camPos, 42.0f, 18, 28, timeSec * 0.08f,
+                1.00f, 1.00f, 1.00f, 1.00f);
+        VfxMeshBuilder.endNoDepth();
+
+        // 2. Зеркальный звёздный пол измерения Пустоты под ногами (привязан к мировым координатам!)
+        if (inVirtualFallback) {
+            VfxMeshBuilder.beginTranslucentNoDepth(ModShaders.VOID_FLOOR);
+        } else {
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_FLOOR);
+        }
+        VfxMeshBuilder.drawVoidFloorPlane(poseStack, px, floorY, pz, 24.0f, 12, 0.92f);
+        if (inVirtualFallback) VfxMeshBuilder.endNoDepth();
+        else VfxMeshBuilder.endAdditive();
+
+        // 3. Мировые парящие 3D-осколки и обелиски Пустоты (привязаны к сетке 9x9 бл. — проплывают мимо при ходьбе!)
+        int gxCenter = (int) Math.floor(px / 9.0);
+        int gzCenter = (int) Math.floor(pz / 9.0);
+        if (inVirtualFallback) {
+            VfxMeshBuilder.beginTranslucentNoDepth(ModShaders.VOID_RIFT);
+        } else {
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                int gx = gxCenter + dx;
+                int gz = gzCenter + dz;
+                int h = (gx * 73856093) ^ (gz * 19349663);
+                float f1 = ((h & 0xFF) / 255.0f);
+                float f2 = (((h >> 8) & 0xFF) / 255.0f);
+                float f3 = (((h >> 16) & 0xFF) / 255.0f);
+
+                double sx = (gx + 0.2 + f1 * 0.6) * 9.0;
+                double sz = (gz + 0.2 + f2 * 0.6) * 9.0;
+                double dist = Math.hypot(sx - px, sz - pz);
+                if (dist < 2.2 || dist > 23.0) continue;
+
+                float distFade = (float) Math.max(0.0, Math.min(1.0, (23.0 - dist) / 6.0));
+                double sy = floorY + 1.8 + f3 * 6.5 + Math.sin(timeSec * (1.2 + f1) + f2 * 6.28) * 0.55;
+                float len = 0.85f + f3 * 1.45f;
+                float wid = 0.22f + f1 * 0.26f;
+                boolean cyan = (h & 1) == 0;
+                Vec3 axis = new Vec3((f1 - 0.5) * 0.28, 1.0, (f2 - 0.5) * 0.28).normalize();
+                VfxMeshBuilder.drawVoidShard(poseStack, new Vec3(sx, sy, sz), axis, len, wid,
+                        timeSec * (cyan ? 0.9f : -0.9f) + f1 * 6.0f,
+                        cyan ? 0.36f : 1.00f, cyan ? 0.96f : 0.22f, cyan ? 1.00f : 0.64f, 0.90f * distFade);
+            }
+        }
+        if (inVirtualFallback) VfxMeshBuilder.endNoDepth();
+        else VfxMeshBuilder.endAdditive();
+
+        // 4. Двойной рунический компас под ногами странника в Пустоте
+        if (inVirtualFallback) {
+            VfxMeshBuilder.beginTranslucentNoDepth(ModShaders.MAGIC_RING);
+        } else {
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+        }
+        VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(px, floorY + 0.05, pz), new Vec3(0, 1, 0),
+                1.90f, timeSec * 1.6f, 1.00f, 0.22f, 0.64f, 0.86f);
+        VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(px, floorY + 0.09, pz), new Vec3(0, 1, 0),
+                1.18f, -timeSec * 2.4f, 0.36f, 0.96f, 1.00f, 0.80f);
+        if (inVirtualFallback) VfxMeshBuilder.endNoDepth();
+        else VfxMeshBuilder.endAdditive();
+    }
+
+    // VOID VFX 9: ИЗВЕРЖЕНИЕ ПУСТОТЫ — Землю разрывает гигантская пасть Бездны, из неё вылезают 8 щупалец и разлом захлопывается!
+    private static class VoidEruptionEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        VoidEruptionEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = Math.max(50, duration);
+            this.radius = radius;
+            for (int i = 0; i < 32; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.14 + RNG.nextDouble() * 0.26;
+                boolean cyan = (i % 3 == 0);
+                spawnEmber(center.add(0, 0.2, 0), new Vec3(Math.cos(a) * sp, 0.22 + RNG.nextDouble() * 0.26, Math.sin(a) * sp),
+                        0.15f, 22, cyan ? 0.36f : 1.00f, cyan ? 0.96f : 0.20f, cyan ? 1.00f : 0.62f);
+            }
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < 46) {
+                for (int i = 0; i < 5; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                    boolean cyan = (i % 3 == 0);
+                    spawnEmber(center.add(Math.cos(a) * r, 0.18, Math.sin(a) * r),
+                            new Vec3(-Math.cos(a) * 0.08, 0.14 + RNG.nextDouble() * 0.12, -Math.sin(a) * 0.08),
+                            0.13f, 18, cyan ? 0.36f : 1.00f, cyan ? 0.96f : 0.20f, cyan ? 1.00f : 0.62f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            // Фаза 1 (0..12): разлом раскрывается -> Фаза 2 (12..44): щупальца бушуют и тянут внутрь -> Фаза 3 (44..54): резкое захлопывание!
+            float openT = Math.min(1f, cur / 11f);
+            float openEase = 1f - (1f - openT) * (1f - openT);
+            float closeT = cur < 44f ? 1f : Math.max(0f, 1f - (cur - 44f) / 10f);
+            float mouthScale = openEase * (closeT * closeT);
+            if (mouthScale <= 0.01f) return;
+
+            // 1. Гигантская звёздная пасть разрыва Пустоты прямо на земле!
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+            VfxMeshBuilder.drawVoidPortalDisc(poseStack, center.add(0, 0.09, 0), new Vec3(0, 1, 0),
+                    radius * mouthScale, radius * mouthScale, timeSec * 0.55f,
+                    1.00f, 0.20f, 0.62f, 0.98f * closeT);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. Светящиеся трещины разрыва земли вокруг пасти
+            VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
+            VfxMeshBuilder.drawSeismicDisc(poseStack, center.add(0, 0.07, 0), radius * 1.28f * mouthScale, 0.8f,
+                    1.00f, 0.18f, 0.62f, 0.90f * closeT);
+            VfxMeshBuilder.endAdditive();
+
+            // 3. 8 огромных извивающихся 3D-щупалец Пустоты, вырывающихся из разлома и затягивающих всё внутрь!
+            if (cur >= 9f && cur <= 52f) {
+                float tentRise = Math.min(1f, (cur - 9f) / 7f);
+                // С 30-го тика щупальца резко втягиваются обратно в центр пасти!
+                float retract = cur < 30f ? 0f : Math.min(1f, (cur - 30f) / 18f);
+                float reachR = radius * (1.28f * (1f - retract * 0.82f));
+                float reachH = 3.8f * (1f - retract * 0.78f);
+
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+                for (int i = 0; i < 8; i++) {
+                    double ang = i * (Math.PI * 0.25) + timeSec * 0.42;
+                    Vec3 root = center.add(Math.cos(ang) * radius * 0.25 * mouthScale, -0.25, Math.sin(ang) * radius * 0.25 * mouthScale);
+                    double tipY = Math.max(0.2, reachH + Math.sin(timeSec * 4.5 + i * 1.4) * 1.05);
+                    Vec3 tip = center.add(Math.cos(ang) * reachR, tipY, Math.sin(ang) * reachR);
+                    boolean cyan = (i % 2 == 1);
+                    VfxMeshBuilder.drawVoidTentacle(poseStack, root, tip, 0.46f * mouthScale, tentRise,
+                            timeSec, i * 1.7f,
+                            cyan ? 0.36f : 1.00f, cyan ? 0.96f : 0.20f, cyan ? 1.00f : 0.62f, 0.96f * closeT);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 4. Рунические кольца разлома
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
+                    radius * 1.15f * mouthScale, timeSec * 1.4f, 1.00f, 0.20f, 0.62f, 0.88f * closeT);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.20, 0), new Vec3(0, 1, 0),
+                    radius * 0.72f * mouthScale, -timeSec * 2.2f, 0.36f, 0.96f, 1.00f, 0.78f * closeT);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // VOID VFX 10: Индивидуальное 3D-щупальце Пустоты, хватающее конкретную цель и утаскивающее её в разлом!
+    private static class VoidTentacleGrabEffect implements VfxEffect {
+        final Vec3 riftRoot;
+        final int targetEntityId;
+        final int maxAge;
+        final float seed;
+        Vec3 lastTargetPos;
+        int age = 0;
+
+        VoidTentacleGrabEffect(Vec3 riftRoot, int targetEntityId, int duration) {
+            this.riftRoot = riftRoot;
+            this.targetEntityId = targetEntityId;
+            this.maxAge = Math.max(12, duration);
+            this.seed = RNG.nextFloat() * 12.0f;
+            this.lastTargetPos = riftRoot.add(0, 2.0, 0);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                Entity ent = mc.level.getEntity(targetEntityId);
+                if (ent != null && ent.isAlive()) {
+                    lastTargetPos = ent.position().add(0, ent.getBbHeight() * 0.55, 0);
+                    if (age % 3 == 0) {
+                        spawnEmber(lastTargetPos, new Vec3(0, 0.06, 0), 0.12f, 14, 1.00f, 0.20f, 0.62f);
+                    }
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Minecraft mc = Minecraft.getInstance();
+            Vec3 tgt = lastTargetPos;
+            if (mc.level != null) {
+                Entity ent = mc.level.getEntity(targetEntityId);
+                if (ent != null && ent.isAlive()) {
+                    tgt = new Vec3(
+                            ent.xo + (ent.getX() - ent.xo) * partialTick,
+                            ent.yo + (ent.getY() - ent.yo) * partialTick + ent.getBbHeight() * 0.55,
+                            ent.zo + (ent.getZ() - ent.zo) * partialTick
+                    );
+                }
+            }
+
+            float cur = age + partialTick;
+            float extend = Math.min(1f, cur / 4.5f);
+            float fade = cur > (maxAge - 5f) ? Math.max(0f, 1f - (cur - (maxAge - 5f)) / 5f) : 1f;
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+            VfxMeshBuilder.drawVoidTentacle(poseStack, riftRoot, tgt, 0.36f * fade, extend, timeSec * 1.25f, seed,
+                    1.00f, 0.18f, 0.60f, 0.98f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            // Кольцо-захват вокруг схваченного врага!
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, tgt, new Vec3(0, 1, 0), 0.95f * fade,
+                    timeSec * 5.0f, 0.36f, 0.96f, 1.00f, 0.90f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // VOID VFX 11: Разлом Выброса возле мага, из которого фонтаном вылетают поглощённые враги!
+    private static class VoidEjectPortalEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        int age = 0;
+
+        VoidEjectPortalEffect(Vec3 center, Vec3 dir, int duration) {
+            this.center = center;
+            this.maxAge = Math.max(24, duration);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age >= 5 && age <= 16) {
+                for (int i = 0; i < 6; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.16 + RNG.nextDouble() * 0.28;
+                    boolean cyan = (i % 2 == 0);
+                    spawnEmber(center.add(0, 0.25, 0), new Vec3(Math.cos(a) * sp, 0.28 + RNG.nextDouble() * 0.26, Math.sin(a) * sp),
+                            0.15f, 20, cyan ? 0.36f : 1.00f, cyan ? 0.96f : 0.20f, cyan ? 1.00f : 0.62f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float open = Math.min(1f, cur / 6f);
+            float close = cur > (maxAge - 12f) ? Math.max(0f, 1f - (cur - (maxAge - 12f)) / 12f) : 1f;
+            float env = open * close;
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.VOID_TEAR);
+            VfxMeshBuilder.drawVoidPortalDisc(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    3.8f * env, 3.8f * env, -timeSec * 1.4f, 0.36f, 0.96f, 1.00f, 0.98f * close);
+            VfxMeshBuilder.endAdditive();
+
+            // 5 коротких щупалец выталкивают врагов вверх в момент выброса!
+            if (cur >= 5f && cur <= 26f) {
+                float burst = (float) Math.sin(Math.min(1f, (cur - 5f) / 21f) * Math.PI);
+                VfxMeshBuilder.beginTranslucent(ModShaders.VOID_RIFT);
+                for (int i = 0; i < 5; i++) {
+                    double a = i * (Math.PI * 2.0 / 5.0) + timeSec * 1.2;
+                    Vec3 root = center.add(Math.cos(a) * 0.8, -0.1, Math.sin(a) * 0.8);
+                    Vec3 tip = center.add(Math.cos(a) * 3.2, 3.2 * burst + 0.4, Math.sin(a) * 3.2);
+                    VfxMeshBuilder.drawVoidTentacle(poseStack, root, tip, 0.34f * burst, burst, timeSec * 1.6f, i * 2.1f,
+                            1.00f, 0.22f, 0.64f, 0.95f * burst);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
+                    4.2f * env, timeSec * 2.8f, 1.00f, 0.20f, 0.62f, 0.92f * close);
+            VfxMeshBuilder.endAdditive();
         }
     }
 }

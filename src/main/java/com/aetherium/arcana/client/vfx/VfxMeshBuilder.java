@@ -1257,4 +1257,157 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    // =========================================================================
+    // VOID DIMENSION & TENTACLE 3D GEOMETRY (v0.12.0)
+    // =========================================================================
+
+    public static void beginOpaqueNoDepth(ShaderInstance shader) {
+        RenderSystem.disableBlend();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.setShader(() -> shader);
+    }
+
+    public static void beginTranslucentNoDepth(ShaderInstance shader) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.setShader(() -> shader);
+    }
+
+    public static void endNoDepth() {
+        RenderSystem.enableDepthTest();
+        RenderSystem.enableCull();
+        RenderSystem.depthMask(true);
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
+    }
+
+    /**
+     * Бесконечный зеркальный космический пол Измерения Пустоты с привязкой к мировым координатам (world-space UV)
+     * и плавным круговым затуханием в звёздную бездну по краям.
+     */
+    public static void drawVoidFloorPlane(PoseStack poseStack, double centerX, double floorY, double centerZ,
+                                          float halfSize, int gridSteps, float alpha) {
+        int n = Math.max(4, gridSteps);
+        double step = (halfSize * 2.0) / n;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int ix = 0; ix < n; ix++) {
+            double x0 = centerX - halfSize + ix * step;
+            double x1 = x0 + step;
+            for (int iz = 0; iz < n; iz++) {
+                double z0 = centerZ - halfSize + iz * step;
+                double z1 = z0 + step;
+
+                float a00 = floorEdgeAlpha(x0 - centerX, z0 - centerZ, halfSize) * alpha;
+                float a10 = floorEdgeAlpha(x1 - centerX, z0 - centerZ, halfSize) * alpha;
+                float a11 = floorEdgeAlpha(x1 - centerX, z1 - centerZ, halfSize) * alpha;
+                float a01 = floorEdgeAlpha(x0 - centerX, z1 - centerZ, halfSize) * alpha;
+                if (a00 <= 0.005f && a10 <= 0.005f && a11 <= 0.005f && a01 <= 0.005f) continue;
+
+                bb.addVertex(mat, (float) x0, (float) floorY, (float) z0).setUv((float) x0, (float) z0).setColor(1f, 1f, 1f, a00);
+                bb.addVertex(mat, (float) x1, (float) floorY, (float) z0).setUv((float) x1, (float) z0).setColor(1f, 1f, 1f, a10);
+                bb.addVertex(mat, (float) x1, (float) floorY, (float) z1).setUv((float) x1, (float) z1).setColor(1f, 1f, 1f, a11);
+                bb.addVertex(mat, (float) x0, (float) floorY, (float) z1).setUv((float) x0, (float) z1).setColor(1f, 1f, 1f, a01);
+            }
+        }
+        flush(bb);
+    }
+
+    private static float floorEdgeAlpha(double dx, double dz, float halfSize) {
+        double dist = Math.hypot(dx, dz) / halfSize;
+        if (dist >= 1.0) return 0.0f;
+        if (dist <= 0.52) return 1.0f;
+        float f = (float) ((1.0 - dist) / 0.48);
+        return f * f * (3.0f - 2.0f * f);
+    }
+
+    /**
+     * Живое объёмное 3D-щупальце Пустоты (настоящая 6-гранная сужающаяся 3D-трубка вдоль извивающейся кривой Безье!).
+     */
+    public static void drawVoidTentacle(PoseStack poseStack, Vec3 base, Vec3 target,
+                                        float baseRadius, float extendFrac, float timeSec, float seed,
+                                        float r, float g, float b, float a) {
+        if (extendFrac <= 0.02f) return;
+        Vec3 diff = target.subtract(base);
+        double dist = Math.max(0.5, diff.length());
+        Vec3 horiz = new Vec3(diff.x, 0, diff.z);
+        Vec3 side = horiz.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : horiz.normalize().cross(new Vec3(0, 1, 0)).normalize();
+
+        // Две динамичные контрольные точки Безье — щупальце вырывается вверх дугой и извивается к цели!
+        double arcH = Math.max(2.2, dist * 0.55);
+        double sway1 = Math.sin(timeSec * 5.2 + seed) * (0.65 + dist * 0.12);
+        double sway2 = Math.cos(timeSec * 6.4 + seed * 1.7) * (0.55 + dist * 0.10);
+
+        Vec3 p0 = base;
+        Vec3 p1 = base.add(diff.x * 0.25, arcH, diff.z * 0.25).add(side.scale(sway1));
+        Vec3 p2 = base.add(diff.x * 0.78, Math.max(diff.y + 1.4, arcH * 0.72), diff.z * 0.78).add(side.scale(sway2));
+        Vec3 p3 = target;
+
+        int segs = 14;
+        int sides = 6;
+        Vec3[] spine = new Vec3[segs + 1];
+        for (int i = 0; i <= segs; i++) {
+            double t = ((double) i / segs) * Math.min(1.0, extendFrac);
+            double mt = 1.0 - t;
+            Vec3 pt = p0.scale(mt * mt * mt)
+                    .add(p1.scale(3.0 * mt * mt * t))
+                    .add(p2.scale(3.0 * mt * t * t))
+                    .add(p3.scale(t * t * t));
+            // Живая мышечная волна вдоль тела щупальца
+            double wiggle = Math.sin(t * 10.0 - timeSec * 9.0 + seed) * 0.18 * Math.sin(t * Math.PI);
+            spine[i] = pt.add(side.scale(wiggle));
+        }
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < segs; i++) {
+            float v0 = (float) i / segs;
+            float v1 = (float) (i + 1) / segs;
+
+            Vec3 c0 = spine[i];
+            Vec3 c1 = spine[i + 1];
+            Vec3 tan0 = (i == 0 ? spine[1].subtract(spine[0]) : spine[i + 1].subtract(spine[i - 1]));
+            Vec3 tan1 = (i + 1 == segs ? spine[segs].subtract(spine[segs - 1]) : spine[i + 2].subtract(spine[i]));
+            tan0 = tan0.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : tan0.normalize();
+            tan1 = tan1.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : tan1.normalize();
+
+            Vec3 ref0 = Math.abs(tan0.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            Vec3 rA0 = tan0.cross(ref0).normalize();
+            Vec3 rB0 = rA0.cross(tan0).normalize();
+
+            Vec3 ref1 = Math.abs(tan1.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            Vec3 rA1 = tan1.cross(ref1).normalize();
+            Vec3 rB1 = rA1.cross(tan1).normalize();
+
+            // Плавное сужение к острому кончику + лёгкие ребристые утолщения-присоски!
+            float rad0 = baseRadius * (1.0f - v0 * 0.86f) * (1.0f + 0.12f * (float) Math.sin(v0 * 24.0));
+            float rad1 = baseRadius * (1.0f - v1 * 0.86f) * (1.0f + 0.12f * (float) Math.sin(v1 * 24.0));
+
+            for (int j = 0; j < sides; j++) {
+                float u0 = (float) j / sides;
+                float u1 = (float) (j + 1) / sides;
+                double a0 = 2.0 * Math.PI * u0;
+                double a1 = 2.0 * Math.PI * u1;
+
+                Vec3 q00 = c0.add(rA0.scale(Math.cos(a0) * rad0)).add(rB0.scale(Math.sin(a0) * rad0));
+                Vec3 q10 = c0.add(rA0.scale(Math.cos(a1) * rad0)).add(rB0.scale(Math.sin(a1) * rad0));
+                Vec3 q11 = c1.add(rA1.scale(Math.cos(a1) * rad1)).add(rB1.scale(Math.sin(a1) * rad1));
+                Vec3 q01 = c1.add(rA1.scale(Math.cos(a0) * rad1)).add(rB1.scale(Math.sin(a0) * rad1));
+
+                bb.addVertex(mat, (float) q00.x, (float) q00.y, (float) q00.z).setUv(u0, v0).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) q10.x, (float) q10.y, (float) q10.z).setUv(u1, v0).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) q11.x, (float) q11.y, (float) q11.z).setUv(u1, v1).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) q01.x, (float) q01.y, (float) q01.z).setUv(u0, v1).setColor(r, g, b, a);
+            }
+        }
+        flush(bb);
+    }
 }

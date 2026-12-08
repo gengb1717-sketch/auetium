@@ -27,6 +27,7 @@ public class ModShaders {
     public static ShaderInstance VOID_RIFT;
     public static ShaderInstance VOID_TEAR;
     public static ShaderInstance VOID_DIMENSION;
+    public static ShaderInstance VOID_FLOOR;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -101,6 +102,11 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_void_dimension"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> VOID_DIMENSION = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_void_floor"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> VOID_FLOOR = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

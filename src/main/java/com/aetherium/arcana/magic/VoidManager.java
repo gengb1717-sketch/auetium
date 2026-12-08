@@ -3,6 +3,12 @@ package com.aetherium.arcana.magic;
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.network.VfxPayload;
 import com.aetherium.arcana.network.VoidStatusSyncPayload;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -12,6 +18,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,33 +26,40 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Уникальные мифические механики Школы Пустоты (v0.11.1 — CME-safe + Измерение Пустоты):
- * 1. Эрозия Пустоты (Void Erosion, 1..4 стака): усиливает урон Пустоты на +18% за стак (до +72%)
- *    и поглощается лучом «Стирания» для сокрушительной казни.
- * 2. Изгнание в Бездну (Dimensional Exile): стирает врага из реальности в хрустально-чёрном коконе
- *    и взрывает реальность истинным уроном при возвращении.
- * 3. Зеркало Ничто (Null Mirror): -50% входящего урона + отражение 150% урона лучом разрыва!
- * 4. Измерение Пустоты (Void Realm): карманное измерение — полная неуязвимость, сброс агра мобов,
- *    защита от падения и бесшовный выход через портал в выбранной точке!
+ * Уникальные мифические механики Школы Пустоты (v0.12.0):
+ * 1. Личное Измерение Пустоты (aetherium:void_realm): настоящий бескрайний космос Пустоты
+ *    без обычного мира + мгновенный безопасный выход в точку назначения.
+ * 2. Эрозия Пустоты (1..4 стака): усиливает урон Пустоты на +18% за стак.
+ * 3. Изгнание в Бездну и Поглощение Разломом (Извержение Пустоты): стирает врагов из мира
+ *    и безопасно возвращает/выбрасывает их без застревания в блоках.
+ * 4. Зеркало Ничто: -50% входящего урона и отражение 150% лучом разрыва.
  */
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class VoidManager {
 
+    public static final ResourceKey<Level> VOID_REALM_KEY =
+            ResourceKey.create(Registries.DIMENSION, AetheriumMod.id("void_realm"));
+
     private static final Map<UUID, ErosionEntry> EROSION = new HashMap<>();
     private static final Map<UUID, ExileEntry> EXILED = new HashMap<>();
+    private static final Map<UUID, SwallowedEntry> SWALLOWED = new HashMap<>();
     private static final Map<UUID, MirrorEntry> MIRRORS = new HashMap<>();
     private static final Map<UUID, RealmEntry> VOID_REALM = new HashMap<>();
+    private static final Set<UUID> EXIT_REQUESTED = new HashSet<>();
     private static final Map<UUID, Integer> PHASE_INVULN = new HashMap<>();
     private static final Map<UUID, Integer> FALL_SAFE = new HashMap<>();
     private static final Map<UUID, Integer> REFLECT_CD = new HashMap<>();
@@ -84,6 +98,24 @@ public class VoidManager {
         }
     }
 
+    private static class SwallowedEntry {
+        final ServerLevel level;
+        final LivingEntity entity;
+        final double holdX, holdY, holdZ;
+        final boolean prevNoAi;
+        int safetyTicksLeft;
+
+        SwallowedEntry(ServerLevel level, LivingEntity entity, Vec3 holdPos, int safetyTicks) {
+            this.level = level;
+            this.entity = entity;
+            this.holdX = holdPos.x;
+            this.holdY = holdPos.y;
+            this.holdZ = holdPos.z;
+            this.prevNoAi = (entity instanceof Mob mob) && mob.isNoAi();
+            this.safetyTicksLeft = safetyTicks;
+        }
+    }
+
     private static class MirrorEntry {
         final ServerLevel level;
         final LivingEntity entity;
@@ -97,7 +129,7 @@ public class VoidManager {
     }
 
     private static class RealmEntry {
-        final ServerLevel level;
+        ServerLevel level;
         final LivingEntity entity;
         int ticksLeft;
 
@@ -114,18 +146,26 @@ public class VoidManager {
     }
 
     public static boolean isExiled(LivingEntity entity) {
-        return EXILED.containsKey(entity.getUUID());
+        return EXILED.containsKey(entity.getUUID()) || SWALLOWED.containsKey(entity.getUUID());
     }
 
     public static boolean isInVoidRealm(LivingEntity entity) {
         return VOID_REALM.containsKey(entity.getUUID());
     }
 
+    public static void requestExitVoidRealm(UUID playerId) {
+        EXIT_REQUESTED.add(playerId);
+    }
+
+    public static boolean consumeExitRequest(UUID playerId) {
+        return EXIT_REQUESTED.remove(playerId);
+    }
+
     public static void enterVoidRealm(ServerLevel level, LivingEntity entity, int durationTicks) {
         if (!entity.isAlive() || durationTicks <= 0) return;
+        EXIT_REQUESTED.remove(entity.getUUID());
         VOID_REALM.put(entity.getUUID(), new RealmEntry(level, entity, durationTicks));
-        FALL_SAFE.merge(entity.getUUID(), durationTicks + 80, Math::max);
-        // Сбрасываем агро всех ближайших мобов — маг исчез в другом измерении!
+        FALL_SAFE.merge(entity.getUUID(), durationTicks + 100, Math::max);
         for (Mob mob : level.getEntitiesOfClass(Mob.class, entity.getBoundingBox().inflate(24.0))) {
             if (mob.getTarget() != null && mob.getTarget().getUUID().equals(entity.getUUID())) {
                 mob.setTarget(null);
@@ -134,13 +174,57 @@ public class VoidManager {
         sync(level, entity);
     }
 
+    public static void updateRealmLevel(ServerLevel newLevel, LivingEntity entity) {
+        RealmEntry re = VOID_REALM.get(entity.getUUID());
+        if (re != null) {
+            re.level = newLevel;
+            sync(newLevel, entity);
+        }
+    }
+
     public static void exitVoidRealm(ServerLevel level, LivingEntity entity) {
+        EXIT_REQUESTED.remove(entity.getUUID());
         RealmEntry rem = VOID_REALM.remove(entity.getUUID());
-        FALL_SAFE.merge(entity.getUUID(), 60, Math::max);
+        FALL_SAFE.merge(entity.getUUID(), 80, Math::max);
         entity.removeEffect(MobEffects.INVISIBILITY);
         if (rem != null) {
             sync(level, entity);
         }
+    }
+
+    public static void grantFallProtection(LivingEntity entity, int ticks) {
+        FALL_SAFE.merge(entity.getUUID(), ticks, Math::max);
+    }
+
+    /**
+     * Поглощает врага внутрь закрытого разлома («Извержение Пустоты»):
+     * враг исчезает (невидимость + отключение ИИ + неуязвимость до выброса).
+     */
+    public static void swallowIntoRift(ServerLevel level, LivingEntity entity, Vec3 holdPos, int maxHoldTicks) {
+        if (!entity.isAlive() || SWALLOWED.containsKey(entity.getUUID())) return;
+        SwallowedEntry entry = new SwallowedEntry(level, entity, holdPos, maxHoldTicks);
+        if (entity instanceof Mob mob) {
+            mob.setNoAi(true);
+            mob.setTarget(null);
+            mob.getNavigation().stop();
+        }
+        entity.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, maxHoldTicks + 10, 0, false, false));
+        entity.setDeltaMovement(Vec3.ZERO);
+        entity.fallDistance = 0.0f;
+        SWALLOWED.put(entity.getUUID(), entry);
+    }
+
+    /**
+     * Освобождает поглощённого врага в гарантированно безопасной точке перед выбросом!
+     */
+    public static void releaseFromRift(LivingEntity entity) {
+        SwallowedEntry entry = SWALLOWED.remove(entity.getUUID());
+        if (entry == null) return;
+        if (entity instanceof Mob mob) {
+            mob.setNoAi(entry.prevNoAi);
+        }
+        entity.removeEffect(MobEffects.INVISIBILITY);
+        entity.fallDistance = 0.0f;
     }
 
     public static void addErosion(ServerLevel level, LivingEntity entity, int addStacks, int durationTicks) {
@@ -252,22 +336,31 @@ public class VoidManager {
     }
 
     @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        // Защита от застревания: если игрок перезашёл в мир, находясь в aetherium:void_realm — возвращаем на спавн!
+        if (event.getEntity() instanceof ServerPlayer sp && sp.level().dimension().equals(VOID_REALM_KEY)) {
+            MinecraftServer server = sp.getServer();
+            if (server != null) {
+                ServerLevel overworld = server.overworld();
+                BlockPos spawn = overworld.getSharedSpawnPos();
+                sp.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5, sp.getYRot(), sp.getXRot());
+                sp.displayClientMessage(Component.literal("✦ Пустота вернула вас в обычный мир.").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity entity = event.getEntity();
 
-        // 1. В Измерении Пустоты или Фазовом Сдвиге — полная неуязвимость!
-        if (VOID_REALM.containsKey(entity.getUUID()) || PHASE_INVULN.containsKey(entity.getUUID())) {
+        if (VOID_REALM.containsKey(entity.getUUID())
+                || PHASE_INVULN.containsKey(entity.getUUID())
+                || SWALLOWED.containsKey(entity.getUUID())
+                || EXILED.containsKey(entity.getUUID())) {
             event.setCanceled(true);
             return;
         }
 
-        // 2. Изгнанный враг временно вне реальности
-        if (EXILED.containsKey(entity.getUUID())) {
-            event.setCanceled(true);
-            return;
-        }
-
-        // 3. Зеркало Ничто: -50% урона + отражение 150% урона лучом разрыва!
         MirrorEntry mirror = MIRRORS.get(entity.getUUID());
         if (mirror != null && event.getAmount() > 0.25f) {
             float rawIncoming = event.getAmount();
@@ -309,12 +402,15 @@ public class VoidManager {
         LivingEntity entity = event.getEntity();
         ErosionEntry er = EROSION.remove(entity.getUUID());
         ExileEntry ex = EXILED.remove(entity.getUUID());
+        SwallowedEntry sw = SWALLOWED.remove(entity.getUUID());
         MirrorEntry mi = MIRRORS.remove(entity.getUUID());
         RealmEntry rl = VOID_REALM.remove(entity.getUUID());
+        EXIT_REQUESTED.remove(entity.getUUID());
         PHASE_INVULN.remove(entity.getUUID());
         FALL_SAFE.remove(entity.getUUID());
         REFLECT_CD.remove(entity.getUUID());
         if (ex != null) releaseExile(ex, false);
+        if (sw != null && entity instanceof Mob mob) mob.setNoAi(sw.prevNoAi);
         ServerLevel lvl = er != null ? er.level : (ex != null ? ex.level : (mi != null ? mi.level : (rl != null ? rl.level : null)));
         if (lvl != null) sync(lvl, entity);
     }
@@ -343,7 +439,30 @@ public class VoidManager {
             }
         }
 
-        // CME-безопасный цикл EXILED: сначала собираем завершившихся, потом взрываем вне итератора!
+        if (!SWALLOWED.isEmpty()) {
+            Iterator<Map.Entry<UUID, SwallowedEntry>> sit = SWALLOWED.entrySet().iterator();
+            while (sit.hasNext()) {
+                SwallowedEntry sw = sit.next().getValue();
+                LivingEntity ent = sw.entity;
+                if (!ent.isAlive() || ent.isRemoved()) {
+                    sit.remove();
+                    continue;
+                }
+                sw.safetyTicksLeft--;
+                if (sw.safetyTicksLeft <= 0) {
+                    sit.remove();
+                    if (ent instanceof Mob mob) mob.setNoAi(sw.prevNoAi);
+                    ent.removeEffect(MobEffects.INVISIBILITY);
+                    continue;
+                }
+                ent.setDeltaMovement(Vec3.ZERO);
+                ent.fallDistance = 0.0f;
+                if (ent.distanceToSqr(sw.holdX, sw.holdY, sw.holdZ) > 0.09) {
+                    ent.setPos(sw.holdX, sw.holdY, sw.holdZ);
+                }
+            }
+        }
+
         if (!EXILED.isEmpty()) {
             List<ExileEntry> toRelease = null;
             List<ExileEntry> toCancel = null;

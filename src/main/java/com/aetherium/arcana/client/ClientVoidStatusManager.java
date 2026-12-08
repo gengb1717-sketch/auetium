@@ -50,6 +50,13 @@ public class ClientVoidStatusManager {
         }
     }
 
+    public static boolean isLocalPlayerInRealm() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return false;
+        VoidClientEntry e = ENTRIES.get(mc.player.getId());
+        return e != null && e.realmTicks > 0;
+    }
+
     public static Collection<VoidClientEntry> getAll() {
         return ENTRIES.values();
     }

@@ -122,6 +122,9 @@ public record VfxPayload(
     public static final int TYPE_RIFT_STORM = 89;
     public static final int TYPE_REALITY_COLLAPSE = 90;
     public static final int TYPE_VOID_PORTAL_GATE = 91;
+    public static final int TYPE_VOID_ERUPTION = 92;
+    public static final int TYPE_VOID_TENTACLE_GRAB = 93;
+    public static final int TYPE_VOID_EJECT_PORTAL = 94;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
