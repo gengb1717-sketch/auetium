@@ -16,6 +16,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.List;
+import java.util.Random;
 
 /**
  * Потоковый процедурный генератор 3D-геометрии для кастомных GLSL-шейдеров:
@@ -621,6 +622,255 @@ public final class VfxMeshBuilder {
         Matrix4f mat = poseStack.last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         addBillboardQuad(bb, mat, center, camRot, radius, r, g, b, a);
+        flush(bb);
+    }
+
+    // =========================================================================
+    // CLOUD SCHOOL 3D GEOMETRY: ОБЪЁМНЫЕ ОБЛАКА, 3D-ЗВЁЗДЫ, МОЛНИИ И ЛУЧИ СОЛНЦА
+    // =========================================================================
+
+    private static void appendCloudLobe(BufferBuilder bb, Matrix4f mat, Vec3 center,
+                                        float rx, float ry, float rz,
+                                        int stacks, int slices, float timeSec, float seed,
+                                        float r, float g, float b, float a) {
+        for (int i = 0; i < stacks; i++) {
+            float v0 = (float) i / stacks;
+            float v1 = (float) (i + 1) / stacks;
+            float phi0 = (float) (Math.PI * v0);
+            float phi1 = (float) (Math.PI * v1);
+
+            for (int j = 0; j < slices; j++) {
+                float u0 = (float) j / slices;
+                float u1 = (float) (j + 1) / slices;
+                float th0 = (float) (2.0 * Math.PI * u0);
+                float th1 = (float) (2.0 * Math.PI * u1);
+
+                Vec3 p00 = cloudPoint(center, rx, ry, rz, phi0, th0, timeSec, seed);
+                Vec3 p10 = cloudPoint(center, rx, ry, rz, phi0, th1, timeSec, seed);
+                Vec3 p11 = cloudPoint(center, rx, ry, rz, phi1, th1, timeSec, seed);
+                Vec3 p01 = cloudPoint(center, rx, ry, rz, phi1, th0, timeSec, seed);
+
+                float shade0 = 1.0f - 0.16f * v0;
+                float shade1 = 1.0f - 0.16f * v1;
+
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(r * shade0, g * shade0, b * shade0, a);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, v0).setColor(r * shade0, g * shade0, b * shade0, a);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(r * shade1, g * shade1, b * shade1, a);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, v1).setColor(r * shade1, g * shade1, b * shade1, a);
+            }
+        }
+    }
+
+    private static Vec3 cloudPoint(Vec3 c, float rx, float ry, float rz, float phi, float theta, float t, float seed) {
+        float cosP = (float) Math.cos(phi);
+        float sinP = (float) Math.sin(phi);
+        float yFlat = cosP < 0.0f ? cosP * 0.62f : cosP;
+        float puff = 1.0f + 0.11f * (float) (Math.sin(theta * 3.0 + seed + t * 1.1) * Math.sin(phi * 2.0 + seed)
+                + 0.55 * Math.cos(theta * 5.0 - t * 0.8 + seed * 1.7));
+        return new Vec3(
+                c.x + Math.cos(theta) * sinP * rx * puff,
+                c.y + yFlat * ry * puff,
+                c.z + Math.sin(theta) * sinP * rz * puff
+        );
+    }
+
+    public static void drawCloudPuff(PoseStack poseStack, Vec3 center, float rx, float ry, float rz,
+                                     float timeSec, float seed, float r, float g, float b, float a) {
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        appendCloudLobe(bb, mat, center, rx, ry, rz, 7, 12, timeSec, seed, r, g, b, a);
+        flush(bb);
+    }
+
+    public static void drawCloudCluster(PoseStack poseStack, Vec3 center, float scaleX, float scaleY, float scaleZ,
+                                        int ringPuffs, float timeSec, float seed,
+                                        float r, float g, float b, float a) {
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        appendCloudLobe(bb, mat, center.add(0, scaleY * 0.24, 0),
+                scaleX * 0.66f, scaleY * 0.82f, scaleZ * 0.66f,
+                7, 12, timeSec, seed, r, g, b, a);
+
+        int puffs = Math.max(3, Math.min(8, ringPuffs));
+        for (int i = 0; i < puffs; i++) {
+            float ang = seed + (float) (i * Math.PI * 2.0 / puffs) + timeSec * 0.08f;
+            float distFrac = 0.50f + 0.14f * (float) Math.sin(i * 2.3 + seed);
+            float ox = (float) Math.cos(ang) * scaleX * distFrac;
+            float oz = (float) Math.sin(ang) * scaleZ * distFrac;
+            float oy = scaleY * (0.04f + 0.14f * (float) Math.cos(i * 1.9 + seed));
+            float subScale = 0.52f + 0.12f * (float) Math.sin(i * 3.1 + seed);
+
+            appendCloudLobe(bb, mat, center.add(ox, oy, oz),
+                    scaleX * subScale, scaleY * (subScale * 0.88f), scaleZ * subScale,
+                    6, 10, timeSec, seed + i * 1.9f, r, g, b, a * 0.94f);
+        }
+        flush(bb);
+    }
+
+    public static void drawStar3D(PoseStack poseStack, Vec3 center, float radius, float timeSec,
+                                  float r, float g, float b, float a) {
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        float cosY = (float) Math.cos(timeSec * 1.6f);
+        float sinY = (float) Math.sin(timeSec * 1.6f);
+        float cosX = (float) Math.cos(timeSec * 0.9f);
+        float sinX = (float) Math.sin(timeSec * 0.9f);
+
+        Vec3 ax = rotateVec(new Vec3(1, 0, 0), cosY, sinY, cosX, sinX);
+        Vec3 ay = rotateVec(new Vec3(0, 1, 0), cosY, sinY, cosX, sinX);
+        Vec3 az = rotateVec(new Vec3(0, 0, 1), cosY, sinY, cosX, sinX);
+
+        float w = radius * 0.24f;
+        addDiamondSpike(bb, mat, center, ay, ax, az, radius * 1.25f, w, r, g, b, a);
+        addDiamondSpike(bb, mat, center, ax, ay, az, radius, w, r, g, b, a);
+        addDiamondSpike(bb, mat, center, az, ax, ay, radius, w, r, g, b, a);
+        flush(bb);
+    }
+
+    private static Vec3 rotateVec(Vec3 v, float cosY, float sinY, float cosX, float sinX) {
+        double x1 = v.x * cosY - v.z * sinY;
+        double z1 = v.x * sinY + v.z * cosY;
+        double y2 = v.y * cosX - z1 * sinX;
+        double z2 = v.y * sinX + z1 * cosX;
+        return new Vec3(x1, y2, z2);
+    }
+
+    private static void addDiamondSpike(BufferBuilder bb, Matrix4f mat, Vec3 c,
+                                        Vec3 mainAxis, Vec3 sideA, Vec3 sideB,
+                                        float len, float halfW,
+                                        float r, float g, float b, float a) {
+        Vec3 tipP = c.add(mainAxis.scale(len));
+        Vec3 tipN = c.subtract(mainAxis.scale(len));
+        Vec3 s0 = c.add(sideA.scale(halfW));
+        Vec3 s1 = c.add(sideB.scale(halfW));
+        Vec3 s2 = c.subtract(sideA.scale(halfW));
+        Vec3 s3 = c.subtract(sideB.scale(halfW));
+
+        Vec3[] ring = {s0, s1, s2, s3};
+        for (int i = 0; i < 4; i++) {
+            Vec3 pA = ring[i];
+            Vec3 pB = ring[(i + 1) % 4];
+            bb.addVertex(mat, (float) tipP.x, (float) tipP.y, (float) tipP.z).setUv(0.5f, 0f).setColor(1f, 0.99f, 0.92f, a);
+            bb.addVertex(mat, (float) pA.x,   (float) pA.y,   (float) pA.z).setUv(0f, 0.5f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) pB.x,   (float) pB.y,   (float) pB.z).setUv(1f, 0.5f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) tipP.x, (float) tipP.y, (float) tipP.z).setUv(0.5f, 0f).setColor(1f, 0.99f, 0.92f, a);
+
+            bb.addVertex(mat, (float) tipN.x, (float) tipN.y, (float) tipN.z).setUv(0.5f, 1f).setColor(1f, 0.99f, 0.92f, a);
+            bb.addVertex(mat, (float) pB.x,   (float) pB.y,   (float) pB.z).setUv(1f, 0.5f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) pA.x,   (float) pA.y,   (float) pA.z).setUv(0f, 0.5f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) tipN.x, (float) tipN.y, (float) tipN.z).setUv(0.5f, 1f).setColor(1f, 0.99f, 0.92f, a);
+        }
+    }
+
+    public static void drawLightningBolt(PoseStack poseStack, Vec3 start, Vec3 end, Vec3 camPos,
+                                         float halfWidth, int segments, long seed,
+                                         float r, float g, float b, float a) {
+        Vec3 diff = end.subtract(start);
+        double totalLen = diff.length();
+        if (totalLen < 0.05) return;
+
+        Vec3 dir = diff.scale(1.0 / totalLen);
+        Vec3 ref = Math.abs(dir.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = dir.cross(ref).normalize();
+        Vec3 fwd = right.cross(dir).normalize();
+
+        Random rand = new Random(seed);
+        int segs = Math.max(4, segments);
+        double jitterAmp = Math.min(1.15, totalLen * 0.11);
+
+        Vec3[] pts = new Vec3[segs + 1];
+        pts[0] = start;
+        pts[segs] = end;
+        for (int i = 1; i < segs; i++) {
+            double f = (double) i / segs;
+            double env = Math.sin(f * Math.PI);
+            double jx = (rand.nextDouble() * 2.0 - 1.0) * jitterAmp * env;
+            double jz = (rand.nextDouble() * 2.0 - 1.0) * jitterAmp * env;
+            pts[i] = start.lerp(end, f).add(right.scale(jx)).add(fwd.scale(jz));
+        }
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        appendBoltPolyline(bb, mat, pts, camPos, halfWidth, r, g, b, a);
+
+        for (int br = 0; br < 2; br++) {
+            int idx = Math.max(1, Math.min(segs - 2, (br == 0 ? segs / 3 : (segs * 2) / 3)));
+            Vec3 bStart = pts[idx];
+            double bLen = totalLen * (0.24 + rand.nextDouble() * 0.14);
+            Vec3 bDir = dir.add(right.scale((rand.nextDouble() * 2.0 - 1.0) * 0.85))
+                           .add(fwd.scale((rand.nextDouble() * 2.0 - 1.0) * 0.85)).normalize();
+            Vec3[] bPts = new Vec3[4];
+            bPts[0] = bStart;
+            for (int k = 1; k <= 3; k++) {
+                double f = k / 3.0;
+                bPts[k] = bStart.add(bDir.scale(bLen * f))
+                        .add(right.scale((rand.nextDouble() - 0.5) * 0.45 * f))
+                        .add(fwd.scale((rand.nextDouble() - 0.5) * 0.45 * f));
+            }
+            appendBoltPolyline(bb, mat, bPts, camPos, halfWidth * 0.55f, r, g, b, a * 0.78f);
+        }
+
+        flush(bb);
+    }
+
+    private static void appendBoltPolyline(BufferBuilder bb, Matrix4f mat, Vec3[] pts, Vec3 camPos,
+                                           float halfWidth, float r, float g, float b, float a) {
+        int n = pts.length;
+        for (int i = 0; i < n - 1; i++) {
+            Vec3 p0 = pts[i];
+            Vec3 p1 = pts[i + 1];
+            Vec3 segDir = p1.subtract(p0);
+            if (segDir.lengthSqr() < 1e-6) continue;
+            Vec3 mid = p0.add(p1).scale(0.5);
+            Vec3 toCam = camPos.subtract(mid);
+            Vec3 side = segDir.cross(toCam);
+            if (side.lengthSqr() < 1e-6) side = new Vec3(1, 0, 0);
+            else side = side.normalize();
+
+            float v0 = (float) i / (n - 1);
+            float v1 = (float) (i + 1) / (n - 1);
+            float w0 = halfWidth * (1.0f - 0.25f * v0);
+            float w1 = halfWidth * (1.0f - 0.25f * v1);
+
+            Vec3 a0 = p0.subtract(side.scale(w0));
+            Vec3 b0 = p0.add(side.scale(w0));
+            Vec3 b1 = p1.add(side.scale(w1));
+            Vec3 a1 = p1.subtract(side.scale(w1));
+
+            bb.addVertex(mat, (float) a0.x, (float) a0.y, (float) a0.z).setUv(0f, v0).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(1f, v0).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, v1).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) a1.x, (float) a1.y, (float) a1.z).setUv(0f, v1).setColor(r, g, b, a);
+        }
+    }
+
+    public static void drawSunbeamCone(PoseStack poseStack, Vec3 topCenter, Vec3 bottomCenter,
+                                       float topRadius, float bottomRadius, float spinRadians,
+                                       float r, float g, float b, float a) {
+        int slices = 24;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int j = 0; j < slices; j++) {
+            float u0 = (float) j / slices;
+            float u1 = (float) (j + 1) / slices;
+            float th0 = spinRadians + (float) (2.0 * Math.PI * u0);
+            float th1 = spinRadians + (float) (2.0 * Math.PI * u1);
+
+            float c0 = (float) Math.cos(th0), s0 = (float) Math.sin(th0);
+            float c1 = (float) Math.cos(th1), s1 = (float) Math.sin(th1);
+
+            bb.addVertex(mat, (float) topCenter.x + c0 * topRadius, (float) topCenter.y, (float) topCenter.z + s0 * topRadius)
+                    .setUv(u0, 0f).setColor(1f, 0.98f, 0.86f, a);
+            bb.addVertex(mat, (float) topCenter.x + c1 * topRadius, (float) topCenter.y, (float) topCenter.z + s1 * topRadius)
+                    .setUv(u1, 0f).setColor(1f, 0.98f, 0.86f, a);
+            bb.addVertex(mat, (float) bottomCenter.x + c1 * bottomRadius, (float) bottomCenter.y, (float) bottomCenter.z + s1 * bottomRadius)
+                    .setUv(u1, 1f).setColor(r, g, b, a * 0.45f);
+            bb.addVertex(mat, (float) bottomCenter.x + c0 * bottomRadius, (float) bottomCenter.y, (float) bottomCenter.z + s0 * bottomRadius)
+                    .setUv(u0, 1f).setColor(r, g, b, a * 0.45f);
+        }
         flush(bb);
     }
 }

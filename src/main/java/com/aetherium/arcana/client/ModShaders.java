@@ -19,6 +19,9 @@ public class ModShaders {
     public static ShaderInstance SLIME_GEL;
     public static ShaderInstance GRAVITY_WARP;
     public static ShaderInstance EVENT_HORIZON;
+    public static ShaderInstance CLOUD_FLUFF;
+    public static ShaderInstance STORM_BOLT;
+    public static ShaderInstance SUN_RAYS;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -53,6 +56,21 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_event_horizon"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> EVENT_HORIZON = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_cloud_fluff"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> CLOUD_FLUFF = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_storm_bolt"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> STORM_BOLT = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_sun_rays"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> SUN_RAYS = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

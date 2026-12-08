@@ -79,7 +79,22 @@ public record VfxPayload(
     public static final int TYPE_SMOLDER_BLINK = 52;      // Теневой рывок пеплом (A->B)
     public static final int TYPE_ASH_DECOY = 53;          // Пепельный фантом-приманка
     public static final int TYPE_PYROCLASTIC_FALL = 54;   // Грозовая вулканическая туча пеплопада
-    public static final int TYPE_CINDER_PILLAR = 55;      // Столб детонации Угольной Метки      // Инверсия Неба (нижняя + небесная мандалы и столбы)
+    public static final int TYPE_CINDER_PILLAR = 55;      // Столб детонации Угольной Метки
+
+    // Cloud School VFX (Rare)
+    public static final int TYPE_CAST_SIGIL_CLOUD = 56;
+    public static final int TYPE_ALTAR_RITUAL_CLOUD = 57;
+    public static final int TYPE_CUMULUS_STRIKE = 58;
+    public static final int TYPE_CLOUD_IMPACT = 59;
+    public static final int TYPE_LULLABY_CLOUD = 60;
+    public static final int TYPE_NIMBUS_RIDE = 61;
+    public static final int TYPE_THUNDERHEAD = 62;
+    public static final int TYPE_THUNDERHEAD_MOVE = 63;
+    public static final int TYPE_LIGHTNING_STRIKE = 64;
+    public static final int TYPE_SUNBREAK_BLESSING = 65;
+    public static final int TYPE_CLOUD_ANVIL = 66;
+    public static final int TYPE_STARRY_SLUMBER = 67;
+    public static final int TYPE_SUPERCELL_TEMPEST = 68;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

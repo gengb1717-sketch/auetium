@@ -90,6 +90,15 @@ public class PlayerMagicManager {
         return 0.40f;
     }
 
+    public static void restoreMana(ServerPlayer player, float amount) {
+        if (amount <= 0.0f) return;
+        WizardData wd = WizardProgressionManager.get(player);
+        RuntimeState st = getState(player);
+        st.mana = Math.min(wd.getMaxMana(), st.mana + amount);
+        st.regenPauseTicks = 0;
+        sync(player);
+    }
+
     public static void refillFull(ServerPlayer player) {
         WizardData wd = WizardProgressionManager.get(player);
         RuntimeState st = getState(player);

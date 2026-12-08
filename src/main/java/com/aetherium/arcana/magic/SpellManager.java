@@ -35,6 +35,7 @@ import java.util.UUID;
 public class SpellManager {
 
     private static final List<ActiveSpellInstance> ACTIVE = new ArrayList<>();
+    private static int nextCloudVfxId = 1;
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
         Vec3 look = player.getLookAngle().normalize();
@@ -45,8 +46,8 @@ public class SpellManager {
 
         float sigilScale = switch (spell) {
             case INFERNO_VORTEX, PILLARS_OF_GEHENNA, STALACTITE_HAIL, SHATTER_RESONANCE -> 1.45f;
-            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH -> 1.85f;
-            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY -> 1.40f;
+            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST -> 1.85f;
+            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL -> 1.40f;
             default -> 1.0f;
         };
         int sigilType = switch (spell.getSchool()) {
@@ -54,6 +55,7 @@ public class SpellManager {
             case SLIME -> VfxPayload.TYPE_CAST_SIGIL_SLIME;
             case GRAVITY -> VfxPayload.TYPE_CAST_SIGIL_GRAVITY;
             case ASH -> VfxPayload.TYPE_CAST_SIGIL_ASH;
+            case CLOUD -> VfxPayload.TYPE_CAST_SIGIL_CLOUD;
             default -> VfxPayload.TYPE_CAST_SIGIL;
         };
         PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 80.0,
@@ -448,6 +450,85 @@ public class SpellManager {
                 PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 0.8, player.getZ(), 96.0,
                         new VfxPayload(VfxPayload.TYPE_ASH_BURST, player.getX(), player.getY() + 0.8, player.getZ(), 0, 1, 0, 1.5f));
             }
+
+            // ==================== RARE CLOUD SCHOOL SPELLS ====================
+            case CUMULUS_STRIKE -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 1.2f, 0.65f);
+                level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.65f, 1.55f);
+                Vec3 velocity = look.scale(1.38);
+                ACTIVE.add(new CumulusStrikeTask(level, player.getUUID(), castOrigin, velocity));
+                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_CUMULUS_STRIKE, castOrigin.x, castOrigin.y, castOrigin.z,
+                                velocity.x, velocity.y, velocity.z, 1.0f));
+            }
+            case LULLABY_DRIFT -> {
+                Vec3 target = raycastGround(level, player, 16.0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.35f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0f, 1.15f);
+                ACTIVE.add(new LullabyDriftTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_LULLABY_CLOUD, target.x, target.y, target.z, 0, 100, 0, 5.2f));
+            }
+            case NIMBUS_RIDE -> {
+                CloudManager.grantFallProtection(player, 180);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.1f, 1.45f);
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.75f, 1.55f);
+                ACTIVE.add(new NimbusRideTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY(), player.getZ(), 96.0,
+                        new VfxPayload(VfxPayload.TYPE_NIMBUS_RIDE, player.getX(), player.getY(), player.getZ(),
+                                player.getId(), 120, 0, 1.0f));
+            }
+            case THUNDERHEAD -> {
+                Vec3 target = raycastGround(level, player, 18.0);
+                Vec3 cloudPos = target.add(0, 6.4, 0);
+                int cid = nextCloudVfxId++;
+                level.playSound(null, cloudPos.x, cloudPos.y, cloudPos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.95f, 1.15f);
+                ACTIVE.add(new ThunderheadTask(level, player.getUUID(), cloudPos, cid));
+                PacketDistributor.sendToPlayersNear(level, null, cloudPos.x, cloudPos.y, cloudPos.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_THUNDERHEAD, cloudPos.x, cloudPos.y, cloudPos.z, cid, 140, 0, 1.0f));
+            }
+            case SUNBREAK_BLESSING -> {
+                CloudManager.applySunBlessing(level, player, 115);
+                CloudManager.grantFallProtection(player, 130);
+                player.removeEffect(MobEffects.POISON);
+                player.removeEffect(MobEffects.WITHER);
+                player.removeEffect(MobEffects.BLINDNESS);
+                player.removeEffect(MobEffects.WEAKNESS);
+                player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                player.removeEffect(MobEffects.DARKNESS);
+                player.heal(5.0f);
+                player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 115, 1, false, true));
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 1.35f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.25f, 1.15f);
+                ACTIVE.add(new SunbreakBlessingTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY(), player.getZ(), 112.0,
+                        new VfxPayload(VfxPayload.TYPE_SUNBREAK_BLESSING, player.getX(), player.getY(), player.getZ(),
+                                player.getId(), 110, 0, 4.2f));
+            }
+            case CLOUD_ANVIL -> {
+                Vec3 target = raycastGround(level, player, 22.0);
+                level.playSound(null, target.x, target.y + 6.0, target.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.85f, 0.72f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 1.0f, 0.75f);
+                ACTIVE.add(new CloudAnvilTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_CLOUD_ANVIL, target.x, target.y, target.z, 0, 44, 0, 5.5f));
+            }
+            case STARRY_SLUMBER -> {
+                Vec3 target = raycastGround(level, player, 18.0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.4f, 1.1f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0f, 1.55f);
+                ACTIVE.add(new StarrySlumberTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_STARRY_SLUMBER, target.x, target.y, target.z, 0, 130, 0, 9.5f));
+            }
+            case SUPERCELL_TEMPEST -> {
+                Vec3 target = raycastGround(level, player, 22.0);
+                level.playSound(null, target.x, target.y + 6.0, target.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.6f, 0.78f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.85f, 1.25f);
+                ACTIVE.add(new SupercellTempestTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_SUPERCELL_TEMPEST, target.x, target.y, target.z, 0, 130, 0, 11.0f));
+            }
         }
     }
 
@@ -572,6 +653,24 @@ public class SpellManager {
             if (applyMark) AshManager.applyCinderMark(level, target, 120);
             if (applyBlind) target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 55, 0, false, false));
         }
+    }
+
+    private static boolean dealCloudMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                                float sleepCritMult, boolean lightningType, String spellId, int extraComboXp) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        boolean wokeCrit = sleepCritMult > 1.0f && CloudManager.consumeSleepForCombo(level, target);
+        float dmg = baseAmount * mult * (wokeCrit ? sleepCritMult : 1.0f);
+
+        boolean wasAlive = target.isAlive();
+        if (caster != null) {
+            target.hurt(lightningType ? level.damageSources().lightningBolt() : level.damageSources().indirectMagic(caster, caster), dmg);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(),
+                    extraComboXp + (wokeCrit ? 5 : 0));
+        } else {
+            target.hurt(level.damageSources().magic(), dmg);
+        }
+        return wokeCrit;
     }
 
 
@@ -2557,6 +2656,453 @@ public class SpellManager {
                 return false;
             }
             return true;
+        }
+    }
+
+    // =========================================================================
+    // RARE CLOUD SCHOOL TASKS (8 ОРИГИНАЛЬНЫХ ЗАКЛИНАНИЙ)
+    // =========================================================================
+
+    private static class CumulusStrikeTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos;
+        private final Vec3 vel;
+        private final Set<UUID> hit = new HashSet<>();
+        private int age = 0;
+
+        CumulusStrikeTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 vel) {
+            this.level = level;
+            this.casterId = casterId;
+            this.pos = origin;
+            this.vel = vel;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 next = pos.add(vel);
+            BlockHitResult blockHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (blockHit.getType() != HitResult.Type.MISS) {
+                detonate(blockHit.getLocation(), false);
+                return false;
+            }
+            AABB box = new AABB(pos, next).inflate(1.35);
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                if (hit.add(e.getUUID())) {
+                    boolean woke = dealCloudMagicDamage(level, casterId, e, 8.5f, 1.85f, false, "cumulus_strike", 2);
+                    Vec3 kb = vel.normalize();
+                    e.setDeltaMovement(kb.x * (woke ? 1.55 : 1.15), woke ? 0.55 : 0.38, kb.z * (woke ? 1.55 : 1.15));
+                    e.hurtMarked = true;
+                    detonate(e.position().add(0, e.getBbHeight() * 0.5, 0), woke);
+                    if (hit.size() >= 4) return false;
+                }
+            }
+            pos = next;
+            return age < 22;
+        }
+
+        private void detonate(Vec3 at, boolean starryCrit) {
+            level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.85f, starryCrit ? 1.35f : 1.15f);
+            PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z, 96.0,
+                    new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, at.x, at.y, at.z, starryCrit ? 1 : 0, 1, 0, starryCrit ? 1.9f : 1.35f));
+        }
+    }
+
+    private static class LullabyDriftTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 100;
+        private static final double RADIUS = 5.2;
+
+        LullabyDriftTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster != null && caster.isAlive() && caster.position().distanceTo(center) <= RADIUS && age % 20 == 2) {
+                caster.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 35, 0, false, false));
+            }
+            if (age == 3 || age % 14 == 4) {
+                AABB area = new AABB(center.x - RADIUS, center.y - 1.2, center.z - RADIUS,
+                        center.x + RADIUS, center.y + 4.2, center.z + RADIUS);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                    if (!CloudManager.isSleeping(e)) {
+                        CloudManager.putToSleep(level, e, 90);
+                        if (caster != null) WizardProgressionManager.grantCombatXp(caster, "lullaby_drift", e, false, 2);
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class NimbusRideTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private int age = 0;
+        private static final int DURATION = 120;
+
+        NimbusRideTask(ServerLevel level, UUID casterId) {
+            this.level = level;
+            this.casterId = casterId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster == null || !caster.isAlive() || caster.isRemoved()) return false;
+
+            Vec3 look = caster.getLookAngle().normalize();
+            double speed = caster.isShiftKeyDown() ? 0.22 : 0.62;
+            double vy = look.y * speed + 0.045;
+            if (caster.isShiftKeyDown()) vy = Math.min(vy, -0.18);
+            Vec3 targetVel = new Vec3(look.x * speed, Math.max(-0.45, Math.min(0.52, vy)), look.z * speed);
+            caster.setDeltaMovement(caster.getDeltaMovement().lerp(targetVel, 0.42));
+            caster.fallDistance = 0.0f;
+            caster.hurtMarked = true;
+            CloudManager.grantFallProtection(caster, 70);
+
+            if (age % 6 == 0) {
+                AABB trail = caster.getBoundingBox().inflate(2.4, 2.0, 2.4);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, trail,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (!CloudManager.isSleeping(e)) {
+                        CloudManager.putToSleep(level, e, 60);
+                        WizardProgressionManager.grantCombatXp(caster, "nimbus_ride", e, false, 2);
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class ThunderheadTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 cloudPos;
+        private final int cloudVfxId;
+        private int age = 0;
+        private static final int DURATION = 140;
+
+        ThunderheadTask(ServerLevel level, UUID casterId, Vec3 startPos, int cloudVfxId) {
+            this.level = level;
+            this.casterId = casterId;
+            this.cloudPos = startPos;
+            this.cloudVfxId = cloudVfxId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            AABB search = new AABB(cloudPos.x - 11, cloudPos.y - 12, cloudPos.z - 11,
+                    cloudPos.x + 11, cloudPos.y + 4, cloudPos.z + 11);
+            LivingEntity prey = level.getEntitiesOfClass(LivingEntity.class, search,
+                            e -> e.isAlive() && !e.getUUID().equals(casterId))
+                    .stream()
+                    .min(Comparator.comparingDouble(e -> e.distanceToSqr(cloudPos.x, e.getY(), cloudPos.z)))
+                    .orElse(null);
+
+            if (prey != null) {
+                Vec3 goal = new Vec3(prey.getX(), prey.getY() + 6.2, prey.getZ());
+                Vec3 delta = goal.subtract(cloudPos);
+                double len = delta.length();
+                if (len > 0.15) cloudPos = cloudPos.add(delta.scale(Math.min(0.28, len) / len));
+            }
+
+            if (age % 5 == 0) {
+                PacketDistributor.sendToPlayersNear(level, null, cloudPos.x, cloudPos.y, cloudPos.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_THUNDERHEAD_MOVE, cloudPos.x, cloudPos.y, cloudPos.z,
+                                cloudVfxId, DURATION - age, 0, 1.0f));
+            }
+
+            if (age % 22 == 10) {
+                Vec3 strikePos = prey != null
+                        ? prey.position().add(0, prey.getBbHeight() * 0.5, 0)
+                        : snapToSurface(level, new Vec3(cloudPos.x, cloudPos.y - 5.5, cloudPos.z));
+
+                level.playSound(null, strikePos.x, strikePos.y, strikePos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.15f, 1.25f);
+                level.playSound(null, strikePos.x, strikePos.y, strikePos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.7f, 1.65f);
+
+                PacketDistributor.sendToPlayersNear(level, null, strikePos.x, strikePos.y, strikePos.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_STRIKE, cloudPos.x, cloudPos.y - 0.6, cloudPos.z,
+                                strikePos.x, strikePos.y, strikePos.z, 1.15f));
+
+                boolean anyWoke = false;
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(strikePos, strikePos).inflate(2.6, 3.0, 2.6),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (dealCloudMagicDamage(level, casterId, e, 8.0f, 1.90f, true, "thunderhead", 3)) anyWoke = true;
+                }
+                if (anyWoke) {
+                    for (LivingEntity neighbor : level.getEntitiesOfClass(LivingEntity.class, new AABB(strikePos, strikePos).inflate(4.2),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                        if (neighbor.position().distanceTo(strikePos) > 2.2) {
+                            Vec3 np = neighbor.position().add(0, neighbor.getBbHeight() * 0.5, 0);
+                            PacketDistributor.sendToPlayersNear(level, null, np.x, np.y, np.z, 96.0,
+                                    new VfxPayload(VfxPayload.TYPE_LIGHTNING_STRIKE, strikePos.x, strikePos.y, strikePos.z,
+                                            np.x, np.y, np.z, 0.75f));
+                            dealCloudMagicDamage(level, casterId, neighbor, 5.5f, 1.5f, true, "thunderhead", 2);
+                        }
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class SunbreakBlessingTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private int age = 0;
+        private static final int DURATION = 110;
+
+        SunbreakBlessingTask(ServerLevel level, UUID casterId) {
+            this.level = level;
+            this.casterId = casterId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster == null || !caster.isAlive() || caster.isRemoved()) return false;
+
+            if (age >= 12 && age % 12 == 0) {
+                caster.heal(2.4f);
+                PlayerMagicManager.restoreMana(caster, 2.5f);
+                if (age % 24 == 0) {
+                    level.playSound(null, caster.getX(), caster.getY() + 1.0, caster.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7f, 1.45f);
+                }
+
+                Vec3 center = caster.position();
+                AABB beam = new AABB(center.x - 4.2, center.y - 1.0, center.z - 4.2,
+                        center.x + 4.2, center.y + 5.5, center.z + 4.2);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, beam,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e instanceof ServerPlayer ally) {
+                        ally.heal(2.0f);
+                        ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 40, 0, false, true));
+                    } else {
+                        dealCloudMagicDamage(level, casterId, e, 3.2f, 1.5f, false, "sunbreak_blessing", 1);
+                        e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
+                        Vec3 out = e.position().subtract(center);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                        e.setDeltaMovement(h.x * 0.45, 0.16, h.z * 0.45);
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class CloudAnvilTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final double RADIUS = 5.5;
+
+        CloudAnvilTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age <= 15 && age % 3 == 0) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS + 1.5, 4.0, RADIUS + 1.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (!CloudManager.isSleeping(e)) {
+                        Vec3 pull = center.subtract(e.position());
+                        Vec3 h = new Vec3(pull.x, 0, pull.z);
+                        if (h.lengthSqr() > 0.25) {
+                            h = h.normalize().scale(0.18);
+                            e.setDeltaMovement(e.getDeltaMovement().add(h.x, 0, h.z));
+                            e.hurtMarked = true;
+                        }
+                    }
+                }
+            }
+
+            if (age == 19) {
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.7f, 0.62f);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.2f, 0.85f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.5, center.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, center.x, center.y + 0.5, center.z, 0, 1, 0, 3.8f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 4.5, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(center) <= RADIUS) {
+                        boolean woke = dealCloudMagicDamage(level, casterId, e, 16.0f, 1.90f, false, "cloud_anvil", 6);
+                        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2, false, true));
+                        Vec3 out = e.position().subtract(center);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                        e.setDeltaMovement(h.x * (woke ? 1.35 : 0.95), woke ? 0.68 : 0.48, h.z * (woke ? 1.35 : 0.95));
+                        e.hurtMarked = true;
+                    }
+                }
+                return false;
+            }
+            return age < 22;
+        }
+    }
+
+    private static class StarrySlumberTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 130;
+        private static final double RADIUS = 9.5;
+
+        StarrySlumberTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster != null && caster.isAlive() && caster.position().distanceTo(center) <= RADIUS && age % 18 == 1) {
+                caster.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 35, 1, false, false));
+                caster.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 35, 0, false, false));
+            }
+
+            if (age <= 104 && age % 8 == 2) {
+                AABB area = new AABB(center, center).inflate(RADIUS, 5.5, RADIUS);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                    if (!CloudManager.isSleeping(e)) {
+                        CloudManager.putToSleep(level, e, 120);
+                        if (caster != null) WizardProgressionManager.grantCombatXp(caster, "starry_slumber", e, false, 3);
+                    }
+                    double hoverY = center.y + 1.15 + Math.sin(age * 0.14 + e.getId()) * 0.35;
+                    double dy = (hoverY - e.getY()) * 0.25;
+                    e.setDeltaMovement(e.getDeltaMovement().x * 0.4, Math.max(-0.1, Math.min(0.24, dy)), e.getDeltaMovement().z * 0.4);
+                    e.fallDistance = 0.0f;
+                    e.hurtMarked = true;
+                }
+            }
+
+            if (age == 114) {
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.5f, 0.95f);
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.6f, 1.05f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.2, center.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, center.x, center.y + 1.2, center.z, 1, 1, 0, 4.6f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                    dealCloudMagicDamage(level, casterId, e, 14.5f, 1.85f, false, "starry_slumber", 9);
+                    Vec3 out = e.position().subtract(center);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                    e.setDeltaMovement(h.x * 1.1, 0.62, h.z * 1.1);
+                    e.hurtMarked = true;
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class SupercellTempestTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 130;
+        private static final double RADIUS = 11.0;
+
+        SupercellTempestTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < 118 && age % 3 == 0) {
+                AABB area = new AABB(center, center).inflate(RADIUS, 7.0, RADIUS);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 rel = e.position().subtract(center);
+                    double dist = Math.hypot(rel.x, rel.z);
+                    if (dist <= RADIUS && dist > 0.35) {
+                        double nx = rel.x / dist, nz = rel.z / dist;
+                        double vx = (-nz * 0.22) - nx * 0.14;
+                        double vz = (nx * 0.22) - nz * 0.14;
+                        e.setDeltaMovement(e.getDeltaMovement().scale(0.65).add(vx, 0.06, vz));
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+
+            if (age % 9 == 4 && age <= 112) {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS);
+
+                Vec3 hitPos;
+                if (!targets.isEmpty()) {
+                    LivingEntity chosen = targets.get(level.random.nextInt(targets.size()));
+                    hitPos = chosen.position().add(0, chosen.getBbHeight() * 0.5, 0);
+                } else {
+                    double ang = level.random.nextDouble() * Math.PI * 2.0;
+                    double r = Math.sqrt(level.random.nextDouble()) * (RADIUS - 1.5);
+                    hitPos = snapToSurface(level, center.add(Math.cos(ang) * r, 0, Math.sin(ang) * r));
+                }
+                Vec3 cloudTop = new Vec3(hitPos.x + (level.random.nextDouble() - 0.5) * 3.0, center.y + 9.2, hitPos.z + (level.random.nextDouble() - 0.5) * 3.0);
+
+                level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.05f, 1.15f + level.random.nextFloat() * 0.25f);
+                PacketDistributor.sendToPlayersNear(level, null, hitPos.x, hitPos.y, hitPos.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_STRIKE, cloudTop.x, cloudTop.y, cloudTop.z,
+                                hitPos.x, hitPos.y, hitPos.z, 1.25f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(3.0, 3.5, 3.0),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    dealCloudMagicDamage(level, casterId, e, 7.5f, 1.80f, true, "supercell_tempest", 2);
+                }
+            }
+
+            if (age == 122) {
+                Vec3 megaTop = center.add(0, 10.5, 0);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.0f, 0.65f);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.9f, 0.68f);
+
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_STRIKE, megaTop.x, megaTop.y, megaTop.z,
+                                center.x, center.y + 0.4, center.z, 2.4f));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.6, center.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, center.x, center.y + 0.6, center.z, 0, 1, 0, 4.8f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                    dealCloudMagicDamage(level, casterId, e, 20.0f, 1.85f, true, "supercell_tempest", 10);
+                    Vec3 out = e.position().subtract(center);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                    e.setDeltaMovement(h.x * 1.45, 0.72, h.z * 1.45);
+                    e.hurtMarked = true;
+                }
+            }
+            return age < DURATION;
         }
     }
 }
