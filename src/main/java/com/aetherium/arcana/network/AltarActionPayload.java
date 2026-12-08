@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -30,6 +31,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
     public static final int ACTION_ROLL_SCHOOL = 0;
     public static final int ACTION_INFUSE_POINTS = 1;
     public static final int ACTION_UNLOCK_SPELL = 2;
+    public static final int ACTION_PURGE_SCHOOL = 3;
 
     public static final Type<AltarActionPayload> TYPE = new Type<>(AetheriumMod.id("altar_action"));
 
@@ -64,12 +66,39 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             switch (msg.actionType) {
                 case ACTION_ROLL_SCHOOL -> {
                     if (data.isAwakened()) return;
+
+                    boolean isPaidReroll = data.rerollCount() > 0;
+                    int xpCost = data.getRollXpCost();
+                    int diaCost = data.getRollDiamondCost();
+
+                    if (isPaidReroll && !player.isCreative()) {
+                        ItemStack catalyst = altar.getCatalyst();
+                        if (!catalyst.is(Items.DIAMOND) || catalyst.getCount() < diaCost) {
+                            player.displayClientMessage(
+                                    Component.literal("Для повторной крутки нужно " + diaCost + " Алм. в слоте «Ресурс»!")
+                                            .withStyle(ChatFormatting.RED), true);
+                            return;
+                        }
+                        if (player.experienceLevel < xpCost) {
+                            player.displayClientMessage(
+                                    Component.literal("Недостаточно опыта! Требуется " + xpCost + " ур.")
+                                            .withStyle(ChatFormatting.RED), true);
+                            return;
+                        }
+                        player.giveExperienceLevels(-xpCost);
+                        catalyst.shrink(diaCost);
+                    }
+
                     MagicSchool rolled = MagicSchool.rollRandom(level.random);
-                    GrimoireData updated = data.awaken(rolled, 1);
+                    // Стартовое очко даётся только при самом первом пробуждении (анти-абуз очков)
+                    int bonusPoints = isPaidReroll ? 0 : 1;
+                    GrimoireData updated = data.awaken(rolled, bonusPoints);
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
 
-                    WizardProgressionManager.grantXp(player, 20, false);
+                    if (!isPaidReroll) {
+                        WizardProgressionManager.grantXp(player, 20, false);
+                    }
 
                     boolean isIce = rolled == MagicSchool.ICE;
                     level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 0.85f, isIce ? 1.35f : 1.15f);
@@ -77,16 +106,57 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                             SoundSource.BLOCKS, 1.0f, isIce ? 1.2f : 0.8f);
 
                     String pct = String.format(Locale.ROOT, "%.0f%%", rolled.getDropChancePercent());
+                    String bonusStr = bonusPoints > 0 ? " (+1 стартовое очко)" : " (перекрутка #" + data.rerollCount() + ")";
                     player.sendSystemMessage(Component.literal("✦ Гримуар пробудился! Выпала ")
                             .withStyle(ChatFormatting.GOLD)
                             .append(Component.literal(rolled.getDisplayName())
                                     .withStyle(isIce ? ChatFormatting.AQUA : ChatFormatting.YELLOW))
-                            .append(Component.literal(" [" + rolled.getRarity().getLabel() + ", шанс " + pct + "] (+1 очко)")
+                            .append(Component.literal(" [" + rolled.getRarity().getLabel() + ", " + pct + "]" + bonusStr)
                                     .withStyle(ChatFormatting.GRAY)));
 
                     int vfxType = isIce ? VfxPayload.TYPE_ALTAR_RITUAL_ICE : VfxPayload.TYPE_ALTAR_RITUAL;
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
                             new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.6f));
+                }
+
+                case ACTION_PURGE_SCHOOL -> {
+                    if (!data.isAwakened()) return;
+
+                    if (!player.isCreative()) {
+                        ItemStack catalyst = altar.getCatalyst();
+                        if (!catalyst.is(Items.DIAMOND) || catalyst.getCount() < GrimoireData.PURGE_DIAMOND_COST) {
+                            player.displayClientMessage(
+                                    Component.literal("Для удаления школы нужен " + GrimoireData.PURGE_DIAMOND_COST + " Алмаз в слоте «Ресурс»!")
+                                            .withStyle(ChatFormatting.RED), true);
+                            return;
+                        }
+                        if (player.experienceLevel < GrimoireData.PURGE_XP_COST) {
+                            player.displayClientMessage(
+                                    Component.literal("Недостаточно опыта! Для удаления нужно " + GrimoireData.PURGE_XP_COST + " ур.")
+                                            .withStyle(ChatFormatting.RED), true);
+                            return;
+                        }
+                        player.giveExperienceLevels(-GrimoireData.PURGE_XP_COST);
+                        catalyst.shrink(GrimoireData.PURGE_DIAMOND_COST);
+                    }
+
+                    MagicSchool oldSchool = data.getSchool();
+                    GrimoireData purged = data.purgeSchool();
+                    GrimoireItem.setData(grimoire, purged);
+                    altar.syncToClient();
+
+                    level.playSound(null, msg.pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0f, 0.85f);
+                    level.playSound(null, msg.pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.8f, 1.25f);
+
+                    player.sendSystemMessage(Component.literal("✖ Школа «" + oldSchool.getDisplayName() + "» удалена из Гримуара. ")
+                            .withStyle(ChatFormatting.LIGHT_PURPLE)
+                            .append(Component.literal("Цена следующей крутки: " + purged.getRollXpCost()
+                                    + " ур. XP + " + purged.getRollDiamondCost() + " Алм.")
+                                    .withStyle(ChatFormatting.GRAY)));
+
+                    int vfxType = oldSchool == MagicSchool.ICE ? VfxPayload.TYPE_FROST_SHATTER : VfxPayload.TYPE_ALTAR_RITUAL;
+                    PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
+                            new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.2f));
                 }
 
                 case ACTION_INFUSE_POINTS -> {

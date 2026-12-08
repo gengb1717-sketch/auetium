@@ -4,11 +4,12 @@ license="MIT"
 
 [[mods]]
 modId="aetherium"
-version="0.3.0"
+version="0.4.0"
 displayName="Aetherium Arcana"
 description='''
 A shader-driven, procedurally streamed magic mod for Minecraft 1.21.1 (NeoForge).
-Features weighted Magic School rolling, Wizard Mastery progression, and custom GLSL spells for Fire & Ice.
+Features weighted Magic School rolling, paid school purge & reroll, Wizard Mastery progression,
+and unique GLSL spells for Fire & Ice.
 '''
 
 [[dependencies.aetherium]]

@@ -30,19 +30,20 @@ public record VfxPayload(
     public static final int TYPE_SOLAR_CROWN_AURA = 11;
     public static final int TYPE_SOLAR_BEAM = 12;
 
-    // Ice School VFX
+    // Completely Reworked Original Ice School VFX
     public static final int TYPE_CAST_SIGIL_ICE = 13;
     public static final int TYPE_ALTAR_RITUAL_ICE = 14;
-    public static final int TYPE_FROST_SPEAR = 15;
-    public static final int TYPE_FROST_SHATTER = 16;
-    public static final int TYPE_ICICLE_BARRAGE = 17;
-    public static final int TYPE_CRYO_NOVA = 18;
-    public static final int TYPE_GLACIAL_DASH = 19;
-    public static final int TYPE_FROST_PRISON = 20;
-    public static final int TYPE_ICE_SPIRE = 21;
-    public static final int TYPE_ABSOLUTE_ZERO = 22;
-    public static final int TYPE_BOREAL_COMET_CALL = 23;
-    public static final int TYPE_BOREAL_COMET_IMPACT = 24;
+    public static final int TYPE_FROST_SHATTER = 15;
+    public static final int TYPE_ICE_BEAM_TETHER = 16;   // Универсальный луч/цепь/рикошет (start -> end)
+    public static final int TYPE_FROST_BEACON = 17;      // Парящий Крио-Маяк (турель)
+    public static final int TYPE_GLACIAL_BASTION = 18;   // 6 орбитальных щитов вокруг игрока
+    public static final int TYPE_STALACTITE_PORTAL = 19; // Небесный разлом-портал
+    public static final int TYPE_STALACTITE_DROP = 20;   // Падение отдельного 3D сталактита
+    public static final int TYPE_CRYO_ANCHOR = 21;       // Якорь Ледяных Цепей
+    public static final int TYPE_SHATTER_WAVE = 22;      // Резонансная волна раскола
+    public static final int TYPE_GLACIAL_RIFT = 23;      // Ледниковый Разлом (челюсти вдоль линии)
+    public static final int TYPE_WINTERS_DOMAIN = 24;    // 8-блоковый хрустальный купол Царства Зимы
+    public static final int TYPE_ICE_SPEAR_DART = 25;    // Стремительное ледяное копьё из точки A в B
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

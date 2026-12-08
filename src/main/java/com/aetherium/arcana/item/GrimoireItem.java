@@ -102,11 +102,22 @@ public class GrimoireItem extends Item {
 
         if (!data.isAwakened()) {
             tooltip.add(Component.literal("Школа: Не пробуждена").withStyle(ChatFormatting.GRAY));
-            tooltip.add(Component.literal("Положите в Алтарь Арканы для взвешенной крутки школы").withStyle(ChatFormatting.DARK_PURPLE));
+            if (data.rerollCount() > 0) {
+                tooltip.add(Component.literal("Очищенный том (перекруток: " + data.rerollCount() + ")")
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+                tooltip.add(Component.literal("Новая крутка: " + data.getRollXpCost() + " ур. XP + "
+                        + data.getRollDiamondCost() + " Алм.").withStyle(ChatFormatting.AQUA));
+            } else {
+                tooltip.add(Component.literal("Положите в Алтарь Арканы для 1-й бесплатной крутки")
+                        .withStyle(ChatFormatting.DARK_PURPLE));
+            }
         } else {
             ChatFormatting schoolCol = school == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD;
             tooltip.add(Component.literal("Школа: " + school.getDisplayName() + " [" + school.getRarity().getLabel() + "]").withStyle(schoolCol));
             tooltip.add(Component.literal("Очки магии: " + data.points()).withStyle(ChatFormatting.AQUA));
+            if (data.rerollCount() > 0) {
+                tooltip.add(Component.literal("Перекруток тома: " + data.rerollCount()).withStyle(ChatFormatting.DARK_PURPLE));
+            }
             Spell active = data.getSelectedSpell();
             if (active != null) {
                 tooltip.add(Component.literal("Активно: " + active.getDisplayName()).withStyle(ChatFormatting.YELLOW));

@@ -13,15 +13,20 @@ public record GrimoireData(
         String schoolId,
         int points,
         List<String> unlockedSpells,
-        String selectedSpellId
+        String selectedSpellId,
+        int rerollCount
 ) {
-    public static final GrimoireData EMPTY = new GrimoireData("none", 0, List.of(), "");
+    public static final int PURGE_XP_COST = 5;
+    public static final int PURGE_DIAMOND_COST = 1;
+
+    public static final GrimoireData EMPTY = new GrimoireData("none", 0, List.of(), "", 0);
 
     public static final Codec<GrimoireData> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.STRING.fieldOf("school").forGetter(GrimoireData::schoolId),
             Codec.INT.fieldOf("points").forGetter(GrimoireData::points),
             Codec.STRING.listOf().fieldOf("unlocked").forGetter(GrimoireData::unlockedSpells),
-            Codec.STRING.fieldOf("selected").forGetter(GrimoireData::selectedSpellId)
+            Codec.STRING.fieldOf("selected").forGetter(GrimoireData::selectedSpellId),
+            Codec.INT.optionalFieldOf("rerolls", 0).forGetter(GrimoireData::rerollCount)
     ).apply(inst, GrimoireData::new));
 
     public static final StreamCodec<ByteBuf, GrimoireData> STREAM_CODEC = StreamCodec.composite(
@@ -29,6 +34,7 @@ public record GrimoireData(
             ByteBufCodecs.VAR_INT, GrimoireData::points,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), GrimoireData::unlockedSpells,
             ByteBufCodecs.STRING_UTF8, GrimoireData::selectedSpellId,
+            ByteBufCodecs.VAR_INT, GrimoireData::rerollCount,
             GrimoireData::new
     );
 
@@ -56,12 +62,43 @@ public record GrimoireData(
         return null;
     }
 
+    /**
+     * Цена крутки школы для текущего тома:
+     * 1-я крутка (rerollCount == 0) бесплатна;
+     * каждая повторная после сброса стоит 10, 14, 18... ур. XP (макс. 30) и 2, 3, 4... Алмаза (макс. 6).
+     */
+    public int getRollXpCost() {
+        if (rerollCount <= 0) return 0;
+        return Math.min(30, 10 + (rerollCount - 1) * 4);
+    }
+
+    public int getRollDiamondCost() {
+        if (rerollCount <= 0) return 0;
+        return Math.min(6, 2 + (rerollCount - 1));
+    }
+
+    public int getNextRollXpCostAfterPurge() {
+        int next = rerollCount + 1;
+        return Math.min(30, 10 + (next - 1) * 4);
+    }
+
+    public int getNextRollDiamondCostAfterPurge() {
+        int next = rerollCount + 1;
+        return Math.min(6, 2 + (next - 1));
+    }
+
     public GrimoireData awaken(MagicSchool school, int bonusPoints) {
-        return new GrimoireData(school.getId(), this.points + bonusPoints, List.copyOf(this.unlockedSpells), this.selectedSpellId);
+        return new GrimoireData(school.getId(), this.points + bonusPoints,
+                List.copyOf(this.unlockedSpells), this.selectedSpellId, this.rerollCount);
+    }
+
+    public GrimoireData purgeSchool() {
+        return new GrimoireData("none", this.points, List.of(), "", this.rerollCount + 1);
     }
 
     public GrimoireData addPoints(int amount) {
-        return new GrimoireData(this.schoolId, this.points + amount, List.copyOf(this.unlockedSpells), this.selectedSpellId);
+        return new GrimoireData(this.schoolId, this.points + amount,
+                List.copyOf(this.unlockedSpells), this.selectedSpellId, this.rerollCount);
     }
 
     public GrimoireData unlockSpell(Spell spell) {
@@ -71,13 +108,15 @@ public record GrimoireData(
         List<String> next = new ArrayList<>(this.unlockedSpells);
         next.add(spell.getId());
         String nextSelected = this.selectedSpellId.isEmpty() ? spell.getId() : this.selectedSpellId;
-        return new GrimoireData(this.schoolId, this.points - spell.getCost(), List.copyOf(next), nextSelected);
+        return new GrimoireData(this.schoolId, this.points - spell.getCost(),
+                List.copyOf(next), nextSelected, this.rerollCount);
     }
 
     public GrimoireData cycleSpell() {
         if (unlockedSpells.isEmpty()) return this;
         int idx = unlockedSpells.indexOf(selectedSpellId);
         int nextIdx = (idx + 1) % unlockedSpells.size();
-        return new GrimoireData(this.schoolId, this.points, List.copyOf(this.unlockedSpells), unlockedSpells.get(nextIdx));
+        return new GrimoireData(this.schoolId, this.points,
+                List.copyOf(this.unlockedSpells), unlockedSpells.get(nextIdx), this.rerollCount);
     }
 }
