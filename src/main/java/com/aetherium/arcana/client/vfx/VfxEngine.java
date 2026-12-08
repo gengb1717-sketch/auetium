@@ -3457,7 +3457,7 @@ public class VfxEngine {
                     // Если звёзды падают — рисуем яркие кометные лучи-хвосты!
                     if (fallT > 0.02f) {
                         Vec3 tailTop = sPos.add(0, 3.2 * fallT, 0);
-                        VfxMeshBuilder.drawBeam(poseStack, tailTop, sPos, 0.16f, camPos,
+                        VfxMeshBuilder.drawBeam(poseStack, tailTop, sPos, 0.16f,
                                 1.00f, 0.94f, 0.60f, starAlpha * 0.85f);
                     }
                 }
