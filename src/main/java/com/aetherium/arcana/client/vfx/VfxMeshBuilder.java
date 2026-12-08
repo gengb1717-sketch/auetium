@@ -20,13 +20,23 @@ import java.util.List;
 /**
  * Потоковый процедурный генератор 3D-геометрии для кастомных GLSL-шейдеров:
  * рунические круги, плазменные сферы, потоковые 3D-ленты, вихревые конусы,
- * огненные колонны, крылья-полумесяцы, ударные купола и лучи плазмы.
+ * огненные колонны, клинки-полумесяцы, ударные купола, лучи плазмы,
+ * 3D гранёные ледяные кристаллы-глыбы и кристаллические копья.
  */
 public final class VfxMeshBuilder {
 
     public static void beginAdditive(ShaderInstance shader) {
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.setShader(() -> shader);
+    }
+
+    public static void beginTranslucent(ShaderInstance shader) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
@@ -40,9 +50,6 @@ public final class VfxMeshBuilder {
         RenderSystem.disableBlend();
     }
 
-    /**
-     * Процедурный 3D рунический круг, ориентированный вдоль заданной нормали.
-     */
     public static void drawMagicRing(PoseStack poseStack, Vec3 center, Vec3 normal, float radius,
                                      float rollRadians, float r, float g, float b, float a) {
         Vec3 n = normal.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : normal.normalize();
@@ -69,9 +76,6 @@ public final class VfxMeshBuilder {
         flush(bb);
     }
 
-    /**
-     * Процедурная 3D UV-сфера плазмы.
-     */
     public static void drawPlasmaSphere(PoseStack poseStack, Vec3 center, float radius,
                                         int stacks, int slices, float uvScroll,
                                         float r, float g, float b, float a) {
@@ -115,8 +119,86 @@ public final class VfxMeshBuilder {
     }
 
     /**
-     * Процедурный полусферический купол ударной волны (для Сверхновой и Метеора).
+     * Процедурный 3D гранёный ледяной кристалл / глыба / обелиск (с заострённой вершиной и фасетками).
      */
+    public static void drawCrystalPrism(PoseStack poseStack, Vec3 base, float radiusBottom, float radiusMid,
+                                        float height, int sides, float yawRad, float tiltX, float tiltZ,
+                                        float r, float g, float b, float a) {
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        float midH = height * 0.68f;
+        Vec3 apex = base.add(tiltX * height, height, tiltZ * height);
+
+        for (int i = 0; i < sides; i++) {
+            float a0 = yawRad + (float) (2.0 * Math.PI * i / sides);
+            float a1 = yawRad + (float) (2.0 * Math.PI * (i + 1) / sides);
+
+            // Лёгкий контраст граней для настоящего кристаллического объёма
+            float facetShade = 0.78f + 0.22f * ((i % 2 == 0) ? 1.0f : 0.35f);
+            float fr = Math.min(1f, r * facetShade);
+            float fg = Math.min(1f, g * facetShade);
+            float fb = Math.min(1f, b * facetShade);
+
+            Vec3 b0 = base.add(Math.cos(a0) * radiusBottom, 0, Math.sin(a0) * radiusBottom);
+            Vec3 b1 = base.add(Math.cos(a1) * radiusBottom, 0, Math.sin(a1) * radiusBottom);
+            Vec3 m0 = base.add(tiltX * midH + Math.cos(a0) * radiusMid, midH, tiltZ * midH + Math.sin(a0) * radiusMid);
+            Vec3 m1 = base.add(tiltX * midH + Math.cos(a1) * radiusMid, midH, tiltZ * midH + Math.sin(a1) * radiusMid);
+
+            // Нижняя секция кристалла
+            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(0f, 0f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, 0f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.7f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.7f).setColor(fr, fg, fb, a);
+
+            // Верхний заострённый шпиль (схлопываем в острие как вырожденный квад)
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.7f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.7f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) apex.x, (float) apex.y, (float) apex.z).setUv(0.5f, 1.0f).setColor(1.0f, 1.0f, 1.0f, a);
+            bb.addVertex(mat, (float) apex.x, (float) apex.y, (float) apex.z).setUv(0.5f, 1.0f).setColor(1.0f, 1.0f, 1.0f, a);
+        }
+        flush(bb);
+    }
+
+    /**
+     * Вытянутое гранёное 3D ледяное копьё, ориентированное вдоль направления полёта.
+     */
+    public static void drawIceLance(PoseStack poseStack, Vec3 center, Vec3 dir, float length, float radius,
+                                    float rollRad, float r, float g, float b, float a) {
+        Vec3 fwd = dir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : dir.normalize();
+        Vec3 ref = Math.abs(fwd.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 uAxis = fwd.cross(ref).normalize();
+        Vec3 vAxis = fwd.cross(uAxis).normalize();
+
+        Vec3 tip = center.add(fwd.scale(length * 0.65));
+        Vec3 tail = center.subtract(fwd.scale(length * 0.45));
+        Vec3 collar = center.add(fwd.scale(length * 0.10));
+
+        int sides = 6;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < sides; i++) {
+            double a0 = rollRad + (2.0 * Math.PI * i) / sides;
+            double a1 = rollRad + (2.0 * Math.PI * (i + 1)) / sides;
+            Vec3 p0 = collar.add(uAxis.scale(Math.cos(a0) * radius)).add(vAxis.scale(Math.sin(a0) * radius));
+            Vec3 p1 = collar.add(uAxis.scale(Math.cos(a1) * radius)).add(vAxis.scale(Math.sin(a1) * radius));
+
+            // Переднее острие
+            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0.4f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.4f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) tip.x, (float) tip.y, (float) tip.z).setUv(0.5f, 1.0f).setColor(1f, 1f, 1f, a);
+            bb.addVertex(mat, (float) tip.x, (float) tip.y, (float) tip.z).setUv(0.5f, 1.0f).setColor(1f, 1f, 1f, a);
+
+            // Задний хвост кристалла
+            bb.addVertex(mat, (float) tail.x, (float) tail.y, (float) tail.z).setUv(0.5f, 0.0f).setColor(r * 0.6f, g * 0.8f, b, a * 0.65f);
+            bb.addVertex(mat, (float) tail.x, (float) tail.y, (float) tail.z).setUv(0.5f, 0.0f).setColor(r * 0.6f, g * 0.8f, b, a * 0.65f);
+            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.4f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0.4f).setColor(r, g, b, a);
+        }
+        flush(bb);
+    }
+
     public static void drawShockwaveDome(PoseStack poseStack, Vec3 center, float radius, float heightScale,
                                          float uvScroll, float r, float g, float b, float a) {
         int stacks = 10;
@@ -157,9 +239,6 @@ public final class VfxMeshBuilder {
         flush(bb);
     }
 
-    /**
-     * Потоковая 3D-лента (camera-facing ribbon strip), плавно сужающаяся к хвосту.
-     */
     public static void drawRibbon(PoseStack poseStack, List<Vec3> points, Vec3 camPos,
                                   float maxHalfWidth, float r, float g, float b, float alpha) {
         if (points.size() < 2) return;
@@ -214,9 +293,6 @@ public final class VfxMeshBuilder {
         flush(bb);
     }
 
-    /**
-     * Процедурный огненный клинок-полумесяц (для Веера Феникса).
-     */
     public static void drawCrescentBlade(PoseStack poseStack, Vec3 tipPos, Vec3 forward, float span,
                                          float thickness, float r, float g, float b, float alpha) {
         Vec3 fwd = forward.normalize();
@@ -234,7 +310,7 @@ public final class VfxMeshBuilder {
 
         for (int i = 0; i <= segs; i++) {
             float u = (float) i / segs;
-            float ang = (u - 0.5f) * 2.15f; // дуга ~123°
+            float ang = (u - 0.5f) * 2.15f;
             float edgeFade = (float) Math.sin(u * Math.PI);
 
             double xOff = Math.sin(ang) * span;
@@ -257,9 +333,6 @@ public final class VfxMeshBuilder {
         flush(bb);
     }
 
-    /**
-     * Процедурная 3D-воронка торнадо с динамическим закручиванием и изгибом оси.
-     */
     public static void drawVortexFunnel(PoseStack poseStack, Vec3 base, float height,
                                         float bottomRadius, float topRadius, float timeSec,
                                         float r, float g, float b, float alpha) {
@@ -315,9 +388,6 @@ public final class VfxMeshBuilder {
         flush(bb);
     }
 
-    /**
-     * Процедурный извергающийся столп плазмы (для Столпов Геенны).
-     */
     public static void drawPlasmaPillar(PoseStack poseStack, Vec3 base, float height, float radius,
                                         float timeSec, float r, float g, float b, float alpha) {
         int rings = 14;
@@ -362,9 +432,6 @@ public final class VfxMeshBuilder {
         flush(bb);
     }
 
-    /**
-     * Крестообразный объёмный 3D-луч плазмы между двумя точками (для Короны Солнца).
-     */
     public static void drawBeam(PoseStack poseStack, Vec3 start, Vec3 end, float halfWidth,
                                 float r, float g, float b, float alpha) {
         Vec3 diff = end.subtract(start);
@@ -378,10 +445,7 @@ public final class VfxMeshBuilder {
         Matrix4f mat = poseStack.last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         float vLen = (float) Math.max(1.0, len * 0.5);
-
-        // Плоскость 1
         addBeamQuad(bb, mat, start, end, sideA, vLen, r, g, b, alpha);
-        // Плоскость 2 (перпендикулярная для 3D-объёма с любого ракурса)
         addBeamQuad(bb, mat, start, end, sideB, vLen, r, g, b, alpha);
         flush(bb);
     }
@@ -399,9 +463,6 @@ public final class VfxMeshBuilder {
         bb.addVertex(mat, (float) e0.x, (float) e0.y, (float) e0.z).setUv(0f, vLen).setColor(r, g, b, a);
     }
 
-    /**
-     * Биллборд-искра (камера-ориентированный светящийся спрайт для шейдера aether_ember_glow).
-     */
     public static void addBillboardQuad(BufferBuilder bb, Matrix4f mat, Vec3 pos, Quaternionf camRot,
                                         float size, float r, float g, float b, float a) {
         Vector3f v0 = new Vector3f(-size, -size, 0).rotate(camRot);

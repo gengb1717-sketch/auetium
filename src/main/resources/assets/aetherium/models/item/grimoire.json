@@ -2,5 +2,19 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "aetherium:item/grimoire"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "aetherium:school": 1.0
+      },
+      "model": "aetherium:item/grimoire_fire"
+    },
+    {
+      "predicate": {
+        "aetherium:school": 2.0
+      },
+      "model": "aetherium:item/grimoire_ice"
+    }
+  ]
 }

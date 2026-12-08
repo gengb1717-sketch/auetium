@@ -60,9 +60,8 @@ public class GrimoireItem extends Item {
                 setData(stack, updated);
                 Spell selected = updated.getSelectedSpell();
                 if (!level.isClientSide && selected != null) {
-                    player.displayClientMessage(
-                            Component.literal("Заклинание: " + selected.getDisplayName())
-                                    .withStyle(ChatFormatting.GOLD), true);
+                    ChatFormatting col = data.getSchool() == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD;
+                    player.displayClientMessage(Component.literal("Заклинание: " + selected.getDisplayName()).withStyle(col), true);
                     level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
                             SoundSource.PLAYERS, 0.9f, 1.25f);
                 }
@@ -103,9 +102,10 @@ public class GrimoireItem extends Item {
 
         if (!data.isAwakened()) {
             tooltip.add(Component.literal("Школа: Не пробуждена").withStyle(ChatFormatting.GRAY));
-            tooltip.add(Component.literal("Положите в Алтарь Арканы для 1 крутки школы").withStyle(ChatFormatting.DARK_PURPLE));
+            tooltip.add(Component.literal("Положите в Алтарь Арканы для взвешенной крутки школы").withStyle(ChatFormatting.DARK_PURPLE));
         } else {
-            tooltip.add(Component.literal("Школа: " + school.getDisplayName()).withStyle(ChatFormatting.GOLD));
+            ChatFormatting schoolCol = school == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD;
+            tooltip.add(Component.literal("Школа: " + school.getDisplayName() + " [" + school.getRarity().getLabel() + "]").withStyle(schoolCol));
             tooltip.add(Component.literal("Очки магии: " + data.points()).withStyle(ChatFormatting.AQUA));
             Spell active = data.getSelectedSpell();
             if (active != null) {

@@ -14,6 +14,7 @@ import java.io.IOException;
 public class ModShaders {
 
     public static ShaderInstance FIRE_PLASMA;
+    public static ShaderInstance FROST_CRYSTAL;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -23,6 +24,11 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_fire_plasma"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> FIRE_PLASMA = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_frost_crystal"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> FROST_CRYSTAL = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

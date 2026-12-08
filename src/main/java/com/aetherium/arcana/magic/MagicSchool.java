@@ -2,25 +2,64 @@ package com.aetherium.arcana.magic;
 
 import net.minecraft.util.RandomSource;
 
+import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Школы магии с собственной редкостью и весом выпадения при крутке в Алтаре Арканы.
+ * Новые школы (Облака, Звёзды и др.) добавляются сюда одной строкой с их весом.
+ */
 public enum MagicSchool {
-    NONE("none", "Не пробуждена", 0x99A0B0, 0.65f, 0.70f, 0.85f),
-    FIRE("fire", "Школа Пламени", 0xFF6A1A, 1.00f, 0.42f, 0.08f);
+    NONE("none", "Не пробуждена", RarityTier.COMMON, 0, false,
+            0x99A0B0, 0.65f, 0.70f, 0.85f),
 
-    // Пул школ для рандомной крутки в Алтаре (легко расширять новыми школами)
-    private static final List<MagicSchool> ROLLABLE = List.of(FIRE);
+    FIRE("fire", "Школа Пламени", RarityTier.COMMON, 55, true,
+            0xFF6A1A, 1.00f, 0.42f, 0.08f),
+
+    ICE("ice", "Школа Льда", RarityTier.UNCOMMON, 45, true,
+            0x5CE1FF, 0.35f, 0.86f, 1.00f);
+
+    public enum RarityTier {
+        COMMON("Обычная", 0xD8D8E6),
+        UNCOMMON("Необычная", 0x62E6FF),
+        RARE("Редкая", 0x8F7CFF),
+        EPIC("Эпическая", 0xFF6BE8),
+        MYTHIC("Мифическая", 0xFFD954);
+
+        private final String label;
+        private final int colorHex;
+
+        RarityTier(String label, int colorHex) {
+            this.label = label;
+            this.colorHex = colorHex;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public int getColorHex() {
+            return colorHex;
+        }
+    }
 
     private final String id;
     private final String displayName;
+    private final RarityTier rarity;
+    private final int dropWeight;
+    private final boolean rollable;
     private final int colorHex;
     private final float r;
     private final float g;
     private final float b;
 
-    MagicSchool(String id, String displayName, int colorHex, float r, float g, float b) {
+    MagicSchool(String id, String displayName, RarityTier rarity, int dropWeight, boolean rollable,
+                int colorHex, float r, float g, float b) {
         this.id = id;
         this.displayName = displayName;
+        this.rarity = rarity;
+        this.dropWeight = dropWeight;
+        this.rollable = rollable;
         this.colorHex = colorHex;
         this.r = r;
         this.g = g;
@@ -33,6 +72,18 @@ public enum MagicSchool {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public RarityTier getRarity() {
+        return rarity;
+    }
+
+    public int getDropWeight() {
+        return dropWeight;
+    }
+
+    public boolean isRollable() {
+        return rollable && dropWeight > 0;
     }
 
     public int getColorHex() {
@@ -51,6 +102,20 @@ public enum MagicSchool {
         return b;
     }
 
+    public static List<MagicSchool> getRollableSchools() {
+        return Arrays.stream(values()).filter(MagicSchool::isRollable).toList();
+    }
+
+    public static int getTotalRollWeight() {
+        return getRollableSchools().stream().mapToInt(MagicSchool::getDropWeight).sum();
+    }
+
+    public double getDropChancePercent() {
+        int total = getTotalRollWeight();
+        if (!isRollable() || total <= 0) return 0.0;
+        return (dropWeight * 100.0) / total;
+    }
+
     public static MagicSchool byId(String id) {
         for (MagicSchool school : values()) {
             if (school.id.equals(id)) {
@@ -60,7 +125,22 @@ public enum MagicSchool {
         return NONE;
     }
 
+    /**
+     * Взвешенная крутка школы магии с учётом индивидуального веса каждой школы.
+     */
     public static MagicSchool rollRandom(RandomSource random) {
-        return ROLLABLE.get(random.nextInt(ROLLABLE.size()));
+        List<MagicSchool> pool = getRollableSchools();
+        int total = getTotalRollWeight();
+        if (pool.isEmpty() || total <= 0) return FIRE;
+
+        int roll = random.nextInt(total);
+        int cumulative = 0;
+        for (MagicSchool school : pool) {
+            cumulative += school.dropWeight;
+            if (roll < cumulative) {
+                return school;
+            }
+        }
+        return pool.get(pool.size() - 1);
     }
 }

@@ -15,6 +15,7 @@ public record VfxPayload(
         float scale
 ) implements CustomPacketPayload {
 
+    // Fire & General VFX
     public static final int TYPE_CAST_SIGIL = 0;
     public static final int TYPE_SOLAR_LANCE = 1;
     public static final int TYPE_SOLAR_IMPACT = 2;
@@ -28,6 +29,20 @@ public record VfxPayload(
     public static final int TYPE_METEOR_IMPACT = 10;
     public static final int TYPE_SOLAR_CROWN_AURA = 11;
     public static final int TYPE_SOLAR_BEAM = 12;
+
+    // Ice School VFX
+    public static final int TYPE_CAST_SIGIL_ICE = 13;
+    public static final int TYPE_ALTAR_RITUAL_ICE = 14;
+    public static final int TYPE_FROST_SPEAR = 15;
+    public static final int TYPE_FROST_SHATTER = 16;
+    public static final int TYPE_ICICLE_BARRAGE = 17;
+    public static final int TYPE_CRYO_NOVA = 18;
+    public static final int TYPE_GLACIAL_DASH = 19;
+    public static final int TYPE_FROST_PRISON = 20;
+    public static final int TYPE_ICE_SPIRE = 21;
+    public static final int TYPE_ABSOLUTE_ZERO = 22;
+    public static final int TYPE_BOREAL_COMET_CALL = 23;
+    public static final int TYPE_BOREAL_COMET_IMPACT = 24;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

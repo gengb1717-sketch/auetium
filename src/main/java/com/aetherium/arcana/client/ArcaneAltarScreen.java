@@ -5,6 +5,7 @@ import com.aetherium.arcana.item.GrimoireItem;
 import com.aetherium.arcana.magic.GrimoireData;
 import com.aetherium.arcana.magic.MagicSchool;
 import com.aetherium.arcana.magic.Spell;
+import com.aetherium.arcana.magic.WizardData;
 import com.aetherium.arcana.menu.ArcaneAltarMenu;
 import com.aetherium.arcana.network.AltarActionPayload;
 import net.minecraft.ChatFormatting;
@@ -26,6 +27,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
     private Button infuseButton;
     private final List<Button> spellButtons = new ArrayList<>();
     private final List<Spell> displayedSpells = new ArrayList<>();
+    private MagicSchool lastBuiltSchool = MagicSchool.NONE;
 
     public ArcaneAltarScreen(ArcaneAltarMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -38,23 +40,32 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
     @Override
     protected void init() {
         super.init();
-        rebuildActionButtons();
+        rebuildActionButtons(getCurrentSchool());
     }
 
-    private void rebuildActionButtons() {
+    private MagicSchool getCurrentSchool() {
+        ItemStack grimoire = menu.blockEntity.getGrimoire();
+        if (!grimoire.isEmpty() && grimoire.getItem() instanceof GrimoireItem) {
+            return GrimoireItem.getData(grimoire).getSchool();
+        }
+        return MagicSchool.NONE;
+    }
+
+    private void rebuildActionButtons(MagicSchool school) {
         clearWidgets();
         spellButtons.clear();
         displayedSpells.clear();
+        lastBuiltSchool = school;
 
         int x = this.leftPos;
         int y = this.topPos;
 
-        // Кнопка 1: Пробудить школу (1 рандомная крутка)
+        // Кнопка 1: Пробудить школу (взвешенная крутка)
         rollButton = addRenderableWidget(Button.builder(
                         Component.literal("✦ Крутка школы (1 раз)"),
                         btn -> PacketDistributor.sendToServer(
                                 new AltarActionPayload(menu.blockEntity.getBlockPos(), AltarActionPayload.ACTION_ROLL_SCHOOL, "")))
-                .bounds(x + 68, y + 48, 228, 22)
+                .bounds(x + 68, y + 48, 228, 20)
                 .build());
 
         // Кнопка 2: Поглотить опыт + катализатор -> Очки магии
@@ -62,19 +73,19 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
                         Component.literal("⚡ Получить очки"),
                         btn -> PacketDistributor.sendToServer(
                                 new AltarActionPayload(menu.blockEntity.getBlockPos(), AltarActionPayload.ACTION_INFUSE_POINTS, "")))
-                .bounds(x + 150, y + 27, 150, 18)
+                .bounds(x + 178, y + 27, 124, 18)
                 .build());
 
-        // Сетка 2 колонки x 4 ряда для всех 8 заклинаний Школы Огня
-        List<Spell> fireSpells = Spell.bySchool(MagicSchool.FIRE);
+        // Сетка 2x4 для всех 8 заклинаний текущей школы Гримуара
+        List<Spell> schoolSpells = school != MagicSchool.NONE ? Spell.bySchool(school) : List.of();
         int colW = 116;
         int gapX = 6;
         int rowH = 20;
         int gridX = x + 64;
         int gridY = y + 54;
 
-        for (int i = 0; i < fireSpells.size(); i++) {
-            Spell spell = fireSpells.get(i);
+        for (int i = 0; i < schoolSpells.size(); i++) {
+            Spell spell = schoolSpells.get(i);
             displayedSpells.add(spell);
             int col = i % 2;
             int row = i / 2;
@@ -97,7 +108,12 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
     @Override
     protected void containerTick() {
         super.containerTick();
-        updateButtonStates();
+        MagicSchool cur = getCurrentSchool();
+        if (cur != lastBuiltSchool) {
+            rebuildActionButtons(cur);
+        } else {
+            updateButtonStates();
+        }
     }
 
     private void updateButtonStates() {
@@ -107,6 +123,9 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
         GrimoireData data = hasGrimoire ? GrimoireItem.getData(grimoire) : GrimoireData.EMPTY;
         boolean awakened = hasGrimoire && data.isAwakened();
 
+        WizardData wData = ClientWizardState.get();
+        boolean isCreative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
+
         rollButton.visible = !awakened;
         rollButton.active = hasGrimoire && !awakened;
 
@@ -115,12 +134,12 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
         if (hasCatalyst) {
             int xp = ArcaneAltarBlockEntity.getCatalystXpCost(catalyst);
             int pts = ArcaneAltarBlockEntity.getCatalystPointsYield(catalyst);
-            infuseButton.setMessage(Component.literal("⚡ +" + pts + " очк. (" + xp + " ур. XP)"));
+            infuseButton.setMessage(Component.literal("⚡ +" + pts + " очк. (" + xp + " XP)"));
             boolean enoughXp = minecraft != null && minecraft.player != null
-                    && (minecraft.player.isCreative() || minecraft.player.experienceLevel >= xp);
+                    && (isCreative || minecraft.player.experienceLevel >= xp);
             infuseButton.active = awakened && enoughXp;
         } else {
-            infuseButton.setMessage(Component.literal("Нужен катализатор"));
+            infuseButton.setMessage(Component.literal("Нужен ресурс"));
             infuseButton.active = false;
         }
 
@@ -131,11 +150,14 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
             btn.visible = show;
             if (show) {
                 String shortName = spell.getDisplayName();
-                if (shortName.length() > 14) {
-                    shortName = shortName.substring(0, 13) + "…";
+                if (shortName.length() > 12) {
+                    shortName = shortName.substring(0, 11) + "…";
                 }
                 if (data.hasSpell(spell)) {
                     btn.setMessage(Component.literal("✔ " + shortName));
+                    btn.active = false;
+                } else if (!isCreative && wData.level() < spell.getRequiredWizardLevel()) {
+                    btn.setMessage(Component.literal("🔒 Ур." + spell.getRequiredWizardLevel() + " " + shortName));
                     btn.active = false;
                 } else {
                     btn.setMessage(Component.literal("✦ " + shortName + " [" + spell.getCost() + "]"));
@@ -149,27 +171,43 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
     protected void renderBg(GuiGraphics gg, float partialTick, int mouseX, int mouseY) {
         int x = this.leftPos;
         int y = this.topPos;
+        MagicSchool school = getCurrentSchool();
+        boolean isIce = school == MagicSchool.ICE;
 
-        // Градиентная тёмно-обсидиановая панель с золотым обрамлением
-        gg.fillGradient(x, y, x + imageWidth, y + imageHeight, 0xF2150D22, 0xF20B0712);
-        gg.renderOutline(x, y, imageWidth, imageHeight, 0xFFE2A83B);
-        gg.renderOutline(x + 2, y + 2, imageWidth - 4, imageHeight - 4, 0xFF5A387D);
+        int outerBorder = isIce ? 0xFF66D9FF : 0xFFE2A83B;
+        int innerBorder = isIce ? 0xFF285880 : 0xFF5A387D;
+        int headerTop = isIce ? 0xFF102840 : 0xFF2B1842;
+        int headerBot = isIce ? 0xFF0A192B : 0xFF1A0F2B;
 
-        // Заголовочная полоса
-        gg.fillGradient(x + 4, y + 4, x + imageWidth - 4, y + 22, 0xFF2B1842, 0xFF1A0F2B);
-        gg.fill(x + 4, y + 22, x + imageWidth - 4, y + 23, 0xAAEE9A2C);
+        gg.fillGradient(x, y, x + imageWidth, y + imageHeight, 0xF2120D1F, 0xF2090610);
+        gg.renderOutline(x, y, imageWidth, imageHeight, outerBorder);
+        gg.renderOutline(x + 2, y + 2, imageWidth - 4, imageHeight - 4, innerBorder);
 
-        // Разделительная панель слева (слоты Гримуара и Катализатора)
-        gg.fill(x + 8, y + 26, x + 56, y + 136, 0x88140C20);
-        gg.renderOutline(x + 8, y + 26, 48, 110, 0xFF473063);
+        gg.fillGradient(x + 4, y + 4, x + imageWidth - 4, y + 22, headerTop, headerBot);
+        gg.fill(x + 4, y + 22, x + imageWidth - 4, y + 23, isIce ? 0xAA5CE1FF : 0xAAEE9A2C);
 
-        drawSlotFrame(gg, x + 23, y + 41, 0xFFE8A435);
+        // Левая колонка слотов
+        gg.fill(x + 8, y + 26, x + 56, y + 136, 0x88120B1C);
+        gg.renderOutline(x + 8, y + 26, 48, 110, innerBorder);
+
+        drawSlotFrame(gg, x + 23, y + 41, outerBorder);
         drawSlotFrame(gg, x + 23, y + 89, 0xFF9C59D1);
 
-        // Разделитель над инвентарём
-        gg.fill(x + 12, y + 140, x + imageWidth - 12, y + 141, 0x55D99B38);
+        // Полоска опыта Волшебника под заголовком слева
+        WizardData wData = ClientWizardState.get();
+        int wx = x + 64;
+        int wy = y + 46;
+        int ww = 108;
+        if (school != MagicSchool.NONE) {
+            gg.fill(wx, wy, wx + ww, wy + 4, 0xFF0A0612);
+            int fill = Math.round((ww - 2) * wData.getLevelProgress());
+            if (fill > 0) {
+                gg.fillGradient(wx + 1, wy + 1, wx + 1 + fill, wy + 3, 0xFF7CE8FF, 0xFF9A6BFF);
+            }
+        }
 
-        // Сетка инвентаря игрока
+        gg.fill(x + 12, y + 140, x + imageWidth - 12, y + 141, isIce ? 0x555CE1FF : 0x55D99B38);
+
         int invX = x + 75;
         int invY = y + 153;
         for (int row = 0; row < 3; row++) {
@@ -189,7 +227,12 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
 
     @Override
     protected void renderLabels(GuiGraphics gg, int mouseX, int mouseY) {
+        WizardData wData = ClientWizardState.get();
         gg.drawCenteredString(this.font, Component.literal("✦ АЛТАРЬ АРКАНЫ ✦"), imageWidth / 2, 9, 0xFFE07D);
+
+        // Индикатор ранга и уровня Волшебника в правом углу заголовка
+        String wizBadge = "Маг Ур." + wData.level();
+        gg.drawString(this.font, wizBadge, imageWidth - this.font.width(wizBadge) - 10, 9, wData.getRankColorHex(), true);
 
         gg.drawCenteredString(this.font, Component.literal("Том"), 32, 31, 0xF0B243);
         gg.drawCenteredString(this.font, Component.literal("Ресурс"), 32, 79, 0xC690F5);
@@ -199,15 +242,24 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
             GrimoireData data = GrimoireItem.getData(grimoire);
             if (data.isAwakened()) {
                 MagicSchool school = data.getSchool();
-                gg.drawString(this.font, school.getDisplayName(), 65, 27, school.getColorHex(), true);
-                gg.drawString(this.font, "Очки: " + data.points(), 65, 39, 0x66EEFF, true);
+                gg.drawString(this.font, school.getDisplayName(), 64, 26, school.getColorHex(), true);
+                gg.drawString(this.font, "Очки: " + data.points() + " • " + wData.getRankTitle(), 64, 36, 0x66EEFF, false);
             } else {
-                gg.drawString(this.font, "Гримуар готов к пробуждению!", 68, 80, 0xE5D8FF, false);
-                gg.drawString(this.font, "Нажмите кнопку выше для крутки школы.", 68, 93, 0x9F93B8, false);
+                gg.drawString(this.font, "Шансы выпадения школ:", 68, 74, 0xFFE294, true);
+                int rowY = 87;
+                for (MagicSchool s : MagicSchool.getRollableSchools()) {
+                    String line = String.format(Locale.ROOT, "• %s (%s) — %.0f%%",
+                            s.getDisplayName(), s.getRarity().getLabel(), s.getDropChancePercent());
+                    gg.drawString(this.font, line, 68, rowY, s.getColorHex(), false);
+                    rowY += 12;
+                }
             }
         } else {
-            gg.drawString(this.font, "Положите Гримуар в слот «Том»", 68, 80, 0xB8ABC9, false);
-            gg.drawString(this.font, "Катализаторы: Аметист, Порошок, Лазурит, Алмаз", 68, 94, 0x86789E, false);
+            gg.drawString(this.font, "Положите Гримуар в слот «Том»", 68, 76, 0xB8ABC9, false);
+            int pct = Math.round((wData.getDamageMultiplier() - 1.0f) * 100.0f);
+            gg.drawString(this.font, "Ваш ранг: " + wData.getRankTitle() + " (Ур." + wData.level() + ", сила +" + pct + "%)",
+                    68, 92, wData.getRankColorHex(), false);
+            gg.drawString(this.font, "Кастуйте магию, чтобы повышать уровень!", 68, 106, 0x86789E, false);
         }
 
         gg.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0xA89DB8, false);
@@ -218,23 +270,45 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
         super.render(gg, mouseX, mouseY, partialTick);
         renderTooltip(gg, mouseX, mouseY);
 
-        // Подробная подсказка при наведении на кнопку заклинания
         ItemStack grimoire = menu.blockEntity.getGrimoire();
         GrimoireData data = (!grimoire.isEmpty() && grimoire.getItem() instanceof GrimoireItem)
                 ? GrimoireItem.getData(grimoire) : GrimoireData.EMPTY;
+        WizardData wData = ClientWizardState.get();
 
+        // Тултип при наведении на кнопку крутки
+        if (rollButton != null && rollButton.visible && rollButton.isHoveredOrFocused()) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.literal("✦ Пробуждение Гримуара").withStyle(ChatFormatting.GOLD));
+            lines.add(Component.literal("Каждая школа имеет свой шанс выпадения:").withStyle(ChatFormatting.GRAY));
+            for (MagicSchool s : MagicSchool.getRollableSchools()) {
+                String pct = String.format(Locale.ROOT, "%.0f%%", s.getDropChancePercent());
+                lines.add(Component.literal(" • " + s.getDisplayName() + " [" + s.getRarity().getLabel() + "] — " + pct)
+                        .withStyle(s == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.YELLOW));
+            }
+            gg.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+            return;
+        }
+
+        // Тултип заклинаний (включая требование уровня Волшебника)
         for (int i = 0; i < spellButtons.size(); i++) {
             Button btn = spellButtons.get(i);
             if (btn.visible && btn.isHoveredOrFocused()) {
                 Spell spell = displayedSpells.get(i);
                 List<Component> lines = new ArrayList<>();
-                lines.add(Component.literal("✦ " + spell.getDisplayName()).withStyle(ChatFormatting.GOLD));
+                lines.add(Component.literal("✦ " + spell.getDisplayName())
+                        .withStyle(spell.getSchool() == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD));
                 lines.add(Component.literal(spell.getDescription()).withStyle(ChatFormatting.GRAY));
                 String cdSec = String.format(Locale.ROOT, "%.1f", spell.getCooldownTicks() / 20.0f);
-                lines.add(Component.literal("Перезарядка: " + cdSec + " сек.").withStyle(ChatFormatting.YELLOW));
+                lines.add(Component.literal("Перезарядка: " + cdSec + " сек. • Опыт мага: +" + spell.getCastWizardXp())
+                        .withStyle(ChatFormatting.YELLOW));
+
                 if (data.hasSpell(spell)) {
                     lines.add(Component.literal("✔ Уже изучено").withStyle(ChatFormatting.GREEN));
                 } else {
+                    boolean levelOk = wData.level() >= spell.getRequiredWizardLevel();
+                    lines.add(Component.literal("Требуемый уровень мага: Ур. " + spell.getRequiredWizardLevel()
+                                    + " (у вас Ур. " + wData.level() + ")")
+                            .withStyle(levelOk ? ChatFormatting.GREEN : ChatFormatting.RED));
                     boolean canAfford = data.points() >= spell.getCost();
                     lines.add(Component.literal("Стоимость: " + spell.getCost() + " очк. магии")
                             .withStyle(canAfford ? ChatFormatting.AQUA : ChatFormatting.RED));

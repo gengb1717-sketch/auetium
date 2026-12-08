@@ -6,6 +6,8 @@ import com.aetherium.arcana.item.GrimoireItem;
 import com.aetherium.arcana.magic.GrimoireData;
 import com.aetherium.arcana.magic.MagicSchool;
 import com.aetherium.arcana.magic.Spell;
+import com.aetherium.arcana.magic.WizardData;
+import com.aetherium.arcana.magic.WizardProgressionManager;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -20,6 +22,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+import java.util.Locale;
 
 public record AltarActionPayload(BlockPos pos, int actionType, String payloadData) implements CustomPacketPayload {
 
@@ -65,15 +69,24 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
 
-                    level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 0.85f, 1.15f);
-                    level.playSound(null, msg.pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1.0f, 0.8f);
-                    player.sendSystemMessage(Component.literal("✦ Гримуар пробудился! Вам выпала ")
-                            .withStyle(ChatFormatting.GOLD)
-                            .append(Component.literal(rolled.getDisplayName()).withStyle(ChatFormatting.YELLOW))
-                            .append(Component.literal(" (+1 стартовое очко)").withStyle(ChatFormatting.AQUA)));
+                    WizardProgressionManager.grantXp(player, 20, false);
 
+                    boolean isIce = rolled == MagicSchool.ICE;
+                    level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 0.85f, isIce ? 1.35f : 1.15f);
+                    level.playSound(null, msg.pos, isIce ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.FIRECHARGE_USE,
+                            SoundSource.BLOCKS, 1.0f, isIce ? 1.2f : 0.8f);
+
+                    String pct = String.format(Locale.ROOT, "%.0f%%", rolled.getDropChancePercent());
+                    player.sendSystemMessage(Component.literal("✦ Гримуар пробудился! Выпала ")
+                            .withStyle(ChatFormatting.GOLD)
+                            .append(Component.literal(rolled.getDisplayName())
+                                    .withStyle(isIce ? ChatFormatting.AQUA : ChatFormatting.YELLOW))
+                            .append(Component.literal(" [" + rolled.getRarity().getLabel() + ", шанс " + pct + "] (+1 очко)")
+                                    .withStyle(ChatFormatting.GRAY)));
+
+                    int vfxType = isIce ? VfxPayload.TYPE_ALTAR_RITUAL_ICE : VfxPayload.TYPE_ALTAR_RITUAL;
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
-                            new VfxPayload(VfxPayload.TYPE_ALTAR_RITUAL, cx, cy, cz, 0, 1, 0, 1.6f));
+                            new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.6f));
                 }
 
                 case ACTION_INFUSE_POINTS -> {
@@ -99,9 +112,12 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
 
+                    WizardProgressionManager.grantXp(player, 10 * yield, false);
+
                     level.playSound(null, msg.pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0f, 1.2f);
+                    int vfxType = data.getSchool() == MagicSchool.ICE ? VfxPayload.TYPE_ALTAR_RITUAL_ICE : VfxPayload.TYPE_ALTAR_RITUAL;
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
-                            new VfxPayload(VfxPayload.TYPE_ALTAR_RITUAL, cx, cy, cz, 0, 1, 0, 1.0f));
+                            new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.0f));
                 }
 
                 case ACTION_UNLOCK_SPELL -> {
@@ -110,13 +126,23 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     if (spell == null || spell.getSchool() != data.getSchool()) return;
                     if (data.hasSpell(spell) || data.points() < spell.getCost()) return;
 
+                    WizardData wData = WizardProgressionManager.get(player);
+                    if (!player.isCreative() && wData.level() < spell.getRequiredWizardLevel()) {
+                        player.displayClientMessage(
+                                Component.literal("Нужен " + spell.getRequiredWizardLevel()
+                                        + " ур. Волшебника! (Ваш уровень: " + wData.level() + ")")
+                                        .withStyle(ChatFormatting.RED), true);
+                        return;
+                    }
+
                     GrimoireData updated = data.unlockSpell(spell);
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
 
                     level.playSound(null, msg.pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.9f, 1.3f);
+                    int vfxType = data.getSchool() == MagicSchool.ICE ? VfxPayload.TYPE_ALTAR_RITUAL_ICE : VfxPayload.TYPE_ALTAR_RITUAL;
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
-                            new VfxPayload(VfxPayload.TYPE_ALTAR_RITUAL, cx, cy, cz, 0, 1, 0, 1.25f));
+                            new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.25f));
                 }
             }
         });
