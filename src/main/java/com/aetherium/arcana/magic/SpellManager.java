@@ -775,7 +775,7 @@ public class SpellManager {
     private static void dealFireMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
                                             float fireSeconds, String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
         float dmg = baseAmount * mult;
 
         boolean wasAlive = target.isAlive();
@@ -795,7 +795,7 @@ public class SpellManager {
     private static void dealIceMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
                                            int freezeTicks, String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
         float dmg = baseAmount * mult;
 
         boolean wasAlive = target.isAlive();
@@ -812,7 +812,7 @@ public class SpellManager {
     private static void dealSlimeMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
                                              int glueTicks, String spellId, int extraComboXp, float healCasterAmount) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
         float dmg = baseAmount * mult;
 
         boolean wasAlive = target.isAlive();
@@ -832,7 +832,7 @@ public class SpellManager {
     private static void dealGravityMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
                                                int zeroGTicks, double liftBlocks, String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
         float dmg = baseAmount * mult;
 
         boolean wasAlive = target.isAlive();
@@ -849,7 +849,7 @@ public class SpellManager {
     private static void dealAshMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
                                            boolean applyMark, boolean applyBlind, String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
         float dmg = baseAmount * mult;
 
         boolean wasAlive = target.isAlive();
@@ -868,7 +868,7 @@ public class SpellManager {
     private static boolean dealCloudMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
                                                 float sleepCritMult, boolean lightningType, String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
         boolean wokeCrit = sleepCritMult > 1.0f && CloudManager.consumeSleepForCombo(level, target);
         float dmg = baseAmount * mult * (wokeCrit ? sleepCritMult : 1.0f);
 
@@ -886,7 +886,7 @@ public class SpellManager {
     private static boolean dealEarthMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
                                                 boolean applySunder, float sunderMult, String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
         boolean wasSundered = EarthManager.isSundered(target);
         float dmg = baseAmount * mult * (wasSundered ? sunderMult : 1.0f);
 
@@ -1009,7 +1009,7 @@ public class SpellManager {
                                            int addErosionStacks, boolean consumeErosion, boolean executeLowHp,
                                            String spellId, int extraComboXp) {
         ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
         int stacks = consumeErosion ? VoidManager.consumeAllErosion(level, target) : VoidManager.getErosionStacks(target);
         float erosionBonus = consumeErosion ? (1.0f + stacks * 0.30f) : (1.0f + stacks * 0.18f);
         float dmg = baseAmount * mult * erosionBonus;

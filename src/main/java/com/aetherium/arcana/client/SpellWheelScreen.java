@@ -2,6 +2,7 @@ package com.aetherium.arcana.client;
 
 import com.aetherium.arcana.client.ui.ArcaneUiUtils;
 import com.aetherium.arcana.item.GrimoireItem;
+import com.aetherium.arcana.magic.ArcaneEquipmentHelper;
 import com.aetherium.arcana.magic.GrimoireData;
 import com.aetherium.arcana.magic.MagicSchool;
 import com.aetherium.arcana.magic.Spell;
@@ -130,9 +131,11 @@ public class SpellWheelScreen extends Screen {
             Spell spell = spells.get(i);
             float hAnim = sectorHoverAnim[i];
             boolean isCurrent = spell.getId().equals(initialSelectedId);
-            float cdFrac = ClientMagicState.getCooldownPercent(spell);
+            int effCd = ArcaneEquipmentHelper.getEffectiveCooldownTicks(minecraft != null ? minecraft.player : null, spell);
+            int effMp = ArcaneEquipmentHelper.getEffectiveManaCost(minecraft != null ? minecraft.player : null, spell);
+            float cdFrac = ClientMagicState.getCooldownPercent(spell, effCd);
             boolean onCd = cdFrac > 0.005f;
-            boolean lowMana = !creative && ClientMagicState.getMana() < spell.getManaCost();
+            boolean lowMana = !creative && ClientMagicState.getMana() < effMp;
 
             float midAng = (float) (-Math.PI * 0.5 + i * sectorSpan);
             float a0 = midAng - sectorSpan * 0.5f + gap;
@@ -181,7 +184,7 @@ public class SpellWheelScreen extends Screen {
                 String cdStr = String.format(Locale.ROOT, "⏳ %.1fс", remSec);
                 gg.drawCenteredString(this.font, cdStr, tx, ty + 2, 0xFFFFB266);
             } else {
-                String mpStr = "✦ " + spell.getManaCost() + " MP";
+                String mpStr = "✦ " + effMp + " MP";
                 gg.drawCenteredString(this.font, mpStr, tx, ty + 2, lowMana ? 0xFFFF6E7A : 0xFF7BE8FF);
             }
         }
@@ -202,8 +205,10 @@ public class SpellWheelScreen extends Screen {
             String shortCenter = focusSpell.getDisplayName();
             if (shortCenter.length() > 14) shortCenter = shortCenter.substring(0, 13) + "…";
             gg.drawCenteredString(this.font, shortCenter, (int) cx, (int) cy + 3, 0xFFFFFFFF);
-            String manaLine = focusSpell.getManaCost() + " MP • "
-                    + String.format(Locale.ROOT, "%.1fс", focusSpell.getCooldownTicks() / 20.0f);
+            int focusMp = ArcaneEquipmentHelper.getEffectiveManaCost(minecraft != null ? minecraft.player : null, focusSpell);
+            int focusCd = ArcaneEquipmentHelper.getEffectiveCooldownTicks(minecraft != null ? minecraft.player : null, focusSpell);
+            String manaLine = focusMp + " MP • "
+                    + String.format(Locale.ROOT, "%.1fс", focusCd / 20.0f);
             gg.drawCenteredString(this.font, manaLine, (int) cx, (int) cy + 14, 0xFF8BE8FF);
         }
 

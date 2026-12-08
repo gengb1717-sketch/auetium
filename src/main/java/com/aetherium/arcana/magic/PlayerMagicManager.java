@@ -15,8 +15,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Управляет системой Маны и независимыми перезарядками каждого отдельного заклинания.
- * Игрок может свободно переключаться между заклинаниями и кастовать другие, пока одно в КД!
+ * Управляет системой Маны и независимыми перезарядками каждого отдельного заклинания,
+ * с учётом бонусов экипировки (Шляпа Волшебника + Плащ Архимага).
  */
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class PlayerMagicManager {
@@ -25,6 +25,7 @@ public class PlayerMagicManager {
 
     private static class RuntimeState {
         float mana;
+        float lastSyncedMaxMana;
         int regenPauseTicks = 0;
         int syncTimer = 0;
         final Map<String, Integer> cooldowns = new HashMap<>();
@@ -33,18 +34,21 @@ public class PlayerMagicManager {
 
         RuntimeState(float startMana) {
             this.mana = startMana;
+            this.lastSyncedMaxMana = startMana;
         }
     }
 
     private static RuntimeState getState(ServerPlayer player) {
         WizardData wd = WizardProgressionManager.get(player);
-        return STATES.computeIfAbsent(player.getUUID(), id -> new RuntimeState(wd.getMaxMana()));
+        float maxMp = ArcaneEquipmentHelper.getEffectiveMaxMana(player, wd);
+        return STATES.computeIfAbsent(player.getUUID(), id -> new RuntimeState(maxMp));
     }
 
     public static float getMana(ServerPlayer player) {
         WizardData wd = WizardProgressionManager.get(player);
+        float maxMp = ArcaneEquipmentHelper.getEffectiveMaxMana(player, wd);
         RuntimeState st = getState(player);
-        if (st.mana > wd.getMaxMana()) st.mana = wd.getMaxMana();
+        if (st.mana > maxMp) st.mana = maxMp;
         return st.mana;
     }
 
@@ -58,25 +62,21 @@ public class PlayerMagicManager {
 
     public static boolean hasEnoughMana(ServerPlayer player, Spell spell) {
         if (player.isCreative()) return true;
-        return getMana(player) >= spell.getManaCost();
+        return getMana(player) >= ArcaneEquipmentHelper.getEffectiveManaCost(player, spell);
     }
 
     public static void consumeCastResources(ServerPlayer player, Spell spell) {
         RuntimeState st = getState(player);
+        int effectiveCost = ArcaneEquipmentHelper.getEffectiveManaCost(player, spell);
+        int effectiveCd = ArcaneEquipmentHelper.getEffectiveCooldownTicks(player, spell);
         if (!player.isCreative()) {
-            st.mana = Math.max(0.0f, st.mana - spell.getManaCost());
-            st.regenPauseTicks = 24; // 1.2 сек сниженного регена сразу после каста
+            st.mana = Math.max(0.0f, st.mana - effectiveCost);
+            st.regenPauseTicks = 24;
         }
-        // Независимая перезарядка ТОЛЬКО для этого конкретного заклинания!
-        st.cooldowns.put(spell.getId(), spell.getCooldownTicks());
+        st.cooldowns.put(spell.getId(), effectiveCd);
         sync(player);
     }
 
-    /**
-     * Вычисляет множитель боевого опыта:
-     * - Разные заклинания подряд -> x1.45 бонус за комбо!
-     * - Спам одного и того же заклинания -> штраф до x0.40.
-     */
     public static float computeComboXpMultiplier(ServerPlayer player, String spellId) {
         RuntimeState st = getState(player);
         if (!spellId.equals(st.lastCombatSpellId)) {
@@ -93,16 +93,18 @@ public class PlayerMagicManager {
     public static void restoreMana(ServerPlayer player, float amount) {
         if (amount <= 0.0f) return;
         WizardData wd = WizardProgressionManager.get(player);
+        float maxMp = ArcaneEquipmentHelper.getEffectiveMaxMana(player, wd);
         RuntimeState st = getState(player);
-        st.mana = Math.min(wd.getMaxMana(), st.mana + amount);
+        st.mana = Math.min(maxMp, st.mana + amount);
         st.regenPauseTicks = 0;
         sync(player);
     }
 
     public static void refillFull(ServerPlayer player) {
         WizardData wd = WizardProgressionManager.get(player);
+        float maxMp = ArcaneEquipmentHelper.getEffectiveMaxMana(player, wd);
         RuntimeState st = getState(player);
-        st.mana = wd.getMaxMana();
+        st.mana = maxMp;
         st.regenPauseTicks = 0;
         sync(player);
     }
@@ -110,8 +112,9 @@ public class PlayerMagicManager {
     public static void sync(ServerPlayer player) {
         WizardData wd = WizardProgressionManager.get(player);
         RuntimeState st = getState(player);
-        float maxMana = wd.getMaxMana();
+        float maxMana = ArcaneEquipmentHelper.getEffectiveMaxMana(player, wd);
         if (st.mana > maxMana) st.mana = maxMana;
+        st.lastSyncedMaxMana = maxMana;
         PacketDistributor.sendToPlayer(player, new MagicStateSyncPayload(st.mana, maxMana, new HashMap<>(st.cooldowns)));
     }
 
@@ -120,21 +123,25 @@ public class PlayerMagicManager {
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             RuntimeState st = getState(player);
             WizardData wd = WizardProgressionManager.get(player);
-            float maxMana = wd.getMaxMana();
+            float maxMana = ArcaneEquipmentHelper.getEffectiveMaxMana(player, wd);
             boolean changed = false;
+
+            if (Math.abs(maxMana - st.lastSyncedMaxMana) > 0.01f) {
+                if (st.mana > maxMana) st.mana = maxMana;
+                changed = true;
+            }
 
             if (st.regenPauseTicks > 0) {
                 st.regenPauseTicks--;
             }
 
-            // Плавный реген маны каждый тик
             if (player.isCreative()) {
                 if (st.mana < maxMana) {
                     st.mana = maxMana;
                     changed = true;
                 }
             } else if (st.mana < maxMana) {
-                float regenPerTick = wd.getManaRegenPerSecond() / 20.0f;
+                float regenPerTick = ArcaneEquipmentHelper.getEffectiveManaRegen(player, wd) / 20.0f;
                 if (st.regenPauseTicks > 0) {
                     regenPerTick *= 0.25f;
                 }
@@ -142,7 +149,6 @@ public class PlayerMagicManager {
                 changed = true;
             }
 
-            // Тик независимых перезарядок каждого заклинания
             if (!st.cooldowns.isEmpty()) {
                 Iterator<Map.Entry<String, Integer>> it = st.cooldowns.entrySet().iterator();
                 while (it.hasNext()) {

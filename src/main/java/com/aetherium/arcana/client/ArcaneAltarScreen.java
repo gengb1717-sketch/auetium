@@ -4,6 +4,7 @@ import com.aetherium.arcana.block.ArcaneAltarBlockEntity;
 import com.aetherium.arcana.client.ui.ArcaneButton;
 import com.aetherium.arcana.client.ui.ArcaneUiUtils;
 import com.aetherium.arcana.item.GrimoireItem;
+import com.aetherium.arcana.magic.ArcaneEquipmentHelper;
 import com.aetherium.arcana.magic.GrimoireData;
 import com.aetherium.arcana.magic.MagicSchool;
 import com.aetherium.arcana.magic.Spell;
@@ -153,7 +154,12 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
                 rollButton.setRightTag("");
                 rollButton.active = false;
             } else if (data.rerollCount() == 0) {
-                rollButton.setMessage(Component.literal("✦ Крутка школы (1-я бесплатно)"));
+                if (wData.hasBoundSchool()) {
+                    String shortSchool = wData.getBoundSchool().getDisplayName().replace("Школа ", "");
+                    rollButton.setMessage(Component.literal("✦ Пробудить: " + shortSchool + " (ваша)"));
+                } else {
+                    rollButton.setMessage(Component.literal("✦ Крутка школы (1-я бесплатно)"));
+                }
                 rollButton.setRightTag("");
                 rollButton.active = true;
             } else {
@@ -337,9 +343,11 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
             }
         } else {
             gg.drawString(this.font, "Положите Гримуар в слот «Том»", 68, 72, 0xB8ABC9, false);
-            int pct = Math.round((wData.getDamageMultiplier() - 1.0f) * 100.0f);
+            var lp = minecraft != null ? minecraft.player : null;
+            int pct = Math.round((ArcaneEquipmentHelper.getEffectiveDamageMultiplier(lp, wData) - 1.0f) * 100.0f);
+            int maxMp = Math.round(ArcaneEquipmentHelper.getEffectiveMaxMana(lp, wData));
             gg.drawString(this.font, "Ранг: " + wData.getRankTitle() + " (Ур." + wData.level()
-                    + ", сила +" + pct + "%, мана " + Math.round(wData.getMaxMana()) + ")", 68, 88, wData.getRankColorHex(), false);
+                    + ", сила +" + pct + "%, мана " + maxMp + ")", 68, 88, wData.getRankColorHex(), false);
             gg.drawString(this.font, "Опыт мага начисляется за бой и комбо!", 68, 102, 0x86789E, false);
             gg.drawString(this.font, "Катализаторы: Аметист, Лазурит, Алмаз, Эхо, Звезда", 68, 116, 0x6D6185, false);
         }
@@ -363,7 +371,13 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
             List<Component> lines = new ArrayList<>();
             lines.add(Component.literal("✦ Пробуждение Гримуара").withStyle(ChatFormatting.GOLD));
             if (data.rerollCount() == 0) {
-                lines.add(Component.literal("Первая крутка бесплатна (+1 стартовое очко).").withStyle(ChatFormatting.GREEN));
+                if (wData.hasBoundSchool()) {
+                    lines.add(Component.literal("Ваша закреплённая школа: " + wData.getBoundSchool().getDisplayName()).withStyle(ChatFormatting.LIGHT_PURPLE));
+                    lines.add(Component.literal("Новые Гримуары получают ту же школу (анти-абуз).").withStyle(ChatFormatting.GRAY));
+                    lines.add(Component.literal("Для смены школы используйте «✖ Сброс» в Алтаре.").withStyle(ChatFormatting.YELLOW));
+                } else {
+                    lines.add(Component.literal("Первая крутка бесплатна (+1 стартовое очко).").withStyle(ChatFormatting.GREEN));
+                }
             } else {
                 lines.add(Component.literal("Повторная крутка #" + data.rerollCount() + " (анти-абуз):").withStyle(ChatFormatting.LIGHT_PURPLE));
                 lines.add(Component.literal("Цена: " + data.getRollXpCost() + " ур. XP + "

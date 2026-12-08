@@ -2,6 +2,7 @@ package com.aetherium.arcana.client;
 
 import com.aetherium.arcana.client.ui.ArcaneUiUtils;
 import com.aetherium.arcana.item.GrimoireItem;
+import com.aetherium.arcana.magic.ArcaneEquipmentHelper;
 import com.aetherium.arcana.magic.GrimoireData;
 import com.aetherium.arcana.magic.MagicSchool;
 import com.aetherium.arcana.magic.Spell;
@@ -138,8 +139,9 @@ public class SpellHudOverlay {
             // Верхняя строка: название активного заклинания + цена MP справа
             int mpBadgeW = 0;
             if (active != null) {
-                boolean lowMp = !player.isCreative() && ClientMagicState.getMana() < active.getManaCost();
-                String mpBadge = active.getManaCost() + "M";
+                int effCost = ArcaneEquipmentHelper.getEffectiveManaCost(player, active);
+                boolean lowMp = !player.isCreative() && ClientMagicState.getMana() < effCost;
+                String mpBadge = effCost + "M";
                 mpBadgeW = mc.font.width(mpBadge) + 5;
                 int bx = rightEdge - mpBadgeW;
                 gg.fill(bx, y + 5, rightEdge, y + 14, lowMp ? 0xCC4A101A : 0xBB0B263B);
@@ -156,7 +158,7 @@ public class SpellHudOverlay {
             gg.drawString(mc.font, spellText, textX + slideOffset, y + 6, 0xFFFFFFFF, true);
 
             // Компактная шкала КД активного заклинания
-            float cdFrac = ClientMagicState.getCooldownPercent(active);
+            float cdFrac = ClientMagicState.getCooldownPercent(active, ArcaneEquipmentHelper.getEffectiveCooldownTicks(player, active));
             float readyFrac = 1.0f - cdFrac;
             int cdX = textX, cdY = y + 18, cdW = rightEdge - textX, cdH = 9;
 
@@ -293,9 +295,9 @@ public class SpellHudOverlay {
         for (int i = 0; i < count; i++) {
             Spell s = unlocked.get(i);
             boolean isSel = (s == active);
-            float cdFrac = ClientMagicState.getCooldownPercent(s);
+            float cdFrac = ClientMagicState.getCooldownPercent(s, ArcaneEquipmentHelper.getEffectiveCooldownTicks(player, s));
             boolean onCd = cdFrac > 0.005f;
-            boolean lowMp = !creative && ClientMagicState.getMana() < s.getManaCost();
+            boolean lowMp = !creative && ClientMagicState.getMana() < ArcaneEquipmentHelper.getEffectiveManaCost(player, s);
 
             int sx = startX + i * (slotW + gap);
             int sy = y + (isSel ? -2 : 0);

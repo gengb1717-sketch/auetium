@@ -117,7 +117,7 @@ public class EarthManager {
         PacketDistributor.sendToPlayersNear(level, null, c.x, c.y, c.z, 96.0,
                 new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, c.x, c.y, c.z, 0, 1, 0, strong ? 2.4f : 1.75f));
 
-        float mult = (owner instanceof ServerPlayer sp) ? WizardProgressionManager.get(sp).getDamageMultiplier() : 1.0f;
+        float mult = (owner instanceof ServerPlayer sp) ? WizardProgressionManager.getEffectiveDamageMultiplier(sp) : 1.0f;
         float dmg = (strong ? 8.5f : 5.0f) * mult;
         double rad = strong ? 4.8 : 3.6;
 

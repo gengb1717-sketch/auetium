@@ -21,22 +21,28 @@ public class WizardProgressionManager {
         return player.getData(ModAttachments.WIZARD_DATA);
     }
 
+    public static float getEffectiveDamageMultiplier(ServerPlayer player) {
+        if (player == null) return 1.0f;
+        return ArcaneEquipmentHelper.getEffectiveDamageMultiplier(player, get(player));
+    }
+
+    public static void setBoundSchool(ServerPlayer player, MagicSchool school) {
+        WizardData before = get(player);
+        WizardData after = before.withBoundSchool(school);
+        player.setData(ModAttachments.WIZARD_DATA, after);
+        sync(player);
+    }
+
     public static void sync(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new WizardSyncPayload(get(player)));
     }
 
-    /**
-     * Засчитывает каст в статистику, но БЕЗ начисления бесплатного опыта за удары по воздуху!
-     */
     public static void recordCastOnly(ServerPlayer player) {
         WizardData before = get(player);
         WizardData after = before.addExperience(0, true);
         player.setData(ModAttachments.WIZARD_DATA, after);
     }
 
-    /**
-     * Начисление боевого опыта за реальные попадания, комбо и убийства магией.
-     */
     public static void grantCombatXp(ServerPlayer player, String spellId, LivingEntity target, boolean killed, int extraComboXp) {
         float mult = PlayerMagicManager.computeComboXpMultiplier(player, spellId);
         int base = 5;
@@ -58,8 +64,8 @@ public class WizardProgressionManager {
             player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
                     SoundSource.PLAYERS, 0.85f, 1.25f);
             PlayerMagicManager.refillFull(player);
-            int pct = Math.round((after.getDamageMultiplier() - 1.0f) * 100.0f);
-            int maxMp = Math.round(after.getMaxMana());
+            int pct = Math.round((ArcaneEquipmentHelper.getEffectiveDamageMultiplier(player, after) - 1.0f) * 100.0f);
+            int maxMp = Math.round(ArcaneEquipmentHelper.getEffectiveMaxMana(player, after));
             player.sendSystemMessage(Component.literal("✦ Уровень Волшебника повышен: ")
                     .withStyle(ChatFormatting.GOLD)
                     .append(Component.literal("Ур. " + after.level() + " (" + after.getRankTitle() + ")")

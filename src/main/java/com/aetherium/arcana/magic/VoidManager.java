@@ -303,7 +303,7 @@ public class VoidManager {
                     new VfxPayload(VfxPayload.TYPE_VOID_BURST, pos.x, pos.y, pos.z, 1, 1, 0, 2.35f));
 
             ServerPlayer caster = entry.level.getServer().getPlayerList().getPlayer(entry.casterId);
-            float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+            float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
             int stacks = getErosionStacks(entity);
             float dmg = (12.0f + stacks * 3.5f) * mult;
 

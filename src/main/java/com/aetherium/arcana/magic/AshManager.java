@@ -119,7 +119,7 @@ public class AshManager {
                 new VfxPayload(VfxPayload.TYPE_ASH_BURST, center.x, center.y, center.z, 0, 1, 0, savedFromDeath ? 3.2f : 2.1f));
 
         float dmg = savedFromDeath ? 18.0f : 9.0f;
-        float mult = WizardProgressionManager.get(player).getDamageMultiplier();
+        float mult = WizardProgressionManager.getEffectiveDamageMultiplier(player);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(savedFromDeath ? 7.5 : 5.5),
                 ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
             boolean wasAlive = e.isAlive();

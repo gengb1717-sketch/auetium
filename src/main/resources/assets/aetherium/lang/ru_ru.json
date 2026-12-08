@@ -1,6 +1,9 @@
 {
   "itemGroup.aetherium": "Aetherium Arcana",
   "item.aetherium.grimoire": "Арканный Гримуар",
+  "item.aetherium.wizard_hat": "Шляпа Волшебника",
+  "item.aetherium.archmage_cloak": "Плащ Архимага",
+  "item.aetherium.sun_deity_amulet": "Амулет Божества Солнца",
   "block.aetherium.arcane_altar": "Алтарь Арканы",
   "key.categories.aetherium": "Aetherium Arcana",
   "key.aetherium.spell_wheel": "Колесо заклинаний",

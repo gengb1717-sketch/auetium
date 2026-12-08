@@ -89,8 +89,13 @@ public final class ClientMagicState {
 
     public static float getCooldownPercent(Spell spell) {
         if (spell == null || spell.getCooldownTicks() <= 0) return 0.0f;
+        return getCooldownPercent(spell, spell.getCooldownTicks());
+    }
+
+    public static float getCooldownPercent(Spell spell, int effectiveMaxTicks) {
+        if (spell == null || effectiveMaxTicks <= 0) return 0.0f;
         float rem = getCooldownTicks(spell);
-        return Math.max(0.0f, Math.min(1.0f, rem / (float) spell.getCooldownTicks()));
+        return Math.max(0.0f, Math.min(1.0f, rem / (float) effectiveMaxTicks));
     }
 
     public static void triggerSwitchAnim(int dir) {

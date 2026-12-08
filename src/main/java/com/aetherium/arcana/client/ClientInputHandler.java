@@ -2,6 +2,7 @@ package com.aetherium.arcana.client;
 
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.item.GrimoireItem;
+import com.aetherium.arcana.magic.ArcaneEquipmentHelper;
 import com.aetherium.arcana.magic.GrimoireData;
 import com.aetherium.arcana.network.SelectSpellPayload;
 import net.minecraft.client.Minecraft;
@@ -40,7 +41,7 @@ public class ClientInputHandler {
         if (mc.player == null || mc.level == null) return;
 
         if (!mc.isPaused()) {
-            ClientMagicState.clientTick(ClientWizardState.get().getManaRegenPerSecond());
+            ClientMagicState.clientTick(ArcaneEquipmentHelper.getEffectiveManaRegen(mc.player, ClientWizardState.get()));
         }
 
         if (mc.screen != null) return;

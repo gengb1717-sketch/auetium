@@ -115,15 +115,32 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         catalyst.shrink(diaCost);
                     }
 
-                    MagicSchool rolled = MagicSchool.rollRandom(level.random);
-                    int bonusPoints = isPaidReroll ? 0 : 1;
+                    WizardData wData = WizardProgressionManager.get(player);
+                    MagicSchool rolled;
+                    int bonusPoints;
+                    boolean lockedToBoundSchool = false;
+
+                    if (isPaidReroll) {
+                        // Платная перекрутка после «✖ Сброс» — настоящий рандом + обновляем закреплённую школу игрока!
+                        rolled = MagicSchool.rollRandom(level.random);
+                        bonusPoints = 0;
+                        WizardProgressionManager.setBoundSchool(player, rolled);
+                    } else if (wData.hasBoundSchool()) {
+                        // Анти-абуз: бесплатная крутка на новом Гримуаре ВСЕГДА даёт уже закреплённую школу игрока!
+                        rolled = wData.getBoundSchool();
+                        bonusPoints = 1;
+                        lockedToBoundSchool = true;
+                    } else {
+                        // Самое первое бесплатное пробуждение игрока: случайная школа навсегда закрепляется за магом!
+                        rolled = MagicSchool.rollRandom(level.random);
+                        bonusPoints = 1;
+                        WizardProgressionManager.setBoundSchool(player, rolled);
+                        WizardProgressionManager.grantXp(player, 15, false);
+                    }
+
                     GrimoireData updated = data.awaken(rolled, bonusPoints);
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
-
-                    if (!isPaidReroll) {
-                        WizardProgressionManager.grantXp(player, 15, false);
-                    }
 
                     level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 0.85f,
                             rolled == MagicSchool.SLIME ? 1.45f : (rolled == MagicSchool.ICE ? 1.35f : 1.15f));
@@ -149,12 +166,20 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     }
 
                     String pct = String.format(Locale.ROOT, "%.0f%%", rolled.getDropChancePercent());
-                    String bonusStr = bonusPoints > 0 ? " (+1 стартовое очко)" : " (перекрутка #" + data.rerollCount() + ")";
-                    player.sendSystemMessage(Component.literal("✦ Гримуар пробудился! Выпала ")
-                            .withStyle(ChatFormatting.GOLD)
-                            .append(Component.literal(rolled.getDisplayName()).withStyle(chatColorFor(rolled)))
-                            .append(Component.literal(" [" + rolled.getRarity().getLabel() + ", " + pct + "]" + bonusStr)
-                                    .withStyle(ChatFormatting.GRAY)));
+                    if (lockedToBoundSchool) {
+                        player.sendSystemMessage(Component.literal("✦ Гримуар настроился на вашу закреплённую школу: ")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE)
+                                .append(Component.literal(rolled.getDisplayName()).withStyle(chatColorFor(rolled)))
+                                .append(Component.literal(" (+1 очко • для смены используйте «✖ Сброс»)")
+                                        .withStyle(ChatFormatting.GRAY)));
+                    } else {
+                        String bonusStr = bonusPoints > 0 ? " (+1 стартовое очко)" : " (перекрутка #" + data.rerollCount() + ")";
+                        player.sendSystemMessage(Component.literal("✦ Гримуар пробудился! Выпала ")
+                                .withStyle(ChatFormatting.GOLD)
+                                .append(Component.literal(rolled.getDisplayName()).withStyle(chatColorFor(rolled)))
+                                .append(Component.literal(" [" + rolled.getRarity().getLabel() + ", " + pct + "]" + bonusStr)
+                                        .withStyle(ChatFormatting.GRAY)));
+                    }
 
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
                             new VfxPayload(ritualVfxFor(rolled), cx, cy, cz, 0, 1, 0, 1.6f));

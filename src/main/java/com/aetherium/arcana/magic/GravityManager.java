@@ -214,7 +214,7 @@ public class GravityManager {
                     float totalDmg = s.baseImpactDamage + bonus;
 
                     ServerPlayer caster = s.level.getServer().getPlayerList().getPlayer(s.casterId);
-                    float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+                    float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
                     boolean wasAlive = e.isAlive();
                     if (caster != null) {
                         e.hurt(s.level.damageSources().indirectMagic(caster, caster), totalDmg * mult);

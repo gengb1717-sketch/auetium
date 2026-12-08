@@ -1,6 +1,7 @@
 package com.aetherium.arcana;
 
 import com.aetherium.arcana.network.ModNetwork;
+import com.aetherium.arcana.registry.ModArmorMaterials;
 import com.aetherium.arcana.registry.ModAttachments;
 import com.aetherium.arcana.registry.ModBlockEntities;
 import com.aetherium.arcana.registry.ModBlocks;
@@ -23,6 +24,7 @@ public class AetheriumMod {
     public AetheriumMod(IEventBus modEventBus, ModContainer modContainer) {
         ModAttachments.register(modEventBus);
         ModDataComponents.register(modEventBus);
+        ModArmorMaterials.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);
         ModBlockEntities.register(modEventBus);
@@ -30,7 +32,7 @@ public class AetheriumMod {
         ModCreativeTabs.register(modEventBus);
 
         modEventBus.addListener(ModNetwork::register);
-        LOGGER.info("Aetherium Arcana v0.12.0 initialized.");
+        LOGGER.info("Aetherium Arcana v0.13.0 initialized.");
     }
 
     public static ResourceLocation id(String path) {

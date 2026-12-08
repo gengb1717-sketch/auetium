@@ -19,6 +19,9 @@ public class ModCreativeTabs {
                     .displayItems((params, output) -> {
                         output.accept(ModItems.ARCANE_ALTAR.get());
                         output.accept(ModItems.GRIMOIRE.get());
+                        output.accept(ModItems.WIZARD_HAT.get());
+                        output.accept(ModItems.ARCHMAGE_CLOAK.get());
+                        output.accept(ModItems.SUN_DEITY_AMULET.get());
                     })
                     .build());
 
