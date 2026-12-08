@@ -1,0 +1,38 @@
+package com.aetherium.arcana.client;
+
+import com.aetherium.arcana.AetheriumMod;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+
+import java.io.IOException;
+
+@EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public class ModShaders {
+
+    public static ShaderInstance FIRE_PLASMA;
+    public static ShaderInstance MAGIC_RING;
+    public static ShaderInstance EMBER_GLOW;
+
+    @SubscribeEvent
+    public static void onRegisterShaders(RegisterShadersEvent event) throws IOException {
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_fire_plasma"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> FIRE_PLASMA = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> MAGIC_RING = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_ember_glow"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> EMBER_GLOW = shader
+        );
+    }
+}

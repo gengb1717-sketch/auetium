@@ -1,0 +1,119 @@
+package com.aetherium.arcana.item;
+
+import com.aetherium.arcana.magic.GrimoireData;
+import com.aetherium.arcana.magic.MagicSchool;
+import com.aetherium.arcana.magic.Spell;
+import com.aetherium.arcana.magic.SpellManager;
+import com.aetherium.arcana.registry.ModDataComponents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+
+import java.util.List;
+
+public class GrimoireItem extends Item {
+
+    public GrimoireItem(Properties properties) {
+        super(properties);
+    }
+
+    public static GrimoireData getData(ItemStack stack) {
+        return stack.getOrDefault(ModDataComponents.GRIMOIRE_DATA.get(), GrimoireData.EMPTY);
+    }
+
+    public static void setData(ItemStack stack, GrimoireData data) {
+        stack.set(ModDataComponents.GRIMOIRE_DATA.get(), data);
+    }
+
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        return getData(stack).isAwakened();
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        GrimoireData data = getData(stack);
+
+        if (!data.isAwakened()) {
+            if (!level.isClientSide) {
+                player.displayClientMessage(
+                        Component.literal("Поместите Гримуар в Алтарь Арканы, чтобы пробудить школу магии!")
+                                .withStyle(ChatFormatting.GOLD), true);
+            }
+            return InteractionResultHolder.fail(stack);
+        }
+
+        if (player.isShiftKeyDown()) {
+            if (data.unlockedSpells().size() > 1) {
+                GrimoireData updated = data.cycleSpell();
+                setData(stack, updated);
+                Spell selected = updated.getSelectedSpell();
+                if (!level.isClientSide && selected != null) {
+                    player.displayClientMessage(
+                            Component.literal("Заклинание: " + selected.getDisplayName())
+                                    .withStyle(ChatFormatting.GOLD), true);
+                    level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
+                            SoundSource.PLAYERS, 0.9f, 1.25f);
+                }
+            } else if (!level.isClientSide) {
+                player.displayClientMessage(
+                        Component.literal("Откройте больше заклинаний в Алтаре Арканы")
+                                .withStyle(ChatFormatting.GRAY), true);
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
+
+        Spell spell = data.getSelectedSpell();
+        if (spell == null) {
+            if (!level.isClientSide) {
+                player.displayClientMessage(
+                        Component.literal("Нет открытых заклинаний! Откройте их в Алтаре Арканы.")
+                                .withStyle(ChatFormatting.RED), true);
+            }
+            return InteractionResultHolder.fail(stack);
+        }
+
+        if (player.getCooldowns().isOnCooldown(this)) {
+            return InteractionResultHolder.fail(stack);
+        }
+
+        player.getCooldowns().addCooldown(this, spell.getCooldownTicks());
+        if (!level.isClientSide && level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
+            SpellManager.castSpell(serverLevel, serverPlayer, spell);
+        }
+
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        GrimoireData data = getData(stack);
+        MagicSchool school = data.getSchool();
+
+        if (!data.isAwakened()) {
+            tooltip.add(Component.literal("Школа: Не пробуждена").withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.literal("Положите в Алтарь Арканы для 1 крутки школы").withStyle(ChatFormatting.DARK_PURPLE));
+        } else {
+            tooltip.add(Component.literal("Школа: " + school.getDisplayName()).withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.literal("Очки магии: " + data.points()).withStyle(ChatFormatting.AQUA));
+            Spell active = data.getSelectedSpell();
+            if (active != null) {
+                tooltip.add(Component.literal("Активно: " + active.getDisplayName()).withStyle(ChatFormatting.YELLOW));
+            } else {
+                tooltip.add(Component.literal("Заклинания не открыты").withStyle(ChatFormatting.RED));
+            }
+            tooltip.add(Component.literal("[ПКМ] Каст  |  [Shift + ПКМ] Сменить").withStyle(ChatFormatting.DARK_GRAY));
+        }
+    }
+}

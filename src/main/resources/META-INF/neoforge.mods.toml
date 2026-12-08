@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="aetherium"
+version="0.1.0"
+displayName="Aetherium Arcana"
+description='''
+A shader-driven, procedurally streamed magic mod for Minecraft 1.21.1 (NeoForge).
+Awaken your Grimoire at the Arcane Altar, unlock schools of magic, and unleash custom GLSL spells.
+'''
+
+[[dependencies.aetherium]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.aetherium]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"
