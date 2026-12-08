@@ -21,15 +21,17 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Серверная система настоящей невесомости (Zero-G) и гравитационных впечатываний в землю:
- * - Отключает гравитацию у существа, плавно поднимает его на высоту парения и удерживает в невесомом дрейфе
- * - Синхронизирует статус на клиент для плавного космического кувыркания тела и орбитальных колец вокруг моба
- * - Поддерживает комбо-впечатывание (crushDown): ускоряет падение и наносит ударную волну при контакте с землёй!
+ * Серверная система невесомости (Zero-G) с защитой от вечного стана:
+ * после выхода из невесомости существо получает 2.5 сек иммунитета к повторному базовому подъёму
+ * (мифические ультимейты и Поле Невесомости всё равно могут его поднять).
  */
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class GravityManager {
 
+    private static final int IMMUNITY_TICKS = 50; // 2.5 сек защиты от вечного стана!
+
     private static final Map<UUID, ZeroGEntry> SUSPENDED = new HashMap<>();
+    private static final Map<UUID, Integer> IMMUNITY = new HashMap<>();
     private static final Map<UUID, PendingSlam> SLAMS = new HashMap<>();
 
     private static class ZeroGEntry {
@@ -39,7 +41,7 @@ public class GravityManager {
         int remainingTicks;
         int age = 0;
         final boolean prevNoGravity;
-        boolean externalControl; // true во время Орбитального Захвата / Чёрной Дыры / Инверсии
+        boolean externalControl;
 
         ZeroGEntry(ServerLevel level, LivingEntity entity, double targetY, int ticks, boolean externalControl) {
             this.level = level;
@@ -77,15 +79,31 @@ public class GravityManager {
         return SUSPENDED.containsKey(entity.getUUID());
     }
 
+    public static boolean isImmune(LivingEntity entity) {
+        return IMMUNITY.getOrDefault(entity.getUUID(), 0) > 0;
+    }
+
     public static void suspend(ServerLevel level, LivingEntity entity, int durationTicks, double liftBlocks, boolean externalControl) {
+        suspend(level, entity, durationTicks, liftBlocks, externalControl, false);
+    }
+
+    public static void suspend(ServerLevel level, LivingEntity entity, int durationTicks, double liftBlocks,
+                               boolean externalControl, boolean ignoreImmunity) {
         if (!entity.isAlive() || durationTicks <= 0) return;
 
         ZeroGEntry existing = SUSPENDED.get(entity.getUUID());
         if (existing != null) {
-            existing.remainingTicks = Math.max(existing.remainingTicks, durationTicks);
-            existing.targetY = Math.max(existing.targetY, entity.getY() + liftBlocks * 0.45);
-            existing.externalControl = externalControl;
-            sync(level, entity, existing.remainingTicks);
+            // При повторном наложении не позволяем бесконечно обновлять базовый стан
+            if (externalControl || ignoreImmunity) {
+                existing.remainingTicks = Math.max(existing.remainingTicks, durationTicks);
+                existing.targetY = Math.max(existing.targetY, entity.getY() + liftBlocks * 0.45);
+                existing.externalControl = externalControl;
+                sync(level, entity, existing.remainingTicks);
+            }
+            return;
+        }
+
+        if (!ignoreImmunity && isImmune(entity)) {
             return;
         }
 
@@ -102,12 +120,10 @@ public class GravityManager {
         ZeroGEntry entry = SUSPENDED.remove(entity.getUUID());
         if (entry == null) return;
         entity.setNoGravity(entry.prevNoGravity);
+        IMMUNITY.put(entity.getUUID(), IMMUNITY_TICKS);
         sync(entry.level, entity, 0);
     }
 
-    /**
-     * Мгновенно отменяет невесомость и с колоссальной силой впечатывает существо прямо в землю!
-     */
     public static void crushDown(ServerLevel level, LivingEntity entity, UUID casterId, String spellId,
                                  double slamSpeed, float baseImpactDamage, float extraPerBlock) {
         boolean wasFloating = isZeroG(entity);
@@ -128,7 +144,18 @@ public class GravityManager {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        // 1. Обновление всех парящих в невесомости существ
+        // 0. Тикаем иммунитет к повторному подъёму в невесомость
+        if (!IMMUNITY.isEmpty()) {
+            Iterator<Map.Entry<UUID, Integer>> iit = IMMUNITY.entrySet().iterator();
+            while (iit.hasNext()) {
+                Map.Entry<UUID, Integer> e = iit.next();
+                int left = e.getValue() - 1;
+                if (left <= 0) iit.remove();
+                else e.setValue(left);
+            }
+        }
+
+        // 1. Обновление парящих существ
         if (!SUSPENDED.isEmpty()) {
             Iterator<Map.Entry<UUID, ZeroGEntry>> it = SUSPENDED.entrySet().iterator();
             while (it.hasNext()) {
@@ -145,6 +172,7 @@ public class GravityManager {
                 if (entry.remainingTicks <= 0) {
                     it.remove();
                     e.setNoGravity(entry.prevNoGravity);
+                    IMMUNITY.put(e.getUUID(), IMMUNITY_TICKS);
                     sync(entry.level, e, 0);
                     continue;
                 }
@@ -152,14 +180,12 @@ public class GravityManager {
                 e.setNoGravity(true);
                 e.fallDistance = 0.0f;
 
-                // Если заклинание само не тащит моба (Орбита/Чёрная дыра), мягко удерживаем его в плавном парении!
                 if (!entry.externalControl) {
                     double bob = Math.sin(entry.age * 0.09 + e.getId()) * 0.35;
                     double desiredY = entry.targetY + bob;
                     double dy = (desiredY - e.getY()) * 0.10;
                     dy = Math.max(-0.18, Math.min(0.24, dy));
                     Vec3 cur = e.getDeltaMovement();
-                    // Очень мягкий вязкий космо-дрейф в воздухе
                     e.setDeltaMovement(cur.x * 0.90, cur.y * 0.65 + dy, cur.z * 0.90);
                     e.hurtMarked = true;
                 }
@@ -170,7 +196,7 @@ public class GravityManager {
             }
         }
 
-        // 2. Отслеживание контакта с землёй после Гравитационного Пресса / Инверсии Неба
+        // 2. Отслеживание контакта с землёй после Пресса / Инверсии
         if (!SLAMS.isEmpty()) {
             Iterator<Map.Entry<UUID, PendingSlam>> sit = SLAMS.entrySet().iterator();
             while (sit.hasNext()) {
@@ -205,7 +231,6 @@ public class GravityManager {
                             new VfxPayload(VfxPayload.TYPE_GRAV_SHOCKWAVE, e.getX(), e.getY() + 0.15, e.getZ(),
                                     0, 1, 0, 1.3f + (float) Math.min(1.5, dropHeight * 0.12)));
                 } else {
-                    // Усиливаем ускорение вниз до самого удара
                     Vec3 dm = e.getDeltaMovement();
                     e.setDeltaMovement(dm.x * 0.85, Math.min(dm.y - 0.18, -1.35), dm.z * 0.85);
                     e.hurtMarked = true;
@@ -218,6 +243,7 @@ public class GravityManager {
     public static void onLivingDeath(LivingDeathEvent event) {
         LivingEntity e = event.getEntity();
         SLAMS.remove(e.getUUID());
+        IMMUNITY.remove(e.getUUID());
         if (SUSPENDED.containsKey(e.getUUID())) {
             release(e);
         }

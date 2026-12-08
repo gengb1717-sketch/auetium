@@ -68,7 +68,18 @@ public record VfxPayload(
     public static final int TYPE_GRAVITY_CRUSH = 43;      // Падающая сверху печать-пресс
     public static final int TYPE_SATURN_RINGS = 44;       // Наклонные планетные кольца Сатурна с лунами
     public static final int TYPE_BLACK_HOLE = 45;         // ЧЁРНАЯ ДЫРА (горизонт событий + аккреция + джеты!)
-    public static final int TYPE_SKY_INVERSION = 46;      // Инверсия Неба (нижняя + небесная мандалы и столбы)
+        public static final int TYPE_SKY_INVERSION = 46;
+
+    // Ash School VFX (Uncommon)
+    public static final int TYPE_CAST_SIGIL_ASH = 47;
+    public static final int TYPE_ALTAR_RITUAL_ASH = 48;
+    public static final int TYPE_ASH_BURST = 49;          // Взрыв пепла и углей
+    public static final int TYPE_CINDER_STREAM = 50;      // Струя пепла Угольной Метки (A->B)
+    public static final int TYPE_ASH_CLOUD = 51;          // Облако дыма (Пепельная Завеса / Удушающий Туман)
+    public static final int TYPE_SMOLDER_BLINK = 52;      // Теневой рывок пеплом (A->B)
+    public static final int TYPE_ASH_DECOY = 53;          // Пепельный фантом-приманка
+    public static final int TYPE_PYROCLASTIC_FALL = 54;   // Грозовая вулканическая туча пеплопада
+    public static final int TYPE_CINDER_PILLAR = 55;      // Столб детонации Угольной Метки      // Инверсия Неба (нижняя + небесная мандалы и столбы)
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

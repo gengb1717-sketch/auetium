@@ -51,12 +51,13 @@ public class SpellHudOverlay {
         boolean isIce = school == MagicSchool.ICE;
         boolean isSlime = school == MagicSchool.SLIME;
         boolean isGrav = school == MagicSchool.GRAVITY;
+        boolean isAsh = school == MagicSchool.ASH;
         boolean awakened = data.isAwakened();
 
         int baseRgb    = awakened ? school.getColorHex() : 0x9B8EC4;
-        int borderMain = !awakened ? 0xFF8C7DB5 : (isGrav ? 0xFFBA6EFF : (isSlime ? 0xFF39E66B : (isIce ? 0xFF6CE6FF : 0xFFE8A438)));
-        int innerTrim  = !awakened ? 0x883D2D59 : (isGrav ? 0x99451F75 : (isSlime ? 0x9916572D : (isIce ? 0x99164B6B : 0x995E2610)));
-        int cornerCol  = !awakened ? 0xFFD4C6F5 : (isGrav ? 0xFFFFE8B5 : (isSlime ? 0xFFC2FFD2 : (isIce ? 0xFFD8F9FF : 0xFFFFD878)));
+        int borderMain = !awakened ? 0xFF8C7DB5 : (isGrav ? 0xFFBA6EFF : (isSlime ? 0xFF39E66B : (isIce ? 0xFF6CE6FF : (isAsh ? 0xFFE07A48 : 0xFFE8A438))));
+        int innerTrim  = !awakened ? 0x883D2D59 : (isGrav ? 0x99451F75 : (isSlime ? 0x9916572D : (isIce ? 0x99164B6B : (isAsh ? 0x994D352E : 0x995E2610))));
+        int cornerCol  = !awakened ? 0xFFD4C6F5 : (isGrav ? 0xFFFFE8B5 : (isSlime ? 0xFFC2FFD2 : (isIce ? 0xFFD8F9FF : (isAsh ? 0xFFFFC9A8 : 0xFFFFD878))));
 
         // Компактные габариты + умная защита от перекрытия хотбара!
         int boxW = 166;
@@ -95,8 +96,8 @@ public class SpellHudOverlay {
         int glowRgb = manaFail > 0.1f ? 0xFF3B4E : baseRgb;
         gg.fill(px - 1, y - 1, px + boxW + 1, y + boxH + 1, (glowAlpha << 24) | glowRgb);
 
-        int topBg = isGrav ? 0xEA130824 : (isSlime ? 0xEA091D12 : (isIce ? 0xEA0B1626 : 0xEA150C1F));
-        int botBg = !awakened ? 0xEA1D152C : (isGrav ? 0xEA240E42 : (isSlime ? 0xEA0C2E19 : (isIce ? 0xEA0D273D : 0xEA29110A)));
+        int topBg = isGrav ? 0xEA130824 : (isSlime ? 0xEA091D12 : (isIce ? 0xEA0B1626 : (isAsh ? 0xEA1A1617 : 0xEA150C1F)));
+        int botBg = !awakened ? 0xEA1D152C : (isGrav ? 0xEA240E42 : (isSlime ? 0xEA0C2E19 : (isIce ? 0xEA0D273D : (isAsh ? 0xEA2B1E1A : 0xEA29110A))));
         gg.fillGradient(px, y, px + boxW, y + boxH, topBg, botBg);
         gg.fillGradient(px + 2, y + 2, px + boxW - 2, y + 10,
                 isGrav ? 0x26FFE6B0 : (isSlime ? 0x249EFFB8 : (isIce ? 0x24A8F4FF : 0x24FFD98A)),
@@ -112,7 +113,7 @@ public class SpellHudOverlay {
         int medY = y + 7;
         int medS = 22;
         gg.fillGradient(medX, medY, medX + medS, medY + medS,
-                isGrav ? 0xFF220E40 : (isSlime ? 0xFF0C2E19 : (isIce ? 0xFF0E253B : 0xFF1F122E)), 0xFF090710);
+                isGrav ? 0xFF220E40 : (isSlime ? 0xFF0C2E19 : (isIce ? 0xFF0E253B : (isAsh ? 0xFF261D1C : 0xFF1F122E))), 0xFF090710);
         gg.renderOutline(medX, medY, medS, medS, borderMain);
         int coreAlpha = (int) (40 + 36 * pulse);
         gg.fill(medX + 2, medY + 2, medX + medS - 2, medY + medS - 2, (coreAlpha << 24) | baseRgb);
@@ -129,7 +130,7 @@ public class SpellHudOverlay {
             gg.drawString(mc.font, "Нужен Алтарь", textX, y + 17, 0xFF8AAEFF, false);
         } else {
             Spell active = data.getSelectedSpell();
-            int schoolColor = isGrav ? 0xFFD194FF : (isSlime ? 0xFF5CFF8A : (isIce ? 0xFF6CE6FF : 0xFFFF9636));
+            int schoolColor = isGrav ? 0xFFD194FF : (isSlime ? 0xFF5CFF8A : (isIce ? 0xFF6CE6FF : (isAsh ? 0xFFF08A54 : 0xFFFF9636)));
 
             // Верхняя строка: название активного заклинания + цена MP справа
             int mpBadgeW = 0;

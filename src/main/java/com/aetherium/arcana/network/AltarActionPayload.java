@@ -52,6 +52,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case ICE -> VfxPayload.TYPE_ALTAR_RITUAL_ICE;
             case SLIME -> VfxPayload.TYPE_ALTAR_RITUAL_SLIME;
             case GRAVITY -> VfxPayload.TYPE_ALTAR_RITUAL_GRAVITY;
+            case ASH -> VfxPayload.TYPE_ALTAR_RITUAL_ASH;
             default -> VfxPayload.TYPE_ALTAR_RITUAL;
         };
     }
@@ -61,6 +62,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case ICE -> ChatFormatting.AQUA;
             case SLIME -> ChatFormatting.GREEN;
             case GRAVITY -> ChatFormatting.LIGHT_PURPLE;
+            case ASH -> ChatFormatting.GOLD;
             default -> ChatFormatting.YELLOW;
         };
     }
@@ -182,6 +184,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         case ICE -> VfxPayload.TYPE_FROST_SHATTER;
                         case SLIME -> VfxPayload.TYPE_SLIME_SPLASH;
                         case GRAVITY -> VfxPayload.TYPE_GRAV_SHOCKWAVE;
+                        case ASH -> VfxPayload.TYPE_ASH_BURST;
                         default -> VfxPayload.TYPE_ALTAR_RITUAL;
                     };
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,

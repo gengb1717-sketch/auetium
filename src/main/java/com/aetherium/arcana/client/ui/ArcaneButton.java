@@ -18,6 +18,7 @@ public class ArcaneButton extends Button {
         PRIMARY_ICE,
         PRIMARY_SLIME,
         PRIMARY_GRAVITY,
+        PRIMARY_ASH,
         SPELL_UNLOCKED,
         SPELL_AVAILABLE,
         SPELL_LOCKED,
@@ -69,7 +70,8 @@ public class ArcaneButton extends Button {
                 accentCol = 0xFF7BFF98;
                 textCol = active ? 0xFFE3FFEB : 0xFF6A9478;
             }
-            case PRIMARY_GRAVITY -> {
+            case PRIMARY_GRAVITY,
+        PRIMARY_ASH -> {
                 bgTop = 0xEE22103D; bgBot = 0xEE110722;
                 borderCol = active ? 0xFFB96BFF : 0xFF4C2B73;
                 accentCol = 0xFFFFE09E;
