@@ -46,8 +46,8 @@ public class SpellManager {
 
         float sigilScale = switch (spell) {
             case INFERNO_VORTEX, PILLARS_OF_GEHENNA, STALACTITE_HAIL, SHATTER_RESONANCE -> 1.45f;
-            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST -> 1.85f;
-            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL -> 1.40f;
+            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST, EARTHQUAKE_FAULT, MONOLITH_CATACLYSM -> 1.85f;
+            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL, STONE_AEGIS, EARTHEN_RAMPART, BURROW_SURGE, GAIA_HAMMER -> 1.40f;
             default -> 1.0f;
         };
         int sigilType = switch (spell.getSchool()) {
@@ -56,6 +56,7 @@ public class SpellManager {
             case GRAVITY -> VfxPayload.TYPE_CAST_SIGIL_GRAVITY;
             case ASH -> VfxPayload.TYPE_CAST_SIGIL_ASH;
             case CLOUD -> VfxPayload.TYPE_CAST_SIGIL_CLOUD;
+            case EARTH -> VfxPayload.TYPE_CAST_SIGIL_EARTH;
             default -> VfxPayload.TYPE_CAST_SIGIL;
         };
         PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 80.0,
@@ -546,6 +547,78 @@ public class SpellManager {
                 PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 128.0,
                         new VfxPayload(VfxPayload.TYPE_SUPERCELL_TEMPEST, target.x, target.y, target.z, 0, 130, 0, 11.0f));
             }
+
+            // ==================== COMMON EARTH SCHOOL SPELLS ====================
+            case BOULDER_TOSS -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 1.2f, 0.65f);
+                level.playSound(null, player.blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.PLAYERS, 0.9f, 0.75f);
+                Vec3 vel = new Vec3(look.x * 1.12, Math.max(-0.25, look.y * 0.95 + 0.24), look.z * 1.12);
+                ACTIVE.add(new BoulderTossTask(level, player.getUUID(), castOrigin, vel));
+                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTH_BOULDER, castOrigin.x, castOrigin.y, castOrigin.z,
+                                vel.x, vel.y, vel.z, 0.88f));
+            }
+            case TECTONIC_SPIKE -> {
+                Vec3 flatDir = flatDirection(look);
+                level.playSound(null, player.blockPosition(), SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.2f, 0.68f);
+                level.playSound(null, player.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 0.9f, 0.72f);
+                ACTIVE.add(new TectonicSpikeTask(level, player.getUUID(), player.position(), flatDir));
+            }
+            case STONE_AEGIS -> {
+                EarthManager.applyAegis(level, player, 130); // 6.5 сек (-40% урона, анти-кб, сейсмический контрудар)
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 130, 1, false, true));
+                level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.85f, 0.75f);
+                level.playSound(null, player.blockPosition(), SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.25f, 0.65f);
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 0.3, player.getZ(), 96.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, player.getX(), player.getY() + 0.3, player.getZ(), 0, 1, 0, 1.65f));
+            }
+            case EARTHEN_RAMPART -> {
+                Vec3 flatDir = flatDirection(look);
+                Vec3 wallCenter = snapToSurface(level, player.position().add(flatDir.scale(3.6)));
+                level.playSound(null, wallCenter.x, wallCenter.y, wallCenter.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.35f, 0.58f);
+                level.playSound(null, wallCenter.x, wallCenter.y, wallCenter.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.9f, 0.62f);
+                ACTIVE.add(new EarthenRampartTask(level, player.getUUID(), wallCenter, flatDir));
+                PacketDistributor.sendToPlayersNear(level, null, wallCenter.x, wallCenter.y, wallCenter.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTH_RAMPART, wallCenter.x, wallCenter.y, wallCenter.z,
+                                flatDir.x, 110, flatDir.z, 1.0f));
+            }
+            case BURROW_SURGE -> {
+                Vec3 flatDir = flatDirection(look);
+                EarthManager.setBurrowing(level, player, 22);
+                level.playSound(null, player.blockPosition(), SoundEvents.GRAVEL_BREAK, SoundSource.PLAYERS, 1.35f, 0.65f);
+                level.playSound(null, player.blockPosition(), SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.2f, 0.60f);
+                ACTIVE.add(new BurrowSurgeTask(level, player.getUUID(), flatDir));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY(), player.getZ(), 112.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTH_BURROW, player.getX(), player.getY(), player.getZ(),
+                                player.getId(), 22, 0, 1.0f));
+            }
+            case GAIA_HAMMER -> {
+                Vec3 flatDir = flatDirection(look);
+                Vec3 impact = snapToSurface(level, player.position().add(flatDir.scale(4.6)));
+                level.playSound(null, player.blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.PLAYERS, 1.25f, 0.58f);
+                level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.2f, 0.55f);
+                ACTIVE.add(new GaiaHammerTask(level, player.getUUID(), player.position(), impact, flatDir));
+                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y, impact.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_GAIA_HAMMER, impact.x, impact.y, impact.z,
+                                flatDir.x, 28, flatDir.z, 1.0f));
+            }
+            case EARTHQUAKE_FAULT -> {
+                Vec3 target = raycastGround(level, player, 18.0);
+                EarthManager.applyAegis(level, player, 120);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.15f, 0.62f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.35f, 0.55f);
+                ACTIVE.add(new EarthquakeFaultTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTHQUAKE_FAULT, target.x, target.y, target.z, 0, 120, 0, 10.5f));
+            }
+            case MONOLITH_CATACLYSM -> {
+                Vec3 target = raycastGround(level, player, 22.0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.25f, 0.55f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.5f, 0.50f);
+                ACTIVE.add(new MonolithCataclysmTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_MONOLITH_CATACLYSM, target.x, target.y, target.z, 0, 130, 0, 9.5f));
+            }
         }
     }
 
@@ -688,6 +761,27 @@ public class SpellManager {
             target.hurt(level.damageSources().magic(), dmg);
         }
         return wokeCrit;
+    }
+
+    private static boolean dealEarthMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                                boolean applySunder, float sunderMult, String spellId, int extraComboXp) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        boolean wasSundered = EarthManager.isSundered(target);
+        float dmg = baseAmount * mult * (wasSundered ? sunderMult : 1.0f);
+
+        boolean wasAlive = target.isAlive();
+        if (caster != null) {
+            target.hurt(level.damageSources().indirectMagic(caster, caster), dmg);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(),
+                    extraComboXp + (wasSundered && sunderMult > 1.3f ? 3 : 0));
+        } else {
+            target.hurt(level.damageSources().magic(), dmg);
+        }
+        if (target.isAlive() && applySunder) {
+            EarthManager.applySunder(level, target, 110);
+        }
+        return wasSundered;
     }
 
 
@@ -3246,6 +3340,421 @@ public class SpellManager {
                     h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
                     e.setDeltaMovement(h.x * 1.45, 0.72, h.z * 1.45);
                     e.hurtMarked = true;
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    // =========================================================================
+    // COMMON EARTH SCHOOL TASKS (8 ОРИГИНАЛЬНЫХ ЗАКЛИНАНИЙ)
+    // =========================================================================
+
+    private static class BoulderTossTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos;
+        private Vec3 vel;
+        private int bounces = 0;
+        private int age = 0;
+        private final Set<UUID> recentHit = new HashSet<>();
+
+        BoulderTossTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 vel) {
+            this.level = level;
+            this.casterId = casterId;
+            this.pos = origin;
+            this.vel = vel;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            vel = vel.add(0, -0.075, 0);
+            Vec3 next = pos.add(vel);
+
+            BlockHitResult hit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (hit.getType() != HitResult.Type.MISS) {
+                Vec3 hitLoc = hit.getLocation();
+                if (bounces == 0 && hit.getDirection().getAxis().isVertical()) {
+                    bounces++;
+                    pos = hitLoc.add(0, 0.35, 0);
+                    vel = new Vec3(vel.x * 0.85, Math.abs(vel.y) * 0.58 + 0.22, vel.z * 0.85);
+                    recentHit.clear();
+                    impactQuake(hitLoc, false);
+                    return true;
+                } else {
+                    impactQuake(hitLoc, true);
+                    return false;
+                }
+            }
+
+            AABB box = new AABB(pos, next).inflate(1.15);
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                if (recentHit.add(e.getUUID())) {
+                    dealEarthMagicDamage(level, casterId, e, 7.8f, true, 1.35f, "boulder_toss", 2);
+                    Vec3 kb = flatDirection(vel);
+                    e.setDeltaMovement(kb.x * 0.95, 0.36, kb.z * 0.95);
+                    e.hurtMarked = true;
+                    if (bounces >= 1) {
+                        impactQuake(e.position().add(0, 0.5, 0), true);
+                        return false;
+                    }
+                }
+            }
+
+            pos = next;
+            if (age >= 36) {
+                impactQuake(pos, true);
+                return false;
+            }
+            return true;
+        }
+
+        private void impactQuake(Vec3 at, boolean shatterShrapnel) {
+            level.playSound(null, at.x, at.y, at.z, SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 1.3f, shatterShrapnel ? 0.62f : 0.78f);
+            level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, shatterShrapnel ? 0.95f : 0.65f, 0.85f);
+            PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z, 96.0,
+                    new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, at.x, at.y, at.z, shatterShrapnel ? 1 : 0, 1, 0, shatterShrapnel ? 2.25f : 1.45f));
+
+            double rad = shatterShrapnel ? 3.8 : 2.6;
+            float dmg = shatterShrapnel ? 6.8f : 4.5f;
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(rad, 2.5, rad),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                if (e.position().distanceTo(at) <= rad) {
+                    dealEarthMagicDamage(level, casterId, e, dmg, true, 1.35f, "boulder_toss", shatterShrapnel ? 2 : 1);
+                    Vec3 out = e.position().subtract(at);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                    e.setDeltaMovement(h.x * 0.65, 0.32, h.z * 0.65);
+                    e.hurtMarked = true;
+                }
+            }
+        }
+    }
+
+    private static class TectonicSpikeTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 origin;
+        private final Vec3 dir;
+        private int age = 0;
+        private int spawned = 0;
+
+        TectonicSpikeTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 dir) {
+            this.level = level;
+            this.casterId = casterId;
+            this.origin = origin;
+            this.dir = dir;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == 2 || age == 6 || age == 10) {
+                spawned++;
+                double dist = spawned * 3.4;
+                Vec3 pt = snapToSurface(level, origin.add(dir.scale(dist)));
+                float scale = 0.95f + spawned * 0.22f;
+
+                level.playSound(null, pt.x, pt.y, pt.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.25f, 0.75f - spawned * 0.06f);
+                level.playSound(null, pt.x, pt.y, pt.z, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.1f, 0.62f);
+
+                PacketDistributor.sendToPlayersNear(level, null, pt.x, pt.y, pt.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTH_SPIKE, pt.x, pt.y, pt.z, dir.x, 1.0, dir.z, scale));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pt, pt).inflate(2.3, 3.5, 2.3),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    boolean sunderBonus = dealEarthMagicDamage(level, casterId, e, 7.6f, true, 1.45f, "tectonic_spike", 2);
+                    e.setDeltaMovement(dir.x * 0.42, sunderBonus ? 0.78 : 0.60, dir.z * 0.42);
+                    e.hurtMarked = true;
+                    if (sunderBonus) {
+                        PacketDistributor.sendToPlayersNear(level, null, pt.x, pt.y + 0.2, pt.z, 96.0,
+                                new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, pt.x, pt.y + 0.2, pt.z, 1, 1, 0, 1.7f));
+                    }
+                }
+            }
+            return age < 14;
+        }
+    }
+
+    private static class EarthenRampartTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private final Vec3 normal;
+        private final Vec3 right;
+        private int age = 0;
+        private static final int DURATION = 110;
+
+        EarthenRampartTask(ServerLevel level, UUID casterId, Vec3 center, Vec3 normal) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+            this.normal = normal;
+            this.right = normal.cross(new Vec3(0, 1, 0)).normalize();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+
+            // Активный барьер: физически не пускает врагов сквозь изогнутую стену 5 плит!
+            if (age < DURATION - 4 && age % 2 == 0) {
+                AABB wallBox = new AABB(center, center).inflate(4.4, 3.6, 4.4);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, wallBox,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 rel = e.position().subtract(center);
+                    double sideProj = rel.dot(right);
+                    double fwdProj = rel.dot(normal);
+                    if (Math.abs(sideProj) <= 3.6 && Math.abs(fwdProj) <= 1.35 && rel.y >= -0.8 && rel.y <= 3.3) {
+                        double pushSign = fwdProj >= -0.15 ? 1.0 : -1.0;
+                        e.setDeltaMovement(normal.x * pushSign * 0.72, Math.max(0.18, e.getDeltaMovement().y), normal.z * pushSign * 0.72);
+                        e.hurtMarked = true;
+                        if (age == 2) {
+                            dealEarthMagicDamage(level, casterId, e, 5.0f, true, 1.35f, "earthen_rampart", 2);
+                        }
+                    }
+                }
+            }
+
+            // Финал: стена рушится вперёд, давя врагов обвалом камня!
+            if (age >= DURATION) {
+                Vec3 crushCenter = center.add(normal.scale(2.6));
+                level.playSound(null, crushCenter.x, crushCenter.y, crushCenter.z, SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 1.5f, 0.55f);
+                level.playSound(null, crushCenter.x, crushCenter.y, crushCenter.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.15f, 0.72f);
+                PacketDistributor.sendToPlayersNear(level, null, crushCenter.x, crushCenter.y + 0.3, crushCenter.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, crushCenter.x, crushCenter.y + 0.3, crushCenter.z, 1, 1, 0, 2.8f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(crushCenter, crushCenter).inflate(4.2, 3.0, 4.2),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    dealEarthMagicDamage(level, casterId, e, 10.5f, true, 1.50f, "earthen_rampart", 4);
+                    e.setDeltaMovement(normal.x * 1.15, 0.45, normal.z * 1.15);
+                    e.hurtMarked = true;
+                }
+                return false;
+            }
+            return true;
+        }
+    }
+
+    private static class BurrowSurgeTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 dir;
+        private final Set<UUID> pathHit = new HashSet<>();
+        private int age = 0;
+        private static final int DURATION = 22;
+
+        BurrowSurgeTask(ServerLevel level, UUID casterId, Vec3 dir) {
+            this.level = level;
+            this.casterId = casterId;
+            this.dir = dir;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster == null || !caster.isAlive() || caster.isRemoved()) return false;
+
+            if (age < DURATION) {
+                Vec3 steer = flatDirection(caster.getLookAngle()).lerp(dir, 0.35).normalize();
+                caster.setDeltaMovement(steer.x * 1.08, Math.min(0.12, caster.getDeltaMovement().y), steer.z * 1.08);
+                caster.fallDistance = 0.0f;
+                caster.hurtMarked = true;
+
+                if (age % 5 == 0) {
+                    level.playSound(null, caster.blockPosition(), SoundEvents.GRAVEL_BREAK, SoundSource.PLAYERS, 1.0f, 0.72f);
+                }
+
+                // Раздвигает врагов на пути гребня земли
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(1.9, 1.5, 1.9),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (pathHit.add(e.getUUID())) {
+                        dealEarthMagicDamage(level, casterId, e, 6.0f, true, 1.35f, "burrow_surge", 2);
+                        e.setDeltaMovement(steer.x * 0.65, 0.48, steer.z * 0.65);
+                        e.hurtMarked = true;
+                    }
+                }
+                return true;
+            }
+
+            // Финальный вырыв из земли фонтаном скал!
+            EarthManager.setBurrowing(level, caster, 0);
+            Vec3 pop = caster.position();
+            caster.setDeltaMovement(caster.getDeltaMovement().x * 0.35, 0.56, caster.getDeltaMovement().z * 0.35);
+            caster.hurtMarked = true;
+
+            level.playSound(null, pop.x, pop.y, pop.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.35f, 0.72f);
+            level.playSound(null, pop.x, pop.y, pop.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.4f, 0.60f);
+            PacketDistributor.sendToPlayersNear(level, null, pop.x, pop.y + 0.2, pop.z, 112.0,
+                    new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, pop.x, pop.y + 0.2, pop.z, 1, 1, 0, 3.0f));
+
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pop, pop).inflate(4.6, 3.5, 4.6),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                if (e.position().distanceTo(pop) <= 4.8) {
+                    dealEarthMagicDamage(level, casterId, e, 11.0f, true, 1.55f, "burrow_surge", 4);
+                    Vec3 out = e.position().subtract(pop);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? dir : h.normalize();
+                    e.setDeltaMovement(h.x * 0.95, 0.74, h.z * 0.95);
+                    e.hurtMarked = true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private static class GaiaHammerTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 casterOrigin;
+        private final Vec3 impact;
+        private final Vec3 dir;
+        private int age = 0;
+
+        GaiaHammerTask(ServerLevel level, UUID casterId, Vec3 casterOrigin, Vec3 impact, Vec3 dir) {
+            this.level = level;
+            this.casterId = casterId;
+            this.casterOrigin = casterOrigin;
+            this.impact = impact;
+            this.dir = dir;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Тик 10: гигантский молот впечатывается в землю!
+            if (age == 10) {
+                level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.5f, 0.52f);
+                level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.65f, 0.62f);
+                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y + 0.2, impact.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, impact.x, impact.y + 0.2, impact.z, 1, 1, 0, 3.9f));
+
+                // Ударная волна по 6.5-бл. конусу перед магом!
+                AABB box = new AABB(impact, impact).inflate(6.5, 4.0, 6.5);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 toE = e.position().subtract(casterOrigin);
+                    double d = e.position().distanceTo(impact);
+                    if (d <= 5.2 || (toE.length() <= 8.5 && toE.normalize().dot(dir) > 0.45)) {
+                        boolean sundered = dealEarthMagicDamage(level, casterId, e, 16.5f, true, 1.75f, "gaia_hammer", 6);
+                        Vec3 out = e.position().subtract(impact);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? dir : h.normalize();
+                        e.setDeltaMovement(h.x * (sundered ? 1.35 : 0.95), sundered ? 0.72 : 0.52, h.z * (sundered ? 1.35 : 0.95));
+                        e.hurtMarked = true;
+                    }
+                }
+                return false;
+            }
+            return age < 12;
+        }
+    }
+
+    private static class EarthquakeFaultTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 120;
+        private static final double RADIUS = 10.5;
+
+        EarthquakeFaultTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // 5 мощных сейсмических толчков каждые 22 тика!
+            if (age == 12 || age == 34 || age == 56 || age == 78 || age == 104) {
+                boolean isFinal = (age == 104);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS,
+                        isFinal ? 1.9f : 1.25f, isFinal ? 0.52f : 0.66f);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.4f, 0.55f);
+
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.15, center.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, center.x, center.y + 0.15, center.z, 1, 1, 0, isFinal ? 4.8f : 3.2f));
+
+                // 3 вырывающихся базальтовых шипа в случайных точках разлома
+                for (int s = 0; s < (isFinal ? 5 : 3); s++) {
+                    double ang = level.random.nextDouble() * Math.PI * 2.0;
+                    double r = 1.5 + Math.sqrt(level.random.nextDouble()) * (RADIUS - 2.0);
+                    Vec3 sp = snapToSurface(level, center.add(Math.cos(ang) * r, 0, Math.sin(ang) * r));
+                    PacketDistributor.sendToPlayersNear(level, null, sp.x, sp.y, sp.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_EARTH_SPIKE, sp.x, sp.y, sp.z,
+                                    Math.cos(ang) * 0.25, 1.0, Math.sin(ang) * 0.25, isFinal ? 1.75f : 1.25f));
+                }
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 5.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(center) <= RADIUS) {
+                        dealEarthMagicDamage(level, casterId, e, isFinal ? 13.5f : 6.2f, true, 1.45f, "earthquake_fault", isFinal ? 7 : 2);
+                        Vec3 out = e.position().subtract(center);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                        e.setDeltaMovement(h.x * (isFinal ? 1.1 : 0.35), isFinal ? 0.78 : 0.44, h.z * (isFinal ? 1.1 : 0.35));
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class MonolithCataclysmTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 130;
+        private static final double RADIUS = 9.5;
+        // 6 колоссальных монолитов бьют по очереди в тиках 24, 40, 56, 72, 88, 108!
+        private static final int[] SLAM_TICKS = {24, 40, 56, 72, 88, 108};
+
+        MonolithCataclysmTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            for (int i = 0; i < SLAM_TICKS.length; i++) {
+                if (age == SLAM_TICKS[i]) {
+                    boolean isFinal = (i == SLAM_TICKS.length - 1);
+                    double ang = i * (Math.PI * 2.0 / 5.0);
+                    Vec3 hitPos = isFinal
+                            ? center
+                            : snapToSurface(level, center.add(Math.cos(ang) * 4.4, 0, Math.sin(ang) * 4.4));
+
+                    level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS,
+                            isFinal ? 1.8f : 1.25f, isFinal ? 0.48f : 0.62f);
+                    level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS,
+                            isFinal ? 2.0f : 1.3f, isFinal ? 0.55f : 0.72f);
+
+                    PacketDistributor.sendToPlayersNear(level, null, hitPos.x, hitPos.y, hitPos.z, 140.0,
+                            new VfxPayload(VfxPayload.TYPE_MONOLITH_SLAM, hitPos.x, hitPos.y, hitPos.z,
+                                    Math.cos(ang), isFinal ? 1 : 0, Math.sin(ang), isFinal ? 1.95f : 1.25f));
+
+                    double hitRad = isFinal ? RADIUS : 4.5;
+                    float dmg = isFinal ? 21.0f : 9.5f;
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(hitRad, 5.5, hitRad),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                        if (e.position().distanceTo(hitPos) <= hitRad) {
+                            dealEarthMagicDamage(level, casterId, e, dmg, true, 1.65f, "monolith_cataclysm", isFinal ? 10 : 3);
+                            Vec3 out = e.position().subtract(hitPos);
+                            Vec3 h = new Vec3(out.x, 0, out.z);
+                            h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                            e.setDeltaMovement(h.x * (isFinal ? 1.45 : 0.75), isFinal ? 0.80 : 0.45, h.z * (isFinal ? 1.45 : 0.75));
+                            e.hurtMarked = true;
+                        }
+                    }
                 }
             }
             return age < DURATION;

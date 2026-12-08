@@ -968,4 +968,168 @@ public final class VfxMeshBuilder {
         double lz = cosP * rz * puff;
         return c.add(axisR.scale(lx)).add(axisU.scale(ly)).add(axisF.scale(lz));
     }
+
+    // =========================================================================
+    // EARTH SCHOOL 3D GEOMETRY: ВАЛУНЫ, КЛЫКИ БАЗАЛЬТА, КАМЕННЫЕ ПЛИТЫ, РАЗЛОМЫ
+    // =========================================================================
+
+    /**
+     * Угловатый гранёный 3D-валун / кусок скалы с вращением по 2 осям (низкополигональные сколы).
+     */
+    public static void drawRockBoulder(PoseStack poseStack, Vec3 center, float radius,
+                                       float rotY, float rotX, float seed,
+                                       float r, float g, float b, float a) {
+        int stacks = 5;
+        int slices = 7;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        float cosY = (float) Math.cos(rotY), sinY = (float) Math.sin(rotY);
+        float cosX = (float) Math.cos(rotX), sinX = (float) Math.sin(rotX);
+
+        for (int i = 0; i < stacks; i++) {
+            float v0 = (float) i / stacks;
+            float v1 = (float) (i + 1) / stacks;
+            float phi0 = (float) (Math.PI * v0);
+            float phi1 = (float) (Math.PI * v1);
+
+            for (int j = 0; j < slices; j++) {
+                float u0 = (float) j / slices;
+                float u1 = (float) (j + 1) / slices;
+                float th0 = (float) (2.0 * Math.PI * u0);
+                float th1 = (float) (2.0 * Math.PI * u1);
+
+                Vec3 p00 = rockPt(center, radius, phi0, th0, cosY, sinY, cosX, sinX, seed);
+                Vec3 p10 = rockPt(center, radius, phi0, th1, cosY, sinY, cosX, sinX, seed);
+                Vec3 p11 = rockPt(center, radius, phi1, th1, cosY, sinY, cosX, sinX, seed);
+                Vec3 p01 = rockPt(center, radius, phi1, th0, cosY, sinY, cosX, sinX, seed);
+
+                float sh0 = 1.0f - 0.18f * v0;
+                float sh1 = 1.0f - 0.18f * v1;
+
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(r * sh0, g * sh0, b * sh0, a);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, v0).setColor(r * sh0, g * sh0, b * sh0, a);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(r * sh1, g * sh1, b * sh1, a);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, v1).setColor(r * sh1, g * sh1, b * sh1, a);
+            }
+        }
+        flush(bb);
+    }
+
+    private static Vec3 rockPt(Vec3 c, float radius, float phi, float theta,
+                               float cosY, float sinY, float cosX, float sinX, float seed) {
+        // Угловатый каменный скол (не гладкий шар!)
+        float crag = 0.84f + 0.24f * (float) Math.sin(theta * 3.0 + seed * 1.7) * (float) Math.sin(phi * 2.0 + seed)
+                + 0.12f * (float) Math.cos(theta * 5.0 - phi * 3.0 + seed * 2.3);
+        float sinP = (float) Math.sin(phi);
+        float cosP = (float) Math.cos(phi);
+        Vec3 local = new Vec3(Math.cos(theta) * sinP * radius * crag, cosP * radius * crag, Math.sin(theta) * sinP * radius * crag);
+        return c.add(rotateVec(local, cosY, sinY, cosX, sinX));
+    }
+
+    /**
+     * Остроконечный 5-гранный базальтовый клык/шип, вырывающийся вдоль произвольного направления axisDir!
+     */
+    public static void drawStoneSpike(PoseStack poseStack, Vec3 base, Vec3 axisDir,
+                                      float length, float baseRadius, float rollRad,
+                                      float r, float g, float b, float a) {
+        Vec3 axis = axisDir.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : axisDir.normalize();
+        Vec3 ref = Math.abs(axis.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = axis.cross(ref).normalize();
+        Vec3 fwd = right.cross(axis).normalize();
+
+        int sides = 5;
+        Vec3 midCenter = base.add(axis.scale(length * 0.42));
+        Vec3 tip = base.add(axis.scale(length));
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < sides; i++) {
+            float u0 = (float) i / sides;
+            float u1 = (float) (i + 1) / sides;
+            float a0 = rollRad + (float) (2.0 * Math.PI * u0);
+            float a1 = rollRad + (float) (2.0 * Math.PI * u1);
+
+            Vec3 d0 = right.scale(Math.cos(a0)).add(fwd.scale(Math.sin(a0)));
+            Vec3 d1 = right.scale(Math.cos(a1)).add(fwd.scale(Math.sin(a1)));
+
+            Vec3 b0 = base.add(d0.scale(baseRadius));
+            Vec3 b1 = base.add(d1.scale(baseRadius));
+            Vec3 m0 = midCenter.add(d0.scale(baseRadius * 0.62));
+            Vec3 m1 = midCenter.add(d1.scale(baseRadius * 0.62));
+
+            // Нижняя трапециевидная грань клыка
+            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(u0, 1.0f).setColor(r * 0.72f, g * 0.72f, b * 0.72f, a);
+            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(u1, 1.0f).setColor(r * 0.72f, g * 0.72f, b * 0.72f, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(u1, 0.48f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(u0, 0.48f).setColor(r, g, b, a);
+
+            // Острая верхняя грань к вершине
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(u0, 0.48f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(u1, 0.48f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) tip.x, (float) tip.y, (float) tip.z).setUv(0.5f, 0.0f).setColor(Math.min(1f, r + 0.18f), Math.min(1f, g + 0.14f), b, a);
+            bb.addVertex(mat, (float) tip.x, (float) tip.y, (float) tip.z).setUv(0.5f, 0.0f).setColor(Math.min(1f, r + 0.18f), Math.min(1f, g + 0.14f), b, a);
+        }
+        flush(bb);
+    }
+
+    /**
+     * Массивная ориентированная 3D каменная плита/блок/монолит (6 граней с лёгким затенением сторон).
+     */
+    public static void drawStoneSlab(PoseStack poseStack, Vec3 center, Vec3 forwardDir, Vec3 upRefDir,
+                                     float halfW, float halfH, float halfD,
+                                     float r, float g, float b, float a) {
+        Vec3 fwd = forwardDir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : forwardDir.normalize();
+        Vec3 upRef = upRefDir.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : upRefDir.normalize();
+        Vec3 right = fwd.cross(upRef);
+        if (right.lengthSqr() < 1e-6) right = fwd.cross(new Vec3(1, 0, 0));
+        right = right.normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        Vec3 rx = right.scale(halfW);
+        Vec3 uy = up.scale(halfH);
+        Vec3 fz = fwd.scale(halfD);
+
+        Vec3 p000 = center.subtract(rx).subtract(uy).subtract(fz);
+        Vec3 p100 = center.add(rx).subtract(uy).subtract(fz);
+        Vec3 p110 = center.add(rx).add(uy).subtract(fz);
+        Vec3 p010 = center.subtract(rx).add(uy).subtract(fz);
+
+        Vec3 p001 = center.subtract(rx).subtract(uy).add(fz);
+        Vec3 p101 = center.add(rx).subtract(uy).add(fz);
+        Vec3 p111 = center.add(rx).add(uy).add(fz);
+        Vec3 p011 = center.subtract(rx).add(uy).add(fz);
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        // Передняя и задняя грани
+        addSlabQuad(bb, mat, p001, p101, p111, p011, r, g, b, a);
+        addSlabQuad(bb, mat, p100, p000, p010, p110, r * 0.88f, g * 0.88f, b * 0.88f, a);
+        // Левая и правая боковые грани
+        addSlabQuad(bb, mat, p000, p001, p011, p010, r * 0.82f, g * 0.82f, b * 0.82f, a);
+        addSlabQuad(bb, mat, p101, p100, p110, p111, r * 0.82f, g * 0.82f, b * 0.82f, a);
+        // Верхняя (светлее) и нижняя (темнее) грани
+        addSlabQuad(bb, mat, p011, p111, p110, p010, Math.min(1f, r * 1.12f), Math.min(1f, g * 1.12f), Math.min(1f, b * 1.10f), a);
+        addSlabQuad(bb, mat, p000, p100, p101, p001, r * 0.68f, g * 0.68f, b * 0.68f, a);
+
+        flush(bb);
+    }
+
+    private static void addSlabQuad(BufferBuilder bb, Matrix4f mat, Vec3 a0, Vec3 a1, Vec3 a2, Vec3 a3,
+                                    float r, float g, float b, float a) {
+        bb.addVertex(mat, (float) a0.x, (float) a0.y, (float) a0.z).setUv(0f, 1f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) a1.x, (float) a1.y, (float) a1.z).setUv(1f, 1f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) a2.x, (float) a2.y, (float) a2.z).setUv(1f, 0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) a3.x, (float) a3.y, (float) a3.z).setUv(0f, 0f).setColor(r, g, b, a);
+    }
+
+    /**
+     * Плоский тектонический диск разлома на земле (для шейдера aether_seismic_crack).
+     */
+    public static void drawSeismicDisc(PoseStack poseStack, Vec3 center, float radius, float yawRad,
+                                       float r, float g, float b, float a) {
+        drawMagicRing(poseStack, center, new Vec3(0, 1, 0), radius, yawRad, r, g, b, a);
+    }
 }

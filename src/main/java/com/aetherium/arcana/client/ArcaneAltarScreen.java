@@ -77,7 +77,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
                 Component.literal("⚡ Очки"),
                 btn -> PacketDistributor.sendToServer(
                         new AltarActionPayload(menu.blockEntity.getBlockPos(), AltarActionPayload.ACTION_INFUSE_POINTS, "")))
-                .setStyle(school == MagicSchool.GRAVITY ? ArcaneButton.Style.PRIMARY_GRAVITY : (school == MagicSchool.SLIME ? ArcaneButton.Style.PRIMARY_SLIME : (school == MagicSchool.CLOUD ? ArcaneButton.Style.PRIMARY_CLOUD : (school == MagicSchool.ICE ? ArcaneButton.Style.PRIMARY_ICE : (school == MagicSchool.ASH ? ArcaneButton.Style.PRIMARY_ASH : ArcaneButton.Style.PRIMARY_GOLD))))));
+                .setStyle(school == MagicSchool.GRAVITY ? ArcaneButton.Style.PRIMARY_GRAVITY : (school == MagicSchool.SLIME ? ArcaneButton.Style.PRIMARY_SLIME : (school == MagicSchool.CLOUD ? ArcaneButton.Style.PRIMARY_CLOUD : (school == MagicSchool.EARTH ? ArcaneButton.Style.PRIMARY_EARTH : (school == MagicSchool.ICE ? ArcaneButton.Style.PRIMARY_ICE : (school == MagicSchool.ASH ? ArcaneButton.Style.PRIMARY_ASH : ArcaneButton.Style.PRIMARY_GOLD)))))));
 
         // Кнопка 3: Удалить школу (2-шаговое подтверждение)
         purgeButton = addRenderableWidget(new ArcaneButton(x + 259, y + 27, 48, 18,
@@ -233,13 +233,14 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
         boolean isGrav = school == MagicSchool.GRAVITY;
         boolean isAsh = school == MagicSchool.ASH;
         boolean isCloud = school == MagicSchool.CLOUD;
+        boolean isEarth = school == MagicSchool.EARTH;
 
-        int outerBorder = isGrav ? 0xFFBA6EFF : (isSlime ? 0xFF42F075 : (isCloud ? 0xFFBCE4FF : (isIce ? 0xFF66D9FF : (isAsh ? 0xFFE07A48 : 0xFFE2A83B))));
-        int innerBorder = isGrav ? 0xFF4B2478 : (isSlime ? 0xFF1E6337 : (isCloud ? 0xFF3E5E8A : (isIce ? 0xFF285880 : (isAsh ? 0xFF4F3B36 : 0xFF5A387D))));
-        int cornerCol   = isGrav ? 0xFFFFE8B5 : (isSlime ? 0xFFC4FFD4 : (isCloud ? 0xFFFFF2B2 : (isIce ? 0xFFD9FAFF : (isAsh ? 0xFFFFCEB0 : 0xFFFFE28A))));
-        int moteRgb     = isGrav ? 0xC075FF   : (isSlime ? 0x39E66B   : (isCloud ? 0xCBEAFF   : (isIce ? 0x5CE1FF   : (isAsh ? 0xE07A48   : 0xFFA234))));
-        int headerTop   = isGrav ? 0xFF241042 : (isSlime ? 0xFF0D2E1B : (isCloud ? 0xFF1E3252 : (isIce ? 0xFF102840 : (isAsh ? 0xFF261E1E : 0xFF2B1842))));
-        int headerBot   = isGrav ? 0xFF110621 : (isSlime ? 0xFF071A10 : (isCloud ? 0xFF101A2E : (isIce ? 0xFF0A192B : (isAsh ? 0xFF141010 : 0xFF1A0F2B))));
+        int outerBorder = isGrav ? 0xFFBA6EFF : (isSlime ? 0xFF42F075 : (isCloud ? 0xFFBCE4FF : (isEarth ? 0xFFD49A42 : (isIce ? 0xFF66D9FF : (isAsh ? 0xFFE07A48 : 0xFFE2A83B)))));
+        int innerBorder = isGrav ? 0xFF4B2478 : (isSlime ? 0xFF1E6337 : (isCloud ? 0xFF3E5E8A : (isEarth ? 0xFF5C4524 : (isIce ? 0xFF285880 : (isAsh ? 0xFF4F3B36 : 0xFF5A387D)))));
+        int cornerCol   = isGrav ? 0xFFFFE8B5 : (isSlime ? 0xFFC4FFD4 : (isCloud ? 0xFFFFF2B2 : (isEarth ? 0xFFFFDC88 : (isIce ? 0xFFD9FAFF : (isAsh ? 0xFFFFCEB0 : 0xFFFFE28A)))));
+        int moteRgb     = isGrav ? 0xC075FF   : (isSlime ? 0x39E66B   : (isCloud ? 0xCBEAFF   : (isEarth ? 0xD49A42   : (isIce ? 0x5CE1FF   : (isAsh ? 0xE07A48   : 0xFFA234)))));
+        int headerTop   = isGrav ? 0xFF241042 : (isSlime ? 0xFF0D2E1B : (isCloud ? 0xFF1E3252 : (isEarth ? 0xFF2E2212 : (isIce ? 0xFF102840 : (isAsh ? 0xFF261E1E : 0xFF2B1842)))));
+        int headerBot   = isGrav ? 0xFF110621 : (isSlime ? 0xFF071A10 : (isCloud ? 0xFF101A2E : (isEarth ? 0xFF171108 : (isIce ? 0xFF0A192B : (isAsh ? 0xFF141010 : 0xFF1A0F2B)))));
 
         // Внешний ореол
         gg.fill(x - 2, y - 2, x + imageWidth + 2, y + imageHeight + 2, 0x5506040C);
@@ -254,7 +255,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
 
         // Заголовочная полоса
         gg.fillGradient(x + 4, y + 4, x + imageWidth - 4, y + 22, headerTop, headerBot);
-        gg.fill(x + 4, y + 22, x + imageWidth - 4, y + 23, isGrav ? 0xBBBA6EFF : (isSlime ? 0xBB39E66B : (isCloud ? 0xBBBCE4FF : (isIce ? 0xBB5CE1FF : (isAsh ? 0xBBE07A48 : 0xBBEE9A2C)))));
+        gg.fill(x + 4, y + 22, x + imageWidth - 4, y + 23, isGrav ? 0xBBBA6EFF : (isSlime ? 0xBB39E66B : (isCloud ? 0xBBBCE4FF : (isEarth ? 0xBBD49A42 : (isIce ? 0xBB5CE1FF : (isAsh ? 0xBBE07A48 : 0xBBEE9A2C))))));
 
         // Левая панель слотов
         gg.fill(x + 8, y + 26, x + 56, y + 136, 0x99100A1A);
@@ -276,7 +277,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
             }
         }
 
-        gg.fill(x + 12, y + 140, x + imageWidth - 12, y + 141, isGrav ? 0x55BA6EFF : (isSlime ? 0x5539E66B : (isCloud ? 0x55BCE4FF : (isIce ? 0x555CE1FF : (isAsh ? 0x55E07A48 : 0x55D99B38)))));
+        gg.fill(x + 12, y + 140, x + imageWidth - 12, y + 141, isGrav ? 0x55BA6EFF : (isSlime ? 0x5539E66B : (isCloud ? 0x55BCE4FF : (isEarth ? 0x55D49A42 : (isIce ? 0x555CE1FF : (isAsh ? 0x55E07A48 : 0x55D99B38))))));
 
         int invX = x + 75;
         int invY = y + 153;

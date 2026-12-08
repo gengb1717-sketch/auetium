@@ -22,6 +22,8 @@ public class ModShaders {
     public static ShaderInstance CLOUD_FLUFF;
     public static ShaderInstance STORM_BOLT;
     public static ShaderInstance SUN_RAYS;
+    public static ShaderInstance EARTH_STONE;
+    public static ShaderInstance SEISMIC_CRACK;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -71,6 +73,16 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_sun_rays"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> SUN_RAYS = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_earth_stone"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> EARTH_STONE = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_seismic_crack"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> SEISMIC_CRACK = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

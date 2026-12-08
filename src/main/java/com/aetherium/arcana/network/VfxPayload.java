@@ -97,6 +97,19 @@ public record VfxPayload(
     public static final int TYPE_SUPERCELL_TEMPEST = 68;
     public static final int TYPE_CLOUD_FIST_SLAM = 69;
 
+    // Earth School VFX (Common)
+    public static final int TYPE_CAST_SIGIL_EARTH = 70;
+    public static final int TYPE_ALTAR_RITUAL_EARTH = 71;
+    public static final int TYPE_EARTH_SEISMIC_BURST = 72;
+    public static final int TYPE_EARTH_BOULDER = 73;
+    public static final int TYPE_EARTH_SPIKE = 74;
+    public static final int TYPE_EARTH_RAMPART = 75;
+    public static final int TYPE_EARTH_BURROW = 76;
+    public static final int TYPE_GAIA_HAMMER = 77;
+    public static final int TYPE_EARTHQUAKE_FAULT = 78;
+    public static final int TYPE_MONOLITH_CATACLYSM = 79;
+    public static final int TYPE_MONOLITH_SLAM = 80;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {
