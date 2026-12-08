@@ -470,13 +470,30 @@ public class SpellManager {
                         new VfxPayload(VfxPayload.TYPE_LULLABY_CLOUD, target.x, target.y, target.z, 0, 100, 0, 5.2f));
             }
             case NIMBUS_RIDE -> {
-                CloudManager.grantFallProtection(player, 180);
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.1f, 1.45f);
-                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.75f, 1.55f);
-                ACTIVE.add(new NimbusRideTask(level, player.getUUID()));
-                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY(), player.getZ(), 96.0,
-                        new VfxPayload(VfxPayload.TYPE_NIMBUS_RIDE, player.getX(), player.getY(), player.getZ(),
-                                player.getId(), 120, 0, 1.0f));
+                CloudManager.grantFallProtection(player, 190);
+                Vec3 launchPos = player.position();
+                Vec3 flat = flatDirection(look);
+                // Мощный высокий прыжок вверх на сжатой облачной подушке (~6.5 бл. в высоту!)
+                player.setDeltaMovement(flat.x * 0.25, 1.18, flat.z * 0.25);
+                player.fallDistance = 0.0f;
+                player.hurtMarked = true;
+
+                // Лёгкая воздушная волна при отталкивании отодвигает врагов вплотную
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(launchPos, launchPos).inflate(3.5, 2.5, 3.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
+                    Vec3 out = e.position().subtract(launchPos);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? flat : h.normalize();
+                    e.setDeltaMovement(h.x * 0.75, 0.35, h.z * 0.75);
+                    e.hurtMarked = true;
+                }
+
+                level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.75f, 1.45f);
+                level.playSound(null, player.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 1.2f, 0.62f);
+                ACTIVE.add(new NimbusRideTask(level, player.getUUID(), launchPos.y));
+                PacketDistributor.sendToPlayersNear(level, null, launchPos.x, launchPos.y, launchPos.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_NIMBUS_RIDE, launchPos.x, launchPos.y, launchPos.z,
+                                player.getId(), 66, 0, 1.0f));
             }
             case THUNDERHEAD -> {
                 Vec3 target = raycastGround(level, player, 18.0);
@@ -2746,44 +2763,173 @@ public class SpellManager {
         }
     }
 
+    /**
+     * «Небесный Град Кулаков»:
+     * Фаза 1 (тики 1..9) — высокий прыжок вверх на плотном облаке.
+     * Фаза 2 (тики 10..62) — зависание в воздухе + 6 сокрушительных ударов гигантскими облачными кулаками
+     *        в землю по прицелу мага (5 быстрых чередующихся кулаков + 6-й гигантский финишер)!
+     * Фаза 3 (тик 63+) — безопасный плавный спуск без урона от падения.
+     */
     private static class NimbusRideTask implements ActiveSpellInstance {
+        private static final int[] PUNCH_TICKS = {14, 22, 30, 38, 46, 56};
+        private static final int DURATION = 66;
+
         private final ServerLevel level;
         private final UUID casterId;
+        private final double startY;
+        private double hoverY;
+        private boolean hoverLocked = false;
+        private int punchIndex = 0;
         private int age = 0;
-        private static final int DURATION = 120;
+        private final List<PendingFist> pendingFists = new ArrayList<>();
 
-        NimbusRideTask(ServerLevel level, UUID casterId) {
+        private static class PendingFist {
+            final Vec3 impact;
+            final boolean finisher;
+            int ticksLeft;
+
+            PendingFist(Vec3 impact, boolean finisher, int delayTicks) {
+                this.impact = impact;
+                this.finisher = finisher;
+                this.ticksLeft = delayTicks;
+            }
+        }
+
+        NimbusRideTask(ServerLevel level, UUID casterId, double startY) {
             this.level = level;
             this.casterId = casterId;
+            this.startY = startY;
+            this.hoverY = startY + 6.5;
         }
 
         @Override
         public boolean tick() {
             age++;
             ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-            if (caster == null || !caster.isAlive() || caster.isRemoved()) return false;
 
-            Vec3 look = caster.getLookAngle().normalize();
-            double speed = caster.isShiftKeyDown() ? 0.22 : 0.62;
-            double vy = look.y * speed + 0.045;
-            if (caster.isShiftKeyDown()) vy = Math.min(vy, -0.18);
-            Vec3 targetVel = new Vec3(look.x * speed, Math.max(-0.45, Math.min(0.52, vy)), look.z * speed);
-            caster.setDeltaMovement(caster.getDeltaMovement().lerp(targetVel, 0.42));
-            caster.fallDistance = 0.0f;
-            caster.hurtMarked = true;
-            CloudManager.grantFallProtection(caster, 70);
-
-            if (age % 6 == 0) {
-                AABB trail = caster.getBoundingBox().inflate(2.4, 2.0, 2.4);
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, trail,
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    if (!CloudManager.isSleeping(e)) {
-                        CloudManager.putToSleep(level, e, 60);
-                        WizardProgressionManager.grantCombatXp(caster, "nimbus_ride", e, false, 2);
+            // Обрабатываем приземление запущенных облачных кулаков (точно в момент визуального удара!)
+            if (!pendingFists.isEmpty()) {
+                Iterator<PendingFist> pit = pendingFists.iterator();
+                while (pit.hasNext()) {
+                    PendingFist pf = pit.next();
+                    pf.ticksLeft--;
+                    if (pf.ticksLeft <= 0) {
+                        pit.remove();
+                        detonateFist(pf.impact, pf.finisher);
                     }
                 }
             }
-            return age < DURATION;
+
+            if (caster == null || !caster.isAlive() || caster.isRemoved()) {
+                return !pendingFists.isEmpty();
+            }
+
+            caster.fallDistance = 0.0f;
+            CloudManager.grantFallProtection(caster, 90);
+
+            // Фаза 2: Зависание в воздухе (тики 10..62)
+            if (age >= 10 && age <= 62) {
+                if (!hoverLocked) {
+                    hoverY = Math.max(caster.getY(), startY + 5.8);
+                    hoverLocked = true;
+                }
+                double bobY = hoverY + Math.sin((age - 10) * 0.20) * 0.16;
+                double dy = (bobY - caster.getY()) * 0.38;
+                Vec3 curV = caster.getDeltaMovement();
+                caster.setDeltaMovement(curV.x * 0.72, Math.max(-0.22, Math.min(0.28, dy)), curV.z * 0.72);
+                caster.hurtMarked = true;
+            }
+
+            // 6 чередующихся ударов облачными кулаками в точку взгляда на земле!
+            if (punchIndex < PUNCH_TICKS.length && age == PUNCH_TICKS[punchIndex]) {
+                boolean isFinisher = (punchIndex == PUNCH_TICKS.length - 1);
+                boolean isRight = (punchIndex % 2 == 1);
+                launchCloudFist(caster, isRight, isFinisher);
+                punchIndex++;
+            }
+
+            // Финал: мягкий безопасный спуск
+            if (age == 63) {
+                caster.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false));
+                CloudManager.grantFallProtection(caster, 110);
+            }
+
+            return age < DURATION || !pendingFists.isEmpty();
+        }
+
+        private void launchCloudFist(ServerPlayer caster, boolean rightSide, boolean finisher) {
+            Vec3 look = caster.getLookAngle().normalize();
+            Vec3 flat = flatDirection(look);
+            Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
+
+            // Ищем точку удара на земле: куда смотрит игрок (до 24 бл.), либо прямо вниз-вперёд под собой
+            Vec3 target;
+            if (look.y > 0.25) {
+                // Если игрок смотрит в небо — бьём вниз в землю в 5 бл. перед ним
+                target = snapToSurface(level, caster.position().add(flat.scale(5.0)));
+            } else {
+                target = raycastGround(level, caster, 24.0);
+                // Если луч не долетел до блока (ушёл вдаль), опускаем к поверхности
+                target = snapToSurface(level, target);
+            }
+
+            // Лёгкий естественный разброс для первых 5 кулаков, а 6-й финишер — строго в центр!
+            if (!finisher) {
+                double sx = (level.random.nextDouble() - 0.5) * 1.4;
+                double sz = (level.random.nextDouble() - 0.5) * 1.4;
+                target = snapToSurface(level, target.add(sx, 0, sz));
+            }
+
+            Vec3 fistStart = caster.position()
+                    .add(0, 1.15, 0)
+                    .add(right.scale(finisher ? 0.0 : (rightSide ? 1.45 : -1.45)))
+                    .add(flat.scale(1.1));
+
+            level.playSound(null, fistStart.x, fistStart.y, fistStart.z,
+                    SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, finisher ? 1.3f : 0.95f, finisher ? 0.52f : (rightSide ? 0.72f : 0.84f));
+
+            PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 112.0,
+                    new VfxPayload(VfxPayload.TYPE_CLOUD_FIST_SLAM,
+                            fistStart.x, fistStart.y, fistStart.z,
+                            target.x, target.y, target.z,
+                            finisher ? 1.60f : 1.05f));
+
+            // Урон срабатывает ровно через 3 тика — в кадр сокрушительного удара кулака в землю!
+            pendingFists.add(new PendingFist(target, finisher, 3));
+        }
+
+        private void detonateFist(Vec3 impact, boolean finisher) {
+            double rad = finisher ? 4.6 : 3.0;
+            float baseDmg = finisher ? 11.5f : 5.4f;
+            float sleepCrit = finisher ? 1.90f : 1.75f;
+
+            level.playSound(null, impact.x, impact.y, impact.z,
+                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS,
+                    finisher ? 1.65f : 0.95f, finisher ? 0.65f : (0.95f + level.random.nextFloat() * 0.25f));
+            if (finisher) {
+                level.playSound(null, impact.x, impact.y, impact.z,
+                        SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.1f, 0.92f);
+                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y + 0.4, impact.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, impact.x, impact.y + 0.4, impact.z, 0, 1, 0, 2.85f));
+            }
+
+            AABB area = new AABB(impact, impact).inflate(rad, 3.2, rad);
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area,
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                if (e.position().distanceTo(impact) <= rad + 0.4) {
+                    boolean woke = dealCloudMagicDamage(level, casterId, e, baseDmg, sleepCrit, false, "nimbus_ride", finisher ? 5 : 1);
+                    Vec3 out = e.position().subtract(impact);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? new Vec3(0, 0, 0) : h.normalize();
+                    if (finisher) {
+                        e.setDeltaMovement(h.x * (woke ? 1.30 : 0.95), woke ? 0.70 : 0.54, h.z * (woke ? 1.30 : 0.95));
+                    } else {
+                        // Лёгкое подбрасывание-жонглирование внутри серии ударов!
+                        e.setDeltaMovement(h.x * 0.28, 0.34, h.z * 0.28);
+                    }
+                    e.hurtMarked = true;
+                }
+            }
         }
     }
 

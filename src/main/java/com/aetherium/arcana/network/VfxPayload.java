@@ -95,6 +95,7 @@ public record VfxPayload(
     public static final int TYPE_CLOUD_ANVIL = 66;
     public static final int TYPE_STARRY_SLUMBER = 67;
     public static final int TYPE_SUPERCELL_TEMPEST = 68;
+    public static final int TYPE_CLOUD_FIST_SLAM = 69;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

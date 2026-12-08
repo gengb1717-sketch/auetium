@@ -873,4 +873,99 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    /**
+     * Скульптурный 3D гигантский сжатый кулак из плотного облака, ориентированный строго по вектору удара!
+     * Состоит из плотной ладони, 4 выраженных костяшек на ударной грани, большого пальца сбоку и облачного предплечья.
+     */
+    public static void drawCloudFist(PoseStack poseStack, Vec3 center, Vec3 punchDir, float scale,
+                                     float timeSec, float seed, float r, float g, float b, float a) {
+        Vec3 fwd = punchDir.lengthSqr() < 1e-6 ? new Vec3(0, -1, 0) : punchDir.normalize();
+        Vec3 ref = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(ref).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        // 1. Основной массивный корпус кулака (ладонь)
+        appendOrientedCloudLobe(bb, mat, center, right, up, fwd,
+                0.78f * scale, 0.56f * scale, 0.72f * scale, 6, 10, timeSec, seed, r, g, b, a);
+
+        // 2. Четыре мощные костяшки пальцев на передней ударной грани!
+        float[] knuckleOffsets = {-0.54f, -0.18f, 0.18f, 0.54f};
+        for (int i = 0; i < 4; i++) {
+            float kSize = (i == 1 || i == 2) ? 0.31f : 0.27f;
+            Vec3 kPos = center
+                    .add(fwd.scale(0.62 * scale))
+                    .add(right.scale(knuckleOffsets[i] * scale))
+                    .add(up.scale((i == 1 || i == 2 ? 0.10 : 0.04) * scale));
+            appendOrientedCloudLobe(bb, mat, kPos, right, up, fwd,
+                    kSize * scale, kSize * 0.92f * scale, kSize * 1.05f * scale,
+                    5, 8, timeSec * 1.4f, seed + i * 1.3f,
+                    Math.min(1f, r + 0.06f), Math.min(1f, g + 0.05f), Math.min(1f, b + 0.04f), a);
+        }
+
+        // 3. Подогнутый большой палец сбоку-спереди кулака
+        Vec3 thumbPos = center
+                .add(fwd.scale(0.28 * scale))
+                .add(right.scale(0.68 * scale))
+                .add(up.scale(-0.24 * scale));
+        appendOrientedCloudLobe(bb, mat, thumbPos, right, up, fwd,
+                0.28f * scale, 0.24f * scale, 0.42f * scale,
+                5, 8, timeSec * 1.2f, seed + 6.7f, r, g, b, a * 0.96f);
+
+        // 4. Облачный браслет-запястье / предплечье, тянущееся следом за кулаком
+        Vec3 wristPos = center.subtract(fwd.scale(0.78 * scale));
+        appendOrientedCloudLobe(bb, mat, wristPos, right, up, fwd,
+                0.52f * scale, 0.44f * scale, 0.68f * scale,
+                5, 8, timeSec * 1.6f, seed + 9.4f, r * 0.90f, g * 0.94f, Math.min(1f, b + 0.06f), a * 0.82f);
+
+        flush(bb);
+    }
+
+    private static void appendOrientedCloudLobe(BufferBuilder bb, Matrix4f mat, Vec3 center,
+                                                Vec3 axisR, Vec3 axisU, Vec3 axisF,
+                                                float rx, float ry, float rz,
+                                                int stacks, int slices, float timeSec, float seed,
+                                                float r, float g, float b, float a) {
+        for (int i = 0; i < stacks; i++) {
+            float v0 = (float) i / stacks;
+            float v1 = (float) (i + 1) / stacks;
+            float phi0 = (float) (Math.PI * v0);
+            float phi1 = (float) (Math.PI * v1);
+
+            for (int j = 0; j < slices; j++) {
+                float u0 = (float) j / slices;
+                float u1 = (float) (j + 1) / slices;
+                float th0 = (float) (2.0 * Math.PI * u0);
+                float th1 = (float) (2.0 * Math.PI * u1);
+
+                Vec3 p00 = orientedCloudPt(center, axisR, axisU, axisF, rx, ry, rz, phi0, th0, timeSec, seed);
+                Vec3 p10 = orientedCloudPt(center, axisR, axisU, axisF, rx, ry, rz, phi0, th1, timeSec, seed);
+                Vec3 p11 = orientedCloudPt(center, axisR, axisU, axisF, rx, ry, rz, phi1, th1, timeSec, seed);
+                Vec3 p01 = orientedCloudPt(center, axisR, axisU, axisF, rx, ry, rz, phi1, th0, timeSec, seed);
+
+                float shade0 = 1.0f - 0.14f * v0;
+                float shade1 = 1.0f - 0.14f * v1;
+
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(r * shade0, g * shade0, b * shade0, a);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, v0).setColor(r * shade0, g * shade0, b * shade0, a);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(r * shade1, g * shade1, b * shade1, a);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, v1).setColor(r * shade1, g * shade1, b * shade1, a);
+            }
+        }
+    }
+
+    private static Vec3 orientedCloudPt(Vec3 c, Vec3 axisR, Vec3 axisU, Vec3 axisF,
+                                        float rx, float ry, float rz,
+                                        float phi, float theta, float t, float seed) {
+        float cosP = (float) Math.cos(phi);
+        float sinP = (float) Math.sin(phi);
+        float puff = 1.0f + 0.08f * (float) (Math.sin(theta * 3.0 + seed + t * 1.6) * Math.sin(phi * 2.0 + seed));
+        double lx = Math.cos(theta) * sinP * rx * puff;
+        double ly = Math.sin(theta) * sinP * ry * puff;
+        double lz = cosP * rz * puff;
+        return c.add(axisR.scale(lx)).add(axisU.scale(ly)).add(axisF.scale(lz));
+    }
 }
