@@ -2,6 +2,7 @@ package com.aetherium.arcana.client.vfx;
 
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.client.ClientFreezeManager;
+import com.aetherium.arcana.client.ClientSlimeStatusManager;
 import com.aetherium.arcana.client.ModShaders;
 import com.aetherium.arcana.network.VfxPayload;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -51,11 +52,11 @@ public class VfxEngine {
         Vec3 dir = new Vec3(p.dx(), p.dy(), p.dz());
         switch (p.vfxType()) {
             // Fire & General
-            case VfxPayload.TYPE_CAST_SIGIL -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), false));
+            case VfxPayload.TYPE_CAST_SIGIL -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 0));
             case VfxPayload.TYPE_SOLAR_LANCE -> EFFECTS.add(new SolarLanceEffect(pos, dir));
             case VfxPayload.TYPE_SOLAR_IMPACT -> EFFECTS.add(new SolarImpactEffect(pos, p.scale()));
             case VfxPayload.TYPE_INFERNO_VORTEX -> EFFECTS.add(new InfernoVortexEffect(pos));
-            case VfxPayload.TYPE_ALTAR_RITUAL -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), false));
+            case VfxPayload.TYPE_ALTAR_RITUAL -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 0));
             case VfxPayload.TYPE_PHOENIX_FAN -> EFFECTS.add(new PhoenixFanEffect(pos, dir));
             case VfxPayload.TYPE_SUPERNOVA_RING -> EFFECTS.add(new SupernovaRingEffect(pos));
             case VfxPayload.TYPE_BLAZING_DASH -> EFFECTS.add(new BlazingDashEffect((int) p.dx(), (int) p.dy(), pos));
@@ -66,8 +67,8 @@ public class VfxEngine {
             case VfxPayload.TYPE_SOLAR_BEAM -> EFFECTS.add(new SolarBeamEffect(pos, dir));
 
             // Original Ice School VFX
-            case VfxPayload.TYPE_CAST_SIGIL_ICE -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), true));
-            case VfxPayload.TYPE_ALTAR_RITUAL_ICE -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), true));
+            case VfxPayload.TYPE_CAST_SIGIL_ICE -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 1));
+            case VfxPayload.TYPE_ALTAR_RITUAL_ICE -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 1));
             case VfxPayload.TYPE_FROST_SHATTER -> EFFECTS.add(new FrostShatterEffect(pos, p.scale()));
             case VfxPayload.TYPE_ICE_BEAM_TETHER -> EFFECTS.add(new IceBeamTetherEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_FROST_BEACON -> EFFECTS.add(new FrostBeaconEffect(pos, (int) p.dy()));
@@ -79,6 +80,17 @@ public class VfxEngine {
             case VfxPayload.TYPE_GLACIAL_RIFT -> EFFECTS.add(new GlacialRiftEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_WINTERS_DOMAIN -> EFFECTS.add(new WintersDomainEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_ICE_SPEAR_DART -> EFFECTS.add(new IceSpearDartEffect(pos, dir, p.scale()));
+            // Epic Slime School VFX
+            case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
+            case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
+            case VfxPayload.TYPE_SLIME_SPLASH -> EFFECTS.add(new SlimeSplashEffect(pos, p.scale()));
+            case VfxPayload.TYPE_SLIME_GLOB_STEP -> EFFECTS.add(new SlimeGlobStepEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_SLIME_GLIDE_TRAIL -> EFFECTS.add(new SlimeGlideTrailEffect((int) p.dx(), (int) p.dy(), pos));
+            case VfxPayload.TYPE_SLIME_SIPHON_BEAM -> EFFECTS.add(new SlimeSiphonBeamEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_SLIME_MIRE -> EFFECTS.add(new SlimeMireEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_SLIME_TRAMPOLINE -> EFFECTS.add(new SlimeTrampolineEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_VISCOUS_EMBRACE -> EFFECTS.add(new ViscousEmbraceEffect((int) p.dx(), (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_GELATINOUS_TITAN -> EFFECTS.add(new GelatinousTitanEffect(pos, (int) p.dy(), p.scale()));
         }
     }
 
@@ -118,7 +130,7 @@ public class VfxEngine {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
-        if (ModShaders.FIRE_PLASMA == null || ModShaders.FROST_CRYSTAL == null
+        if (ModShaders.FIRE_PLASMA == null || ModShaders.FROST_CRYSTAL == null || ModShaders.SLIME_GEL == null
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             return;
@@ -154,6 +166,7 @@ public class VfxEngine {
 
         // 2. 3D хрустальные ледяные глыбы вокруг замороженных существ
         renderFrozenCages(poseStack, partialTick, timeSec);
+        renderSlimeStatuses(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
         for (VfxEffect effect : EFFECTS) {
@@ -262,14 +275,14 @@ public class VfxEngine {
     private static class CastSigilEffect implements VfxEffect {
         final Vec3 origin, normal;
         final float maxScale;
-        final boolean ice;
+        final int schoolMode; // 0=FIRE, 1=ICE, 2=SLIME
         int age = 0;
 
-        CastSigilEffect(Vec3 origin, Vec3 normal, float scale, boolean ice) {
+        CastSigilEffect(Vec3 origin, Vec3 normal, float scale, int schoolMode) {
             this.origin = origin;
             this.normal = normal.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : normal.normalize();
             this.maxScale = scale;
-            this.ice = ice;
+            this.schoolMode = schoolMode;
         }
 
         @Override public boolean tick() { return ++age < 20; }
@@ -280,9 +293,12 @@ public class VfxEngine {
             float alpha = Math.min(1f, (float) Math.sin(t * Math.PI) * 1.15f);
             float radius = (0.35f + 0.95f * (1f - (1f - t) * (1f - t))) * maxScale;
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            if (ice) {
+            if (schoolMode == 1) {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 0.25f, 0.85f, 1.0f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 0.80f, 0.97f, 1.0f, alpha * 0.85f);
+            } else if (schoolMode == 2) {
+                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 0.20f, 0.96f, 0.42f, alpha);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 0.72f, 1.0f, 0.62f, alpha * 0.85f);
             } else {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 1.0f, 0.55f, 0.12f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 1.0f, 0.9f, 0.45f, alpha * 0.85f);
@@ -294,18 +310,21 @@ public class VfxEngine {
     private static class AltarRitualEffect implements VfxEffect {
         final Vec3 center;
         final float scale;
-        final boolean ice;
+        final int schoolMode;
         int age = 0;
 
-        AltarRitualEffect(Vec3 center, float scale, boolean ice) {
+        AltarRitualEffect(Vec3 center, float scale, int schoolMode) {
             this.center = center;
             this.scale = scale;
-            this.ice = ice;
+            this.schoolMode = schoolMode;
+            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : 1.0f);
+            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : 0.72f);
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : 0.20f);
             for (int i = 0; i < 36; i++) {
                 double ang = RNG.nextDouble() * Math.PI * 2.0, spd = 0.08 + RNG.nextDouble() * 0.16;
                 spawnEmber(center.add(Math.cos(ang) * 0.4, 0, Math.sin(ang) * 0.4),
                         new Vec3(Math.cos(ang) * spd, 0.14 + RNG.nextDouble() * 0.18, Math.sin(ang) * spd),
-                        0.13f, 24 + RNG.nextInt(16), ice ? 0.45f : 1.0f, ice ? 0.92f : 0.72f, ice ? 1.0f : 0.20f);
+                        0.13f, 24 + RNG.nextInt(16), r, g, b);
             }
         }
 
@@ -314,18 +333,23 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 44f, alpha = (float) Math.sin(t * Math.PI);
+            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : 1.0f);
+            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : 0.65f);
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : 0.15f);
+
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.2 + t * 2.4, 0), new Vec3(0, 1, 0),
-                    (1.2f + 1.8f * t) * scale, timeSec * 3.5f, ice ? 0.30f : 1.0f, ice ? 0.86f : 0.65f, ice ? 1.0f : 0.15f, alpha);
+                    (1.2f + 1.8f * t) * scale, timeSec * 3.5f, r, g, b, alpha);
             VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0),
-                    (0.8f + 2.4f * t) * scale, -timeSec * 4.5f, ice ? 0.82f : 1.0f, ice ? 0.98f : 0.92f, ice ? 1.0f : 0.50f, alpha * 0.85f);
+                    (0.8f + 2.4f * t) * scale, -timeSec * 4.5f, Math.min(1f, r + 0.4f), Math.min(1f, g + 0.1f), Math.min(1f, b + 0.3f), alpha * 0.85f);
             VfxMeshBuilder.endAdditive();
 
-            VfxMeshBuilder.beginAdditive(ice ? ModShaders.FROST_CRYSTAL : ModShaders.FIRE_PLASMA);
+            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : ModShaders.FIRE_PLASMA);
+            VfxMeshBuilder.beginAdditive(shader);
             VfxMeshBuilder.drawVortexFunnel(poseStack, center.add(0, -0.35, 0), 3.6f * scale,
-                    0.35f * scale, 1.15f * scale, timeSec * 1.5f, ice ? 0.35f : 1.0f, ice ? 0.88f : 0.62f, ice ? 1.0f : 0.16f, alpha * 0.75f);
+                    0.35f * scale, 1.15f * scale, timeSec * 1.5f, r, g, b, alpha * 0.75f);
             VfxMeshBuilder.drawPlasmaSphere(poseStack, center.add(0, 0.35, 0), (0.35f + 0.55f * alpha) * scale,
-                    10, 14, timeSec * 2.0f, ice ? 0.82f : 1.0f, ice ? 0.97f : 0.92f, ice ? 1.0f : 0.55f, alpha * 0.9f);
+                    10, 14, timeSec * 2.0f, Math.min(1f, r + 0.35f), 0.98f, Math.min(1f, b + 0.35f), alpha * 0.9f);
             VfxMeshBuilder.endAdditive();
         }
     }
@@ -1380,6 +1404,418 @@ public class VfxEngine {
                 }
                 boolean cyan = (band % 2 == 0);
                 VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.48f, cyan ? 0.35f : 0.65f, cyan ? 0.98f : 0.82f, 1.0f, env * 0.62f);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // =========================================================================
+    // SLIME STATUS OVERLAYS (GLUED TO GROUND PUDDLES + LATCHED LIVING PARASITES)
+    // =========================================================================
+    private static void renderSlimeStatuses(PoseStack poseStack, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var list = ClientSlimeStatusManager.getAll();
+        if (list.isEmpty()) return;
+
+        VfxMeshBuilder.beginTranslucent(ModShaders.SLIME_GEL);
+        for (ClientSlimeStatusManager.SlimeStatusEntry st : list) {
+            Entity ent = mc.level.getEntity(st.entityId);
+            if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
+            Vec3 base = living.getPosition(partialTick);
+            float w = Math.max(0.65f, living.getBbWidth());
+            float h = Math.max(1.0f, living.getBbHeight());
+
+            // 1. Приклеивание к земле: густая лужа слизи + 3 вязких обхвата на ногах!
+            if (st.gluedTicks > 0) {
+                float fade = Math.min(1.0f, st.gluedTicks / 8.0f);
+                VfxMeshBuilder.drawSlimePad(poseStack, base.add(0, 0.02, 0), w * 1.35f, 0.30f, timeSec * 1.4f,
+                        0.28f, 0.96f, 0.42f, 0.85f * fade);
+                VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, base.add(0, 0.25, 0), w * 0.72f, 0.35f,
+                        6, 10, timeSec, 0.14f, 0.42f, 1.0f, 0.50f, 0.72f * fade);
+            }
+
+            // 2. Вцепившиеся живые слизни-паразиты, пульсирующие прямо на теле врага!
+            if (st.parasiteTicks > 0 && st.parasiteCount > 0) {
+                float fade = Math.min(1.0f, st.parasiteTicks / 8.0f);
+                int cnt = Math.min(4, st.parasiteCount);
+                for (int k = 0; k < cnt; k++) {
+                    double ang = timeSec * 1.8 + (Math.PI * 2.0 * k) / cnt + st.entityId;
+                    double rad = w * 0.52;
+                    double py = h * (0.35 + 0.22 * ((k + 1) % 3));
+                    Vec3 pPos = base.add(Math.cos(ang) * rad, py, Math.sin(ang) * rad);
+                    float pulse = 1.0f + 0.18f * (float) Math.sin(timeSec * 8.0 + k * 2.0);
+                    VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, pPos, 0.24f * pulse, 0.20f * pulse,
+                            7, 10, timeSec * 1.8f + k, 0.18f, 0.45f, 1.0f, 0.36f, 0.92f * fade);
+                }
+            }
+        }
+        VfxMeshBuilder.endAdditive();
+    }
+
+    // =========================================================================
+    // EPIC SLIME SCHOOL VFX CLASSES (8 UNIQUE SHADER-DRIVEN EFFECTS)
+    // =========================================================================
+
+    // SLIME VFX 1: Брызги и взрыв слизи (волна геля + разлетающиеся капли + кольцо)
+    private static class SlimeSplashEffect implements VfxEffect {
+        final Vec3 center;
+        final float scale;
+        int age = 0;
+
+        SlimeSplashEffect(Vec3 center, float scale) {
+            this.center = center;
+            this.scale = scale;
+            int cnt = Math.min(90, (int) (32 * scale));
+            for (int i = 0; i < cnt; i++) {
+                double th = RNG.nextDouble() * Math.PI * 2.0, phi = RNG.nextDouble() * Math.PI * 0.45;
+                double spd = (0.16 + RNG.nextDouble() * 0.38) * Math.min(1.8, scale);
+                spawnEmber(center, new Vec3(Math.cos(th) * Math.cos(phi) * spd, Math.sin(phi) * spd + 0.14, Math.sin(th) * Math.cos(phi) * spd),
+                        0.15f + RNG.nextFloat() * 0.11f, 18 + RNG.nextInt(16), 0.35f, 0.98f, 0.45f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 26; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 26f, ease = 1f - (float) Math.pow(1f - t, 3.0), alpha = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginTranslucent(ModShaders.SLIME_GEL);
+            VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, center, (0.45f + 2.1f * ease) * scale, (0.35f + 1.55f * ease) * scale,
+                    10, 16, timeSec * 2.0f, 0.16f, 0.30f, 0.98f, 0.42f, alpha * 0.85f);
+            // 6 разлетающихся упругих капель слизи
+            for (int i = 0; i < 6; i++) {
+                double ang = (Math.PI * 2.0 * i) / 6.0 + 0.4;
+                double dist = (0.4 + 2.4 * ease) * scale;
+                double arcY = Math.sin(t * Math.PI) * 1.4 * scale;
+                Vec3 dropPos = center.add(Math.cos(ang) * dist, arcY, Math.sin(ang) * dist);
+                VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, dropPos, 0.24f * scale * (1f - t * 0.5f), 0.22f * scale * (1f - t * 0.5f),
+                        6, 10, timeSec * 2.5f + i, 0.15f, 0.55f, 1.0f, 0.45f, alpha);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0), (0.6f + 2.8f * ease) * scale,
+                    t * 2.5f, 0.25f, 0.96f, 0.42f, alpha * 0.9f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // SLIME VFX 2: Летящий/прыгающий 3D сгусток слизи (Липкий Ком и прыжок Паразита)
+    private static class SlimeGlobStepEffect implements VfxEffect {
+        final Vec3 start, end;
+        final float radius;
+        int age = 0;
+        final int maxAge = 5;
+
+        SlimeGlobStepEffect(Vec3 start, Vec3 end, float radius) {
+            this.start = start;
+            this.end = end;
+            this.radius = Math.max(0.22f, radius);
+            spawnEmber(start, new Vec3((RNG.nextDouble() - 0.5) * 0.08, 0.04, (RNG.nextDouble() - 0.5) * 0.08),
+                    0.10f, 12, 0.42f, 1.0f, 0.45f);
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = Math.min(1f, (age + partialTick) / maxAge);
+            Vec3 cur = start.lerp(end, t);
+            VfxMeshBuilder.beginTranslucent(ModShaders.SLIME_GEL);
+            VfxMeshBuilder.drawBeam(poseStack, start, cur, radius * 0.42f, 0.35f, 0.98f, 0.45f, 0.72f);
+            VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, cur, radius, radius * 0.88f, 8, 12, timeSec * 2.5f, 0.16f,
+                    0.38f, 1.0f, 0.46f, 0.92f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // SLIME VFX 3: Скольжение Слизи (глянцевая широкая лента слизи за игроком на 4.5 сек!)
+    private static class SlimeGlideTrailEffect implements VfxEffect {
+        final int entityId, activeDuration, totalLife;
+        final List<Vec3> trailPts = new ArrayList<>();
+        int age = 0;
+
+        SlimeGlideTrailEffect(int entityId, int duration, Vec3 startPos) {
+            this.entityId = entityId;
+            this.activeDuration = duration;
+            this.totalLife = duration + 45;
+            trailPts.add(startPos);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Minecraft mc = Minecraft.getInstance();
+            if (age <= activeDuration && mc.level != null) {
+                Entity ent = mc.level.getEntity(entityId);
+                if (ent != null) {
+                    Vec3 p = ent.position().add(0, 0.14, 0);
+                    trailPts.add(p);
+                    if (age % 2 == 0) {
+                        spawnEmber(p.add((RNG.nextDouble() - 0.5) * 0.8, 0.15, (RNG.nextDouble() - 0.5) * 0.8),
+                                new Vec3(0, 0.08 + RNG.nextDouble() * 0.08, 0), 0.12f, 18, 0.45f, 1.0f, 0.48f);
+                    }
+                }
+            }
+            while (trailPts.size() > 42) trailPts.remove(0);
+            return age < totalLife;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float fade = age <= activeDuration ? 1.0f : Math.max(0f, 1f - (age - activeDuration + partialTick) / 45.0f);
+            VfxMeshBuilder.beginAdditive(ModShaders.SLIME_GEL);
+            VfxMeshBuilder.drawRibbon(poseStack, trailPts, camPos, 0.62f, 0.25f, 0.96f, 0.42f, fade * 0.88f);
+            VfxMeshBuilder.drawRibbon(poseStack, trailPts, camPos, 0.28f, 0.72f, 1.0f, 0.65f, fade * 0.92f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // SLIME VFX 4: Поток высасывания жизни (Паразитная слизь -> реген мага!)
+    private static class SlimeSiphonBeamEffect implements VfxEffect {
+        final Vec3 from, to;
+        final float width;
+        int age = 0;
+        final int maxAge = 14;
+
+        SlimeSiphonBeamEffect(Vec3 from, Vec3 to, float width) {
+            this.from = from;
+            this.to = to;
+            this.width = Math.max(0.12f, width);
+            for (int i = 0; i < 6; i++) {
+                Vec3 p = from.lerp(to, RNG.nextDouble());
+                spawnEmber(p, new Vec3(0, 0.06, 0), 0.11f, 12, 0.55f, 1.0f, 0.52f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / maxAge;
+            float fade = Math.max(0f, 1f - t * t);
+            Vec3 orbPos = from.lerp(to, Math.min(1f, t * 1.25f));
+
+            VfxMeshBuilder.beginAdditive(ModShaders.SLIME_GEL);
+            VfxMeshBuilder.drawBeam(poseStack, from, to, width * fade, 0.25f, 0.98f, 0.42f, fade * 0.85f);
+            VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, orbPos, 0.24f, 0.24f, 6, 10, timeSec * 3.0f, 0.16f,
+                    0.70f, 1.0f, 0.65f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // SLIME VFX 5: Клейкое Болото (6-блоковая пузырящаяся топь слизи с лопающимися пузырями)
+    private static class SlimeMireEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        SlimeMireEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < maxAge - 10) {
+                for (int i = 0; i < 4; i++) {
+                    double ang = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius * 0.92;
+                    spawnEmber(center.add(Math.cos(ang) * r, 0.18, Math.sin(ang) * r),
+                            new Vec3(0, 0.08 + RNG.nextDouble() * 0.08, 0), 0.13f, 18, 0.42f, 1.0f, 0.45f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.06, 0), new Vec3(0, 1, 0), radius * env,
+                    timeSec * 0.55f, 0.20f, 0.95f, 0.40f, env * 0.85f);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.SLIME_GEL);
+            VfxMeshBuilder.drawSlimePad(poseStack, center.add(0, 0.02, 0), radius * 0.96f * env, 0.32f * env,
+                    timeSec * 1.1f, 0.22f, 0.92f, 0.38f, 0.72f * env);
+            // 7 надувающихся и лопающихся пузырей слизи по болоту
+            for (int b = 0; b < 7; b++) {
+                float cycle = (timeSec * 1.15f + b * 0.37f) % 1.0f;
+                float bSize = (float) Math.sin(cycle * Math.PI) * 0.65f * env;
+                if (bSize > 0.06f) {
+                    double ang = b * 2.39996;
+                    double rad = (0.8 + (b % 3) * 1.45) * env;
+                    Vec3 bp = center.add(Math.cos(ang) * rad, 0.14 + bSize * 0.35, Math.sin(ang) * rad);
+                    VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, bp, bSize, bSize * 0.85f, 6, 10, timeSec * 2f + b, 0.12f,
+                            0.50f, 1.0f, 0.48f, 0.85f * env);
+                }
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // SLIME VFX 6: Упругий Батут (упругая колышущаяся 3D-подушка слизи с кольцами)
+    private static class SlimeTrampolineEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        SlimeTrampolineEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 6f), Math.min(1f, (maxAge - cur) / 10f)));
+            float bounceH = 0.72f + 0.14f * (float) Math.sin(timeSec * 6.5f);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.06, 0), new Vec3(0, 1, 0), (radius + 0.35f) * env,
+                    timeSec * 1.8f, 0.32f, 1.0f, 0.48f, env * 0.90f);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, bounceH + 0.08, 0), new Vec3(0, 1, 0), radius * 0.65f * env,
+                    -timeSec * 2.8f, 0.75f, 1.0f, 0.68f, env * 0.78f);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.SLIME_GEL);
+            VfxMeshBuilder.drawSlimePad(poseStack, center.add(0, 0.02, 0), radius * env, bounceH * env,
+                    timeSec * 2.2f, 0.30f, 0.98f, 0.44f, 0.85f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // SLIME VFX 7: Вязкое Объятие (кокон слизи вокруг мага + орбитальные вязкие ленты перед взрывом!)
+    private static class ViscousEmbraceEffect implements VfxEffect {
+        final int entityId, maxAge;
+        final float radius;
+        int age = 0;
+
+        ViscousEmbraceEffect(int entityId, int duration, float radius) {
+            this.entityId = entityId;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return false;
+            Entity ent = mc.level.getEntity(entityId);
+            if (ent == null || !ent.isAlive()) return false;
+            if (age % 2 == 0) {
+                double ang = RNG.nextDouble() * Math.PI * 2.0;
+                Vec3 p = ent.position().add(Math.cos(ang) * radius, 0.3 + RNG.nextDouble() * 1.8, Math.sin(ang) * radius);
+                spawnEmber(p, new Vec3(0, 0.06, 0), 0.13f, 14, 0.42f, 1.0f, 0.45f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return;
+            Entity ent = mc.level.getEntity(entityId);
+            if (ent == null || !ent.isAlive()) return;
+
+            float cur = age + partialTick;
+            float rise = Math.min(1f, cur / 6.0f);
+            float charge = cur / maxAge; // чем ближе взрыв, тем сильнее пульсирует и раздувается!
+            float pulse = 1.0f + charge * 0.22f + 0.08f * (float) Math.sin(timeSec * (8.0 + charge * 18.0));
+            Vec3 center = ent.getPosition(partialTick).add(0, 1.05, 0);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, ent.getPosition(partialTick).add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    (radius + 0.6f) * rise, timeSec * (2.0f + charge * 4.0f), 0.25f, 0.98f, 0.42f, 0.85f * rise);
+            VfxMeshBuilder.endAdditive();
+
+            // Полупрозрачная колышущаяся 3D сфера-кокон вокруг мага!
+            VfxMeshBuilder.beginTranslucent(ModShaders.SLIME_GEL);
+            VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, center, radius * rise * pulse, (radius * 0.82f) * rise * pulse,
+                    12, 18, timeSec * 1.6f, 0.14f + charge * 0.08f, 0.26f, 0.96f, 0.42f, 0.50f * rise);
+            VfxMeshBuilder.endAdditive();
+
+            // 4 вязкие затягивающие ленты вокруг кокона
+            VfxMeshBuilder.beginAdditive(ModShaders.SLIME_GEL);
+            for (int b = 0; b < 4; b++) {
+                List<Vec3> pts = new ArrayList<>(18);
+                double baseAng = timeSec * 3.8 + (Math.PI * 2.0 * b) / 4.0;
+                for (int s = 0; s <= 16; s++) {
+                    float f = s / 16.0f;
+                    double ang = baseAng + f * 3.6;
+                    double rad = (radius + 0.25) * rise * pulse;
+                    double yOff = Math.sin(f * Math.PI * 2.0 + timeSec * 3.0 + b) * 1.1;
+                    pts.add(center.add(Math.cos(ang) * rad, yOff, Math.sin(ang) * rad));
+                }
+                VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.22f, 0.55f, 1.0f, 0.50f, 0.72f * rise);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // SLIME VFX 8: Вязкий Катаклизм (колоссальный 7.5-блоковый купол живого желе + парящие пузыри!)
+    private static class GelatinousTitanEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        GelatinousTitanEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < maxAge - 6) {
+                for (int i = 0; i < 6; i++) {
+                    double ang = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * (radius - 0.5);
+                    spawnEmber(center.add(Math.cos(ang) * r, 0.4 + RNG.nextDouble() * 4.8, Math.sin(ang) * r),
+                            new Vec3(0, 0.06, 0), 0.14f, 22, 0.45f, 1.0f, 0.48f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float rise = Math.min(1f, cur / 10.0f);
+            float fade = Math.min(1f, (maxAge - cur) / 8.0f);
+            float env = Math.max(0f, Math.min(rise, fade));
+            float charge = cur / maxAge;
+            float rNow = radius * (0.3f + 0.7f * rise) * (1.0f + 0.05f * (float) Math.sin(timeSec * (5.0 + charge * 12.0)));
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0), rNow,
+                    timeSec * 0.8f, 0.22f, 0.96f, 0.40f, env * 0.90f);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.20, 0), new Vec3(0, 1, 0), rNow * 0.62f,
+                    -timeSec * 1.4f, 0.70f, 1.0f, 0.60f, env * 0.78f);
+            VfxMeshBuilder.endAdditive();
+
+            // Гигантский полупрозрачный колышущийся купол слизи + парящие внутри пузыри
+            VfxMeshBuilder.beginTranslucent(ModShaders.SLIME_GEL);
+            VfxMeshBuilder.drawShockwaveDome(poseStack, center, rNow, 0.86f, timeSec * 0.35f,
+                    0.24f, 0.95f, 0.40f, env * 0.46f);
+            for (int k = 0; k < 8; k++) {
+                double ang = timeSec * 0.7 + (Math.PI * 2.0 * k) / 8.0;
+                double rad = rNow * (0.45 + 0.30 * Math.sin(timeSec + k));
+                double h = 1.2 + 3.2 * (0.5 + 0.5 * Math.sin(timeSec * 1.4 + k * 1.7));
+                VfxMeshBuilder.drawWobbleSlimeBlob(poseStack, center.add(Math.cos(ang) * rad, h * rise, Math.sin(ang) * rad),
+                        0.55f * env, 0.50f * env, 6, 10, timeSec * 1.8f + k, 0.14f, 0.50f, 1.0f, 0.48f, 0.68f * env);
             }
             VfxMeshBuilder.endAdditive();
         }

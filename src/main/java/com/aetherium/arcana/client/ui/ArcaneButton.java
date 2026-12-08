@@ -16,6 +16,7 @@ public class ArcaneButton extends Button {
     public enum Style {
         PRIMARY_GOLD,
         PRIMARY_ICE,
+        PRIMARY_SLIME,
         SPELL_UNLOCKED,
         SPELL_AVAILABLE,
         SPELL_LOCKED,
@@ -60,6 +61,12 @@ public class ArcaneButton extends Button {
                 borderCol = active ? 0xFF5CE1FF : 0xFF284860;
                 accentCol = 0xFF80F0FF;
                 textCol = active ? 0xFFE6FAFF : 0xFF6A8599;
+            }
+            case PRIMARY_SLIME -> {
+                bgTop = 0xEE0D2E1B; bgBot = 0xEE071A10;
+                borderCol = active ? 0xFF39E66B : 0xFF235935;
+                accentCol = 0xFF7BFF98;
+                textCol = active ? 0xFFE3FFEB : 0xFF6A9478;
             }
             case SPELL_UNLOCKED -> {
                 bgTop = 0xEE132C24; bgBot = 0xEE0A1A16;

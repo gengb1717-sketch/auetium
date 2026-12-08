@@ -7,7 +7,6 @@ import java.util.List;
 
 /**
  * Школы магии с собственной редкостью и весом выпадения при крутке в Алтаре Арканы.
- * Новые школы (Облака, Звёзды и др.) добавляются сюда одной строкой с их весом.
  */
 public enum MagicSchool {
     NONE("none", "Не пробуждена", RarityTier.COMMON, 0, false,
@@ -16,8 +15,11 @@ public enum MagicSchool {
     FIRE("fire", "Школа Пламени", RarityTier.COMMON, 55, true,
             0xFF6A1A, 1.00f, 0.42f, 0.08f),
 
-    ICE("ice", "Школа Льда", RarityTier.UNCOMMON, 45, true,
-            0x5CE1FF, 0.35f, 0.86f, 1.00f);
+    ICE("ice", "Школа Льда", RarityTier.UNCOMMON, 37, true,
+            0x5CE1FF, 0.35f, 0.86f, 1.00f),
+
+    SLIME("slime", "Школа Слизи", RarityTier.EPIC, 8, true,
+            0x39E66B, 0.22f, 0.94f, 0.42f);
 
     public enum RarityTier {
         COMMON("Обычная", 0xD8D8E6),
@@ -125,9 +127,6 @@ public enum MagicSchool {
         return NONE;
     }
 
-    /**
-     * Взвешенная крутка школы магии с учётом индивидуального веса каждой школы.
-     */
     public static MagicSchool rollRandom(RandomSource random) {
         List<MagicSchool> pool = getRollableSchools();
         int total = getTotalRollWeight();

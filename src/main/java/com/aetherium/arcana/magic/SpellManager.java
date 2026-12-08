@@ -44,13 +44,15 @@ public class SpellManager {
 
         float sigilScale = switch (spell) {
             case INFERNO_VORTEX, PILLARS_OF_GEHENNA, STALACTITE_HAIL, SHATTER_RESONANCE -> 1.45f;
-            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN -> 1.75f;
-            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER -> 1.30f;
+            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN -> 1.75f;
+            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE -> 1.35f;
             default -> 1.0f;
         };
-        int sigilType = spell.getSchool() == MagicSchool.ICE
-                ? VfxPayload.TYPE_CAST_SIGIL_ICE
-                : VfxPayload.TYPE_CAST_SIGIL;
+        int sigilType = switch (spell.getSchool()) {
+            case ICE -> VfxPayload.TYPE_CAST_SIGIL_ICE;
+            case SLIME -> VfxPayload.TYPE_CAST_SIGIL_SLIME;
+            default -> VfxPayload.TYPE_CAST_SIGIL;
+        };
         PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 80.0,
                 new VfxPayload(sigilType, castOrigin.x, castOrigin.y, castOrigin.z,
                         look.x, look.y, look.z, sigilScale));
@@ -196,6 +198,66 @@ public class SpellManager {
                 PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 128.0,
                         new VfxPayload(VfxPayload.TYPE_WINTERS_DOMAIN, center.x, center.y, center.z, 0, 110, 0, 8.2f));
             }
+            // ==================== EPIC SLIME SPELLS ====================
+            case STICKY_GLOB -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1.15f, 1.1f);
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 0.85f, 1.3f);
+                Vec3 vel = look.scale(1.15).add(0, 0.22, 0);
+                ACTIVE.add(new StickyGlobTask(level, player.getUUID(), castOrigin, vel));
+            }
+            case SLIME_GLIDE -> {
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 95, 2, false, true));
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.2f, 1.25f);
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1.0f, 1.4f);
+                ACTIVE.add(new SlimeGlideTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 0.2, player.getZ(), 96.0,
+                        new VfxPayload(VfxPayload.TYPE_SLIME_GLIDE_TRAIL, player.getX(), player.getY() + 0.2, player.getZ(),
+                                player.getId(), 90, 0, 1.0f));
+            }
+            case PARASITE_OOZE -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.3f, 1.15f);
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 1.0f, 1.2f);
+                ACTIVE.add(new ParasiteSwarmTask(level, player.getUUID(), castOrigin, 3, 14.0, 100, false));
+            }
+            case ADHESIVE_MIRE -> {
+                Vec3 target = raycastGround(level, player, 18.0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.4f, 0.7f);
+                ACTIVE.add(new AdhesiveMireTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_SLIME_MIRE, target.x, target.y, target.z, 0, 110, 0, 5.8f));
+            }
+            case ELASTIC_TRAMPOLINE -> {
+                Vec3 target = raycastGround(level, player, 14.0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.SLIME_BLOCK_PLACE, SoundSource.PLAYERS, 1.4f, 0.9f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1.2f, 0.8f);
+                ACTIVE.add(new ElasticTrampolineTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_SLIME_TRAMPOLINE, target.x, target.y, target.z, 0, 140, 0, 2.8f));
+            }
+            case VISCOUS_EMBRACE -> {
+                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 75, 1, false, true));
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.4f, 0.65f);
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_BLOCK_PLACE, SoundSource.PLAYERS, 1.3f, 0.85f);
+                ACTIVE.add(new ViscousEmbraceTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.0, player.getZ(), 96.0,
+                        new VfxPayload(VfxPayload.TYPE_VISCOUS_EMBRACE, player.getX(), player.getY() + 1.0, player.getZ(),
+                                player.getId(), 70, 0, 3.3f));
+            }
+            case SWARM_OF_LEECHES -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.6f, 0.75f);
+                level.playSound(null, player.blockPosition(), SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 1.3f, 0.9f);
+                ACTIVE.add(new ParasiteSwarmTask(level, player.getUUID(), player.position().add(0, 1.1, 0), 7, 16.5, 120, true));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 0.8, player.getZ(), 96.0,
+                        new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, player.getX(), player.getY() + 0.8, player.getZ(), 0, 1, 0, 1.7f));
+            }
+            case GELATINOUS_TITAN -> {
+                Vec3 target = raycastGround(level, player, 20.0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.8f, 0.55f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.SLIME_BLOCK_PLACE, SoundSource.PLAYERS, 1.6f, 0.6f);
+                ACTIVE.add(new GelatinousTitanTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_GELATINOUS_TITAN, target.x, target.y, target.z, 0, 100, 0, 7.5f));
+            }
         }
     }
 
@@ -266,6 +328,27 @@ public class SpellManager {
             FreezeManager.freezeEntity(level, target, freezeTicks);
         }
     }
+    private static void dealSlimeMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                             int glueTicks, String spellId, int extraComboXp, float healCasterAmount) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float dmg = baseAmount * mult;
+
+        boolean wasAlive = target.isAlive();
+        if (caster != null) {
+            target.hurt(level.damageSources().indirectMagic(caster, caster), dmg);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(), extraComboXp);
+            if (healCasterAmount > 0.0f && caster.isAlive()) {
+                caster.heal(healCasterAmount);
+            }
+        } else {
+            target.hurt(level.damageSources().magic(), dmg);
+        }
+        if (target.isAlive() && glueTicks > 0) {
+            StickyManager.glueToGround(level, target, glueTicks);
+        }
+    }
+
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
@@ -1106,6 +1189,516 @@ public class SpellManager {
                 }
                 PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 2.0, center.z, 128.0,
                         new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, center.x, center.y + 2.0, center.z, 0, 1, 0, 3.6f));
+                return false;
+            }
+            return true;
+        }
+    }
+
+    // =========================================================================
+    // EPIC SLIME SPELL TASKS (17..24 — 8 UNIQUE GELATINOUS MECHANICS)
+    // =========================================================================
+
+    // 17. ЛИПКИЙ КОМ (упругий прыгающий сгусток, до 2 отскоков -> приклеивает врагов к земле!)
+    private static class StickyGlobTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos;
+        private Vec3 vel;
+        private int bouncesLeft = 2;
+        private int age = 0;
+
+        StickyGlobTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 initialVel) {
+            this.level = level;
+            this.casterId = casterId;
+            this.pos = start;
+            this.vel = initialVel;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            vel = vel.add(0, -0.055, 0); // упругая дуга падения
+            Vec3 next = pos.add(vel);
+
+            List<LivingEntity> hits = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(0.85),
+                    e -> e.isAlive() && !e.getUUID().equals(casterId));
+            if (!hits.isEmpty()) {
+                splat(hits.get(0).position().add(0, 0.4, 0));
+                return false;
+            }
+
+            BlockHitResult blockHit = level.clip(new ClipContext(pos, next,
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (blockHit.getType() != HitResult.Type.MISS) {
+                Vec3 hitLoc = blockHit.getLocation();
+                PacketDistributor.sendToPlayersNear(level, null, hitLoc.x, hitLoc.y, hitLoc.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, hitLoc.x, hitLoc.y + 0.1, hitLoc.z, 0, 1, 0, 0.8f));
+                level.playSound(null, hitLoc.x, hitLoc.y, hitLoc.z, SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1.0f, 1.15f);
+
+                if (bouncesLeft > 0) {
+                    bouncesLeft--;
+                    Vec3 n = Vec3.atLowerCornerOf(blockHit.getDirection().getNormal());
+                    vel = vel.subtract(n.scale(1.85 * vel.dot(n)));
+                    if (n.y > 0.5 && vel.y < 0.35) vel = new Vec3(vel.x, 0.42, vel.z);
+                    pos = hitLoc.add(n.scale(0.18));
+                    return true;
+                } else {
+                    splat(hitLoc);
+                    return false;
+                }
+            }
+
+            PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, 96.0,
+                    new VfxPayload(VfxPayload.TYPE_SLIME_GLOB_STEP, pos.x, pos.y, pos.z, next.x, next.y, next.z, 0.42f));
+            pos = next;
+            return age < 55;
+        }
+
+        private void splat(Vec3 center) {
+            level.playSound(null, center.x, center.y, center.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.3f, 0.8f);
+            PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 96.0,
+                    new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, center.x, center.y, center.z, 0, 1, 0, 1.45f));
+            for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(3.2),
+                    e -> e.isAlive() && !e.getUUID().equals(casterId))) {
+                if (target.position().distanceTo(center) <= 3.3) {
+                    dealSlimeMagicDamage(level, casterId, target, 8.5f, 60, "sticky_glob", 2, 0.0f);
+                }
+            }
+        }
+    }
+
+    // 18. СКОЛЬЖЕНИЕ СЛИЗИ (4.5 сек сверхскольжения по слизи + приклеивающий след за магом)
+    private static class SlimeGlideTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final List<TrailNode> trail = new ArrayList<>();
+        private final Map<UUID, Integer> lastHit = new HashMap<>();
+        private int age = 0;
+
+        private record TrailNode(Vec3 pos, int expireTick) {}
+
+        SlimeGlideTask(ServerLevel level, UUID casterId) {
+            this.level = level;
+            this.casterId = casterId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(casterId);
+            if (player != null && player.isAlive() && age <= 90) {
+                player.fallDistance = 0.0f;
+                // Плавный импульс скольжения вперёд по направлению взгляда
+                Vec3 look = player.getLookAngle();
+                Vec3 flat = new Vec3(look.x, 0, look.z);
+                if (flat.lengthSqr() > 1e-4) {
+                    flat = flat.normalize();
+                    Vec3 cur = player.getDeltaMovement();
+                    double targetSpd = 0.56;
+                    Vec3 blended = new Vec3(cur.x * 0.55 + flat.x * targetSpd * 0.45,
+                            cur.y,
+                            cur.z * 0.55 + flat.z * targetSpd * 0.45);
+                    player.setDeltaMovement(blended);
+                    player.hurtMarked = true;
+                }
+                if (age % 3 == 0) {
+                    trail.add(new TrailNode(player.position(), age + 55));
+                }
+                if (age % 14 == 0) {
+                    level.playSound(null, player.blockPosition(), SoundEvents.SLIME_SQUISH_SMALL,
+                            SoundSource.PLAYERS, 0.65f, 1.3f);
+                }
+            }
+
+            // След слизи приклеивает преследователей к земле и наносит разъедающий урон
+            trail.removeIf(n -> age > n.expireTick);
+            if (age % 4 == 0) {
+                for (TrailNode node : trail) {
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
+                            new AABB(node.pos, node.pos).inflate(1.45, 1.2, 1.45),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                        int cd = lastHit.getOrDefault(e.getUUID(), 0);
+                        if (age >= cd) {
+                            lastHit.put(e.getUUID(), age + 24);
+                            dealSlimeMagicDamage(level, casterId, e, 4.5f, 50, "slime_glide", 2, 0.5f);
+                        }
+                    }
+                }
+            }
+            return age < 145 && (!trail.isEmpty() || age <= 90);
+        }
+    }
+
+    // 19 & 23. ПАРАЗИТНАЯ СЛИЗЬ / РОЙ ПОГЛОТИТЕЛЕЙ (прыгают на врагов, цепляются, разъедают и регенят мага!)
+    private static class ParasiteSwarmTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final List<Parasite> parasites = new ArrayList<>();
+        private final int maxAge;
+        private final boolean explodeOnEnd;
+        private int age = 0;
+
+        private static class Parasite {
+            Vec3 pos;
+            LivingEntity host;
+            int ticksSinceAttach = 0;
+            boolean alive = true;
+
+            Parasite(Vec3 start, LivingEntity initialHost) {
+                this.pos = start;
+                this.host = initialHost;
+            }
+        }
+
+        ParasiteSwarmTask(ServerLevel level, UUID casterId, Vec3 origin, int count, double searchRadius,
+                          int duration, boolean explodeOnEnd) {
+            this.level = level;
+            this.casterId = casterId;
+            this.maxAge = duration;
+            this.explodeOnEnd = explodeOnEnd;
+
+            List<LivingEntity> found = level.getEntitiesOfClass(LivingEntity.class,
+                    new AABB(origin, origin).inflate(searchRadius),
+                    e -> e.isAlive() && !e.getUUID().equals(casterId));
+            found.sort(Comparator.comparingDouble(e -> e.distanceToSqr(origin)));
+
+            for (int i = 0; i < count; i++) {
+                double ang = (Math.PI * 2.0 * i) / count;
+                Vec3 start = origin.add(Math.cos(ang) * 0.9, 0.25, Math.sin(ang) * 0.9);
+                LivingEntity target = found.isEmpty() ? null : found.get(i % found.size());
+                parasites.add(new Parasite(start, target));
+            }
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            Vec3 casterCenter = caster != null ? caster.position().add(0, 1.1, 0) : null;
+
+            boolean anyAlive = false;
+            for (Parasite p : parasites) {
+                if (!p.alive) continue;
+                anyAlive = true;
+
+                // Если хозяин погиб — паразит взрывается (в ульте) или ищет новую жертву!
+                if (p.host == null || !p.host.isAlive()) {
+                    if (explodeOnEnd && p.ticksSinceAttach > 0) {
+                        burstParasite(p.pos);
+                    }
+                    List<LivingEntity> nextList = level.getEntitiesOfClass(LivingEntity.class,
+                            new AABB(p.pos, p.pos).inflate(13.0),
+                            e -> e.isAlive() && !e.getUUID().equals(casterId));
+                    p.host = nextList.isEmpty() ? null : nextList.stream()
+                            .min(Comparator.comparingDouble(e -> e.distanceToSqr(p.pos))).orElse(null);
+                    p.ticksSinceAttach = 0;
+                    if (p.host == null) continue;
+                }
+
+                Vec3 hostCenter = p.host.position().add(0, p.host.getBbHeight() * 0.55, 0);
+                double dist = p.pos.distanceTo(hostCenter);
+
+                if (dist > 1.15 && p.ticksSinceAttach == 0) {
+                    // Паразит прыжком стремится к врагу
+                    Vec3 step = hostCenter.subtract(p.pos).normalize().scale(Math.min(dist, 1.35));
+                    Vec3 next = p.pos.add(step);
+                    PacketDistributor.sendToPlayersNear(level, null, p.pos.x, p.pos.y, p.pos.z, 96.0,
+                            new VfxPayload(VfxPayload.TYPE_SLIME_GLOB_STEP, p.pos.x, p.pos.y, p.pos.z,
+                                    next.x, next.y, next.z, explodeOnEnd ? 0.42f : 0.34f));
+                    p.pos = next;
+                } else {
+                    // ВЦЕПИЛСЯ! Разъедает врага и перекачивает здоровье обратно к магу!
+                    p.pos = hostCenter;
+                    if (p.ticksSinceAttach == 0) {
+                        StickyManager.setParasiteVisual(level, p.host, maxAge - age, 1);
+                        level.playSound(null, hostCenter.x, hostCenter.y, hostCenter.z,
+                                SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 0.9f, 1.35f);
+                    }
+                    p.ticksSinceAttach++;
+
+                    int interval = explodeOnEnd ? 14 : 16;
+                    if (p.ticksSinceAttach % interval == 1) {
+                        float dmg = explodeOnEnd ? 4.2f : 3.2f;
+                        float heal = explodeOnEnd ? 1.4f : 1.0f;
+                        String spId = explodeOnEnd ? "swarm_of_leeches" : "parasite_ooze";
+                        dealSlimeMagicDamage(level, casterId, p.host, dmg, 0, spId, 2, heal);
+                        p.host.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 35, 0, false, false));
+                        p.host.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 35, 1, false, false));
+
+                        if (explodeOnEnd && caster != null && caster.isAlive() && caster.getHealth() >= caster.getMaxHealth()) {
+                            caster.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 60, 0, false, false));
+                        }
+
+                        // Зелёный светящийся поток высасывания жизни от врага к магу!
+                        if (casterCenter != null) {
+                            PacketDistributor.sendToPlayersNear(level, null, hostCenter.x, hostCenter.y, hostCenter.z, 96.0,
+                                    new VfxPayload(VfxPayload.TYPE_SLIME_SIPHON_BEAM,
+                                            hostCenter.x, hostCenter.y, hostCenter.z,
+                                            casterCenter.x, casterCenter.y, casterCenter.z, 0.20f));
+                        }
+                    }
+                }
+            }
+
+            if (age >= maxAge) {
+                if (explodeOnEnd) {
+                    for (Parasite p : parasites) {
+                        if (p.ticksSinceAttach > 0) burstParasite(p.pos);
+                    }
+                }
+                return false;
+            }
+            return anyAlive;
+        }
+
+        private void burstParasite(Vec3 center) {
+            level.playSound(null, center.x, center.y, center.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.2f, 0.7f);
+            PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 96.0,
+                    new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, center.x, center.y, center.z, 0, 1, 0, 1.5f));
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(3.4),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                dealSlimeMagicDamage(level, casterId, e, 8.0f, 55, "swarm_of_leeches", 4, 0.75f);
+            }
+        }
+    }
+
+    // 20. КЛЕЙКОЕ БОЛОТО (6-блоковая зона, намертво приклеивающая к земле и разъедающая врагов)
+    private static class AdhesiveMireTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 110;
+
+        AdhesiveMireTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            AABB area = new AABB(center.x - 5.8, center.y - 1.2, center.z - 5.8,
+                    center.x + 5.8, center.y + 2.8, center.z + 5.8);
+            List<LivingEntity> inside = level.getEntitiesOfClass(LivingEntity.class, area,
+                    e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= 6.0);
+
+            if (age == 2 || age % 15 == 0) {
+                for (LivingEntity t : inside) {
+                    dealSlimeMagicDamage(level, casterId, t, 3.4f, 45, "adhesive_mire", 1, 0.0f);
+                }
+                if (!inside.isEmpty()) {
+                    level.playSound(null, center.x, center.y, center.z, SoundEvents.SLIME_SQUISH_SMALL,
+                            SoundSource.PLAYERS, 0.8f, 0.75f);
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    // 21. УПРУГИЙ БАТУТ (подбрасывает мага без урона от падения; швыряет и приклеивает врагов!)
+    private static class ElasticTrampolineTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private final Map<UUID, Integer> bounceCd = new HashMap<>();
+        private int age = 0;
+        private static final int DURATION = 140;
+
+        ElasticTrampolineTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            AABB pad = new AABB(center.x - 2.9, center.y - 0.6, center.z - 2.9,
+                    center.x + 2.9, center.y + 1.8, center.z + 2.9);
+
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, pad, LivingEntity::isAlive)) {
+                int readyAt = bounceCd.getOrDefault(e.getUUID(), 0);
+                if (age < readyAt) continue;
+
+                if (e.getUUID().equals(casterId)) {
+                    bounceCd.put(e.getUUID(), age + 18);
+                    Vec3 look = e.getLookAngle();
+                    e.setDeltaMovement(look.x * 0.75, 1.28, look.z * 0.75);
+                    e.fallDistance = 0.0f;
+                    e.hurtMarked = true;
+                    e.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 70, 0, false, false));
+                    level.playSound(null, center.x, center.y, center.z, SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1.3f, 0.9f);
+                    PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.3, center.z, 80.0,
+                            new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, center.x, center.y + 0.3, center.z, 0, 1, 0, 1.15f));
+                } else {
+                    bounceCd.put(e.getUUID(), age + 24);
+                    Vec3 out = e.position().subtract(center);
+                    Vec3 horiz = new Vec3(out.x, 0, out.z);
+                    horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : horiz.normalize();
+                    e.setDeltaMovement(horiz.x * 1.15, 1.05, horiz.z * 1.15);
+                    e.hurtMarked = true;
+                    dealSlimeMagicDamage(level, casterId, e, 9.5f, 45, "elastic_trampoline", 4, 0.0f);
+                    level.playSound(null, center.x, center.y, center.z, SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 1.2f, 0.8f);
+                    PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.5, center.z, 80.0,
+                            new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, center.x, center.y + 0.5, center.z, 0, 1, 0, 1.3f));
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    // 22. ВЯЗКОЕ ОБЪЯТИЕ (кокон слизи вокруг мага -> приклеивает врагов к себе -> мощный взрыв слизи!)
+    private static class ViscousEmbraceTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final List<StuckVictim> stuck = new ArrayList<>();
+        private final Set<UUID> stuckIds = new HashSet<>();
+        private int age = 0;
+        private static final int DURATION = 70; // 3.5 сек
+
+        private record StuckVictim(LivingEntity entity, double orbitAngle, double heightOffset) {}
+
+        ViscousEmbraceTask(ServerLevel level, UUID casterId) {
+            this.level = level;
+            this.casterId = casterId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(casterId);
+            if (player == null || !player.isAlive()) return false;
+
+            Vec3 pCenter = player.position().add(0, 1.0, 0);
+
+            // Захватываем и приклеиваем к кокону всех врагов в радиусе 6.5 блоков
+            if (age < DURATION - 8 && age % 3 == 1) {
+                for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(pCenter, pCenter).inflate(6.5, 4.0, 6.5),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId) && !stuckIds.contains(e.getUUID()))) {
+                    if (near.position().distanceTo(pCenter) <= 6.5) {
+                        stuckIds.add(near.getUUID());
+                        double ang = Math.atan2(near.getZ() - pCenter.z, near.getX() - pCenter.x);
+                        stuck.add(new StuckVictim(near, ang, 0.25 + (stuck.size() % 3) * 0.35));
+                        level.playSound(null, near.getX(), near.getY(), near.getZ(),
+                                SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.0f, 1.1f);
+                    }
+                }
+            }
+
+            // Держим приклеенных врагов прямо на внешней поверхности сферы слизи вокруг мага!
+            for (StuckVictim sv : stuck) {
+                LivingEntity v = sv.entity;
+                if (!v.isAlive()) continue;
+                double ang = sv.orbitAngle + age * 0.08;
+                double shellRad = 2.65;
+                Vec3 anchor = new Vec3(
+                        player.getX() + Math.cos(ang) * shellRad,
+                        player.getY() + sv.heightOffset,
+                        player.getZ() + Math.sin(ang) * shellRad
+                );
+                Vec3 toAnchor = anchor.subtract(v.position());
+                v.setDeltaMovement(toAnchor.scale(0.55));
+                v.fallDistance = 0.0f;
+                v.hurtMarked = true;
+
+                if (age % 14 == 0) {
+                    dealSlimeMagicDamage(level, casterId, v, 2.5f, 0, "viscous_embrace", 1, 0.6f);
+                }
+            }
+
+            // ФИНАЛЬНЫЙ ВЗРЫВ КОКОНА СЛИЗИ!
+            if (age >= DURATION) {
+                level.playSound(null, pCenter.x, pCenter.y, pCenter.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.3f, 1.15f);
+                level.playSound(null, pCenter.x, pCenter.y, pCenter.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.8f, 0.55f);
+                PacketDistributor.sendToPlayersNear(level, null, pCenter.x, pCenter.y, pCenter.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, pCenter.x, pCenter.y, pCenter.z, 0, 1, 0, 3.0f));
+
+                Set<UUID> blasted = new HashSet<>();
+                for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(pCenter, pCenter).inflate(7.0, 4.5, 7.0),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId))) {
+                    if (blasted.add(target.getUUID())) {
+                        boolean wasStuck = stuckIds.contains(target.getUUID());
+                        Vec3 out = target.position().subtract(pCenter);
+                        Vec3 horiz = new Vec3(out.x, 0, out.z);
+                        horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : horiz.normalize();
+                        target.setDeltaMovement(horiz.x * 1.25, 0.65, horiz.z * 1.25);
+                        target.hurtMarked = true;
+                        dealSlimeMagicDamage(level, casterId, target, wasStuck ? 17.5f : 11.5f, 65,
+                                "viscous_embrace", wasStuck ? 10 : 3, 0.0f);
+                    }
+                }
+                return false;
+            }
+            return true;
+        }
+    }
+
+    // 24. ВЯЗКИЙ КАТАКЛИЗМ (гигантский 7.5-блоковый купол живой слизи: невесомость, высасывание жизни, взрыв + приклеивание!)
+    private static class GelatinousTitanTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 100;
+        private static final double RADIUS = 7.5;
+
+        GelatinousTitanTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            Vec3 casterCenter = caster != null ? caster.position().add(0, 1.1, 0) : null;
+
+            AABB dome = new AABB(center.x - RADIUS, center.y - 1.5, center.z - RADIUS,
+                    center.x + RADIUS, center.y + RADIUS, center.z + RADIUS);
+            List<LivingEntity> inside = level.getEntitiesOfClass(LivingEntity.class, dome,
+                    e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= RADIUS);
+
+            // Подвешиваем всех врагов внутри гигантского желе в вязкой невесомости и медленно тянем к центру!
+            for (LivingEntity e : inside) {
+                Vec3 toMid = center.add(0, 2.3, 0).subtract(e.position());
+                e.setDeltaMovement(toMid.scale(0.08));
+                e.fallDistance = 0.0f;
+                e.hurtMarked = true;
+            }
+
+            // Каждые 16 тиков разъедание и перекачка здоровья в мага
+            if (age % 16 == 4 && !inside.isEmpty()) {
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.2f, 0.7f);
+                for (LivingEntity e : inside) {
+                    dealSlimeMagicDamage(level, casterId, e, 4.5f, 0, "gelatinous_titan", 2, 1.0f);
+                    if (casterCenter != null) {
+                        Vec3 ePos = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                        PacketDistributor.sendToPlayersNear(level, null, ePos.x, ePos.y, ePos.z, 112.0,
+                                new VfxPayload(VfxPayload.TYPE_SLIME_SIPHON_BEAM,
+                                        ePos.x, ePos.y, ePos.z,
+                                        casterCenter.x, casterCenter.y, casterCenter.z, 0.24f));
+                    }
+                }
+            }
+
+            // ФИНАЛЬНЫЙ ВЗРЫВ ГИГАНТСКОГО КУПОЛА СЛИЗИ: впечатывает всех в землю и приклеивает на 4.5 сек!
+            if (age >= DURATION) {
+                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.8f, 0.75f);
+                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 2.0f, 0.5f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, center.x, center.y + 1.5, center.z, 0, 1, 0, 3.8f));
+
+                for (LivingEntity e : inside) {
+                    e.setDeltaMovement(0, -1.25, 0);
+                    e.hurtMarked = true;
+                    dealSlimeMagicDamage(level, casterId, e, 16.5f, 90, "gelatinous_titan", 12, 0.0f);
+                }
                 return false;
             }
             return true;

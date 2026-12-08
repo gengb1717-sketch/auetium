@@ -486,4 +486,94 @@ public final class VfxMeshBuilder {
             BufferUploader.drawWithShader(mesh);
         }
     }
+
+    /**
+     * Органическая пульсирующая 3D сфера живой слизи (желейное колыхание вершин в реальном времени!).
+     */
+    public static void drawWobbleSlimeBlob(PoseStack poseStack, Vec3 center, float radiusX, float radiusY,
+                                           int stacks, int slices, float timeSec, float wobbleAmp,
+                                           float r, float g, float b, float a) {
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < stacks; i++) {
+            float v0 = (float) i / stacks;
+            float v1 = (float) (i + 1) / stacks;
+            float phi0 = (float) (Math.PI * v0);
+            float phi1 = (float) (Math.PI * v1);
+
+            for (int j = 0; j < slices; j++) {
+                float u0 = (float) j / slices;
+                float u1 = (float) (j + 1) / slices;
+                float th0 = (float) (2.0 * Math.PI * u0);
+                float th1 = (float) (2.0 * Math.PI * u1);
+
+                Vec3 p00 = slimePoint(center, radiusX, radiusY, phi0, th0, timeSec, wobbleAmp);
+                Vec3 p10 = slimePoint(center, radiusX, radiusY, phi0, th1, timeSec, wobbleAmp);
+                Vec3 p11 = slimePoint(center, radiusX, radiusY, phi1, th1, timeSec, wobbleAmp);
+                Vec3 p01 = slimePoint(center, radiusX, radiusY, phi1, th0, timeSec, wobbleAmp);
+
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, v0).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, v1).setColor(r, g, b, a);
+            }
+        }
+        flush(bb);
+    }
+
+    private static Vec3 slimePoint(Vec3 c, float rx, float ry, float phi, float theta, float t, float amp) {
+        float w = 1.0f + amp * (float) (Math.sin(phi * 3.0 + t * 4.5) * Math.cos(theta * 2.0 - t * 3.2)
+                + 0.45 * Math.sin(theta * 4.0 + t * 5.2));
+        float sinP = (float) Math.sin(phi);
+        float cosP = (float) Math.cos(phi);
+        return new Vec3(
+                c.x + Math.cos(theta) * sinP * rx * w,
+                c.y + cosP * ry * w,
+                c.z + Math.sin(theta) * sinP * rx * w
+        );
+    }
+
+    /**
+     * Упругая 3D подушка-батут / вязкая лужа-диск слизи с колышущимся верхом.
+     */
+    public static void drawSlimePad(PoseStack poseStack, Vec3 base, float radius, float height,
+                                    float timeSec, float r, float g, float b, float a) {
+        int stacks = 6;
+        int slices = 22;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < stacks; i++) {
+            float v0 = (float) i / stacks;
+            float v1 = (float) (i + 1) / stacks;
+            float phi0 = (float) (Math.PI * 0.5 * v0);
+            float phi1 = (float) (Math.PI * 0.5 * v1);
+
+            float y0 = (float) Math.cos(phi0) * height;
+            float y1 = (float) Math.cos(phi1) * height;
+            float rad0 = (float) Math.sin(phi0) * radius;
+            float rad1 = (float) Math.sin(phi1) * radius;
+
+            for (int j = 0; j < slices; j++) {
+                float u0 = (float) j / slices;
+                float u1 = (float) (j + 1) / slices;
+                float th0 = (float) (2.0 * Math.PI * u0);
+                float th1 = (float) (2.0 * Math.PI * u1);
+
+                float wob0 = 1.0f + 0.06f * (float) Math.sin(th0 * 5.0 + timeSec * 4.0);
+                float wob1 = 1.0f + 0.06f * (float) Math.sin(th1 * 5.0 + timeSec * 4.0);
+
+                bb.addVertex(mat, (float) (base.x + Math.cos(th0) * rad0 * wob0), (float) base.y + y0, (float) (base.z + Math.sin(th0) * rad0 * wob0))
+                        .setUv(u0, v0).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) (base.x + Math.cos(th1) * rad0 * wob1), (float) base.y + y0, (float) (base.z + Math.sin(th1) * rad0 * wob1))
+                        .setUv(u1, v0).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) (base.x + Math.cos(th1) * rad1 * wob1), (float) base.y + y1, (float) (base.z + Math.sin(th1) * rad1 * wob1))
+                        .setUv(u1, v1).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) (base.x + Math.cos(th0) * rad1 * wob0), (float) base.y + y1, (float) (base.z + Math.sin(th0) * rad1 * wob0))
+                        .setUv(u0, v1).setColor(r, g, b, a);
+            }
+        }
+        flush(bb);
+    }
 }

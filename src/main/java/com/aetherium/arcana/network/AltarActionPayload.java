@@ -47,6 +47,22 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
         return TYPE;
     }
 
+    private static int ritualVfxFor(MagicSchool school) {
+        return switch (school) {
+            case ICE -> VfxPayload.TYPE_ALTAR_RITUAL_ICE;
+            case SLIME -> VfxPayload.TYPE_ALTAR_RITUAL_SLIME;
+            default -> VfxPayload.TYPE_ALTAR_RITUAL;
+        };
+    }
+
+    private static ChatFormatting chatColorFor(MagicSchool school) {
+        return switch (school) {
+            case ICE -> ChatFormatting.AQUA;
+            case SLIME -> ChatFormatting.GREEN;
+            default -> ChatFormatting.YELLOW;
+        };
+    }
+
     public static void handle(AltarActionPayload msg, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) return;
@@ -99,23 +115,27 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         WizardProgressionManager.grantXp(player, 15, false);
                     }
 
-                    boolean isIce = rolled == MagicSchool.ICE;
-                    level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 0.85f, isIce ? 1.35f : 1.15f);
-                    level.playSound(null, msg.pos, isIce ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.FIRECHARGE_USE,
-                            SoundSource.BLOCKS, 1.0f, isIce ? 1.2f : 0.8f);
+                    level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 0.85f,
+                            rolled == MagicSchool.SLIME ? 1.45f : (rolled == MagicSchool.ICE ? 1.35f : 1.15f));
+                    if (rolled == MagicSchool.SLIME) {
+                        level.playSound(null, msg.pos, SoundEvents.SLIME_SQUISH, SoundSource.BLOCKS, 1.2f, 1.0f);
+                        level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 0.9f, 1.35f);
+                    } else if (rolled == MagicSchool.ICE) {
+                        level.playSound(null, msg.pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 1.2f);
+                    } else {
+                        level.playSound(null, msg.pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1.0f, 0.8f);
+                    }
 
                     String pct = String.format(Locale.ROOT, "%.0f%%", rolled.getDropChancePercent());
                     String bonusStr = bonusPoints > 0 ? " (+1 стартовое очко)" : " (перекрутка #" + data.rerollCount() + ")";
                     player.sendSystemMessage(Component.literal("✦ Гримуар пробудился! Выпала ")
                             .withStyle(ChatFormatting.GOLD)
-                            .append(Component.literal(rolled.getDisplayName())
-                                    .withStyle(isIce ? ChatFormatting.AQUA : ChatFormatting.YELLOW))
+                            .append(Component.literal(rolled.getDisplayName()).withStyle(chatColorFor(rolled)))
                             .append(Component.literal(" [" + rolled.getRarity().getLabel() + ", " + pct + "]" + bonusStr)
                                     .withStyle(ChatFormatting.GRAY)));
 
-                    int vfxType = isIce ? VfxPayload.TYPE_ALTAR_RITUAL_ICE : VfxPayload.TYPE_ALTAR_RITUAL;
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
-                            new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.6f));
+                            new VfxPayload(ritualVfxFor(rolled), cx, cy, cz, 0, 1, 0, 1.6f));
                 }
 
                 case ACTION_PURGE_SCHOOL -> {
@@ -153,7 +173,11 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                                     + " ур. XP + " + purged.getRollDiamondCost() + " Алм.")
                                     .withStyle(ChatFormatting.GRAY)));
 
-                    int vfxType = oldSchool == MagicSchool.ICE ? VfxPayload.TYPE_FROST_SHATTER : VfxPayload.TYPE_ALTAR_RITUAL;
+                    int vfxType = switch (oldSchool) {
+                        case ICE -> VfxPayload.TYPE_FROST_SHATTER;
+                        case SLIME -> VfxPayload.TYPE_SLIME_SPLASH;
+                        default -> VfxPayload.TYPE_ALTAR_RITUAL;
+                    };
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
                             new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.2f));
                 }
@@ -184,15 +208,13 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         catalyst.shrink(itemCost);
                     }
 
-                    // Опыт Волшебника больше НЕ начисляется за покупку очков (анти-быстрая прокачка!)
                     GrimoireData updated = data.addPoints(yield, true);
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
 
                     level.playSound(null, msg.pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0f, 1.2f);
-                    int vfxType = data.getSchool() == MagicSchool.ICE ? VfxPayload.TYPE_ALTAR_RITUAL_ICE : VfxPayload.TYPE_ALTAR_RITUAL;
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
-                            new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.0f));
+                            new VfxPayload(ritualVfxFor(data.getSchool()), cx, cy, cz, 0, 1, 0, 1.0f));
                 }
 
                 case ACTION_UNLOCK_SPELL -> {
@@ -215,9 +237,8 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     altar.syncToClient();
 
                     level.playSound(null, msg.pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.9f, 1.3f);
-                    int vfxType = data.getSchool() == MagicSchool.ICE ? VfxPayload.TYPE_ALTAR_RITUAL_ICE : VfxPayload.TYPE_ALTAR_RITUAL;
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
-                            new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.25f));
+                            new VfxPayload(ritualVfxFor(data.getSchool()), cx, cy, cz, 0, 1, 0, 1.25f));
                 }
             }
         });
