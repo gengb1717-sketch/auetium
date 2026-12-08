@@ -48,14 +48,27 @@ public record VfxPayload(
     // Slime School VFX (Epic)
     public static final int TYPE_CAST_SIGIL_SLIME = 26;
     public static final int TYPE_ALTAR_RITUAL_SLIME = 27;
-    public static final int TYPE_SLIME_SPLASH = 28;       // Взрыв и брызги слизи
-    public static final int TYPE_SLIME_GLOB_STEP = 29;    // Летящий/прыгающий сгусток слизи (A->B)
-    public static final int TYPE_SLIME_GLIDE_TRAIL = 30;  // Скользкая лента слизи за игроком
-    public static final int TYPE_SLIME_SIPHON_BEAM = 31;  // Поток высасывания жизни (враг -> маг)
-    public static final int TYPE_SLIME_MIRE = 32;         // Пузырящееся клейкое болото
-    public static final int TYPE_SLIME_TRAMPOLINE = 33;   // Упругий 3D батут слизи
-    public static final int TYPE_VISCOUS_EMBRACE = 34;    // Кокон слизи вокруг мага с приклеенными врагами
-    public static final int TYPE_GELATINOUS_TITAN = 35;   // Гигантский купол живой слизи (ультимейт)
+    public static final int TYPE_SLIME_SPLASH = 28;
+    public static final int TYPE_SLIME_GLOB_STEP = 29;
+    public static final int TYPE_SLIME_GLIDE_TRAIL = 30;
+    public static final int TYPE_SLIME_SIPHON_BEAM = 31;
+    public static final int TYPE_SLIME_MIRE = 32;
+    public static final int TYPE_SLIME_TRAMPOLINE = 33;
+    public static final int TYPE_VISCOUS_EMBRACE = 34;
+    public static final int TYPE_GELATINOUS_TITAN = 35;
+
+    // Gravity School VFX (Mythic)
+    public static final int TYPE_CAST_SIGIL_GRAVITY = 36;
+    public static final int TYPE_ALTAR_RITUAL_GRAVITY = 37;
+    public static final int TYPE_GRAV_SHOCKWAVE = 38;     // Космическая ударная волна-кратер
+    public static final int TYPE_GRAV_PULSE_WAVE = 39;    // Летящая волна искажения пространства
+    public static final int TYPE_ZERO_G_DRIFT_TRAIL = 40; // Орбитальный шлейф невесомого полёта
+    public static final int TYPE_GRAV_TETHER_BEAM = 41;   // Гравитационная нить захвата (A->B)
+    public static final int TYPE_ZERO_G_SANCTUARY = 42;   // Космический купол абсолютной невесомости
+    public static final int TYPE_GRAVITY_CRUSH = 43;      // Падающая сверху печать-пресс
+    public static final int TYPE_SATURN_RINGS = 44;       // Наклонные планетные кольца Сатурна с лунами
+    public static final int TYPE_BLACK_HOLE = 45;         // ЧЁРНАЯ ДЫРА (горизонт событий + аккреция + джеты!)
+    public static final int TYPE_SKY_INVERSION = 46;      // Инверсия Неба (нижняя + небесная мандалы и столбы)
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

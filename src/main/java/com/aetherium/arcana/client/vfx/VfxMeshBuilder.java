@@ -576,4 +576,51 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    /**
+     * Процедурный 3D аккреционный диск / планетное кольцо с произвольным наклоном (для Чёрной Дыры и Колец Сатурна).
+     */
+    public static void drawAccretionDisk(PoseStack poseStack, Vec3 center, Vec3 normal,
+                                         float innerRadius, float outerRadius, float rollRadians,
+                                         int segments, float r, float g, float b, float a) {
+        Vec3 n = normal.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : normal.normalize();
+        Vec3 upRef = Math.abs(n.y) > 0.98 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = n.cross(upRef).normalize();
+        Vec3 forward = right.cross(n).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < segments; i++) {
+            float u0 = (float) i / segments;
+            float u1 = (float) (i + 1) / segments;
+            float a0 = rollRadians + (float) (2.0 * Math.PI * u0);
+            float a1 = rollRadians + (float) (2.0 * Math.PI * u1);
+
+            Vec3 dir0 = right.scale(Math.cos(a0)).add(forward.scale(Math.sin(a0)));
+            Vec3 dir1 = right.scale(Math.cos(a1)).add(forward.scale(Math.sin(a1)));
+
+            Vec3 in0 = center.add(dir0.scale(innerRadius));
+            Vec3 out0 = center.add(dir0.scale(outerRadius));
+            Vec3 out1 = center.add(dir1.scale(outerRadius));
+            Vec3 in1 = center.add(dir1.scale(innerRadius));
+
+            bb.addVertex(mat, (float) in0.x,  (float) in0.y,  (float) in0.z).setUv(0.08f, u0 * 2.0f).setColor(1.0f, 0.95f, 0.85f, a);
+            bb.addVertex(mat, (float) out0.x, (float) out0.y, (float) out0.z).setUv(0.95f, u0 * 2.0f).setColor(r, g, b, a * 0.28f);
+            bb.addVertex(mat, (float) out1.x, (float) out1.y, (float) out1.z).setUv(0.95f, u1 * 2.0f).setColor(r, g, b, a * 0.28f);
+            bb.addVertex(mat, (float) in1.x,  (float) in1.y,  (float) in1.z).setUv(0.08f, u1 * 2.0f).setColor(1.0f, 0.95f, 0.85f, a);
+        }
+        flush(bb);
+    }
+
+    /**
+     * Биллборд-диск, всегда обращённый к камере (идеально для Горизонта Событий Чёрной Дыры!).
+     */
+    public static void drawCameraBillboard(PoseStack poseStack, Vec3 center, Quaternionf camRot,
+                                           float radius, float r, float g, float b, float a) {
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        addBillboardQuad(bb, mat, center, camRot, radius, r, g, b, a);
+        flush(bb);
+    }
 }

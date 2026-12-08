@@ -106,8 +106,9 @@ public class SpellWheelScreen extends Screen {
 
         boolean isIce = school == MagicSchool.ICE;
         boolean isSlime = school == MagicSchool.SLIME;
-        int accentRgb = isSlime ? 0x39E66B : (isIce ? 0x5CE1FF : 0xFFA234);
-        int hotRgb = isSlime ? 0xB8FFC9 : (isIce ? 0xC8F8FF : 0xFFE27D);
+        boolean isGrav = school == MagicSchool.GRAVITY;
+        int accentRgb = isGrav ? 0xB466FF : (isSlime ? 0x39E66B : (isIce ? 0x5CE1FF : 0xFFA234));
+        int hotRgb = isGrav ? 0xFFE6B0 : (isSlime ? 0xB8FFC9 : (isIce ? 0xC8F8FF : 0xFFE27D));
 
         // 1. Вращающиеся внешние арканные рунические кольца
         int ringAlpha = (int) (alpha * 165.0f);
@@ -136,10 +137,10 @@ public class SpellWheelScreen extends Screen {
             float sIn = rInner + hAnim * 4.0f;
             float sOut = rOuter + hAnim * 12.0f;
 
-            int baseIn = isSlime ? 0xCC082112 : (isIce ? 0xCC0A1B2E : 0xCC1E101E);
-            int baseOut = isSlime ? 0xCC0F361E : (isIce ? 0xCC102B47 : 0xCC2E1712);
+            int baseIn = isGrav ? 0xCC140829 : (isSlime ? 0xCC082112 : (isIce ? 0xCC0A1B2E : 0xCC1E101E));
+            int baseOut = isGrav ? 0xCC27104A : (isSlime ? 0xCC0F361E : (isIce ? 0xCC102B47 : 0xCC2E1712));
             if (isCurrent) {
-                baseOut = isSlime ? 0xDD1A5C30 : (isIce ? 0xDD1A4A73 : 0xDD4D2712);
+                baseOut = isGrav ? 0xDD441B7A : (isSlime ? 0xDD1A5C30 : (isIce ? 0xDD1A4A73 : 0xDD4D2712));
             }
 
             int fillIn = ArcaneUiUtils.lerpColor(baseIn, (0xDD000000 | accentRgb), hAnim * 0.35f);

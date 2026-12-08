@@ -51,6 +51,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
         return switch (school) {
             case ICE -> VfxPayload.TYPE_ALTAR_RITUAL_ICE;
             case SLIME -> VfxPayload.TYPE_ALTAR_RITUAL_SLIME;
+            case GRAVITY -> VfxPayload.TYPE_ALTAR_RITUAL_GRAVITY;
             default -> VfxPayload.TYPE_ALTAR_RITUAL;
         };
     }
@@ -59,6 +60,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
         return switch (school) {
             case ICE -> ChatFormatting.AQUA;
             case SLIME -> ChatFormatting.GREEN;
+            case GRAVITY -> ChatFormatting.LIGHT_PURPLE;
             default -> ChatFormatting.YELLOW;
         };
     }
@@ -117,7 +119,10 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
 
                     level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 0.85f,
                             rolled == MagicSchool.SLIME ? 1.45f : (rolled == MagicSchool.ICE ? 1.35f : 1.15f));
-                    if (rolled == MagicSchool.SLIME) {
+                    if (rolled == MagicSchool.GRAVITY) {
+                        level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.7f, 1.35f);
+                        level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.15f);
+                    } else if (rolled == MagicSchool.SLIME) {
                         level.playSound(null, msg.pos, SoundEvents.SLIME_SQUISH, SoundSource.BLOCKS, 1.2f, 1.0f);
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 0.9f, 1.35f);
                     } else if (rolled == MagicSchool.ICE) {
@@ -176,6 +181,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     int vfxType = switch (oldSchool) {
                         case ICE -> VfxPayload.TYPE_FROST_SHATTER;
                         case SLIME -> VfxPayload.TYPE_SLIME_SPLASH;
+                        case GRAVITY -> VfxPayload.TYPE_GRAV_SHOCKWAVE;
                         default -> VfxPayload.TYPE_ALTAR_RITUAL;
                     };
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,

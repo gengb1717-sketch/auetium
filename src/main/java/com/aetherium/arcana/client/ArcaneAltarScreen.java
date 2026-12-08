@@ -77,7 +77,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
                 Component.literal("⚡ Очки"),
                 btn -> PacketDistributor.sendToServer(
                         new AltarActionPayload(menu.blockEntity.getBlockPos(), AltarActionPayload.ACTION_INFUSE_POINTS, "")))
-                .setStyle(school == MagicSchool.SLIME ? ArcaneButton.Style.PRIMARY_SLIME : (school == MagicSchool.ICE ? ArcaneButton.Style.PRIMARY_ICE : ArcaneButton.Style.PRIMARY_GOLD)));
+                .setStyle(school == MagicSchool.GRAVITY ? ArcaneButton.Style.PRIMARY_GRAVITY : (school == MagicSchool.SLIME ? ArcaneButton.Style.PRIMARY_SLIME : (school == MagicSchool.ICE ? ArcaneButton.Style.PRIMARY_ICE : ArcaneButton.Style.PRIMARY_GOLD))));
 
         // Кнопка 3: Удалить школу (2-шаговое подтверждение)
         purgeButton = addRenderableWidget(new ArcaneButton(x + 259, y + 27, 48, 18,
@@ -230,13 +230,14 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
         MagicSchool school = getCurrentSchool();
         boolean isIce = school == MagicSchool.ICE;
         boolean isSlime = school == MagicSchool.SLIME;
+        boolean isGrav = school == MagicSchool.GRAVITY;
 
-        int outerBorder = isSlime ? 0xFF42F075 : (isIce ? 0xFF66D9FF : 0xFFE2A83B);
-        int innerBorder = isSlime ? 0xFF1E6337 : (isIce ? 0xFF285880 : 0xFF5A387D);
-        int cornerCol   = isSlime ? 0xFFC4FFD4 : (isIce ? 0xFFD9FAFF : 0xFFFFE28A);
-        int moteRgb     = isSlime ? 0x39E66B   : (isIce ? 0x5CE1FF   : 0xFFA234);
-        int headerTop   = isSlime ? 0xFF0D2E1B : (isIce ? 0xFF102840 : 0xFF2B1842);
-        int headerBot   = isSlime ? 0xFF071A10 : (isIce ? 0xFF0A192B : 0xFF1A0F2B);
+        int outerBorder = isGrav ? 0xFFBA6EFF : (isSlime ? 0xFF42F075 : (isIce ? 0xFF66D9FF : 0xFFE2A83B));
+        int innerBorder = isGrav ? 0xFF4B2478 : (isSlime ? 0xFF1E6337 : (isIce ? 0xFF285880 : 0xFF5A387D));
+        int cornerCol   = isGrav ? 0xFFFFE8B5 : (isSlime ? 0xFFC4FFD4 : (isIce ? 0xFFD9FAFF : 0xFFFFE28A));
+        int moteRgb     = isGrav ? 0xC075FF   : (isSlime ? 0x39E66B   : (isIce ? 0x5CE1FF   : 0xFFA234));
+        int headerTop   = isGrav ? 0xFF241042 : (isSlime ? 0xFF0D2E1B : (isIce ? 0xFF102840 : 0xFF2B1842));
+        int headerBot   = isGrav ? 0xFF110621 : (isSlime ? 0xFF071A10 : (isIce ? 0xFF0A192B : 0xFF1A0F2B));
 
         // Внешний ореол
         gg.fill(x - 2, y - 2, x + imageWidth + 2, y + imageHeight + 2, 0x5506040C);
@@ -251,7 +252,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
 
         // Заголовочная полоса
         gg.fillGradient(x + 4, y + 4, x + imageWidth - 4, y + 22, headerTop, headerBot);
-        gg.fill(x + 4, y + 22, x + imageWidth - 4, y + 23, isSlime ? 0xBB39E66B : (isIce ? 0xBB5CE1FF : 0xBBEE9A2C));
+        gg.fill(x + 4, y + 22, x + imageWidth - 4, y + 23, isGrav ? 0xBBBA6EFF : (isSlime ? 0xBB39E66B : (isIce ? 0xBB5CE1FF : 0xBBEE9A2C)));
 
         // Левая панель слотов
         gg.fill(x + 8, y + 26, x + 56, y + 136, 0x99100A1A);
@@ -273,7 +274,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
             }
         }
 
-        gg.fill(x + 12, y + 140, x + imageWidth - 12, y + 141, isSlime ? 0x5539E66B : (isIce ? 0x555CE1FF : 0x55D99B38));
+        gg.fill(x + 12, y + 140, x + imageWidth - 12, y + 141, isGrav ? 0x55BA6EFF : (isSlime ? 0x5539E66B : (isIce ? 0x555CE1FF : 0x55D99B38)));
 
         int invX = x + 75;
         int invY = y + 153;
@@ -363,7 +364,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
             for (MagicSchool s : MagicSchool.getRollableSchools()) {
                 String pct = String.format(Locale.ROOT, "%.0f%%", s.getDropChancePercent());
                 lines.add(Component.literal(" • " + s.getDisplayName() + " [" + s.getRarity().getLabel() + "] — " + pct)
-                        .withStyle(s == MagicSchool.SLIME ? ChatFormatting.GREEN : (s == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.YELLOW)));
+                        .withStyle(s == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (s == MagicSchool.SLIME ? ChatFormatting.GREEN : (s == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.YELLOW))));
             }
             gg.renderComponentTooltip(this.font, lines, mouseX, mouseY);
             return;
@@ -413,7 +414,7 @@ public class ArcaneAltarScreen extends AbstractContainerScreen<ArcaneAltarMenu> 
                 Spell spell = displayedSpells.get(i);
                 List<Component> lines = new ArrayList<>();
                 lines.add(Component.literal("✦ " + spell.getDisplayName() + " [Тир " + spell.getTierRoman() + "]")
-                        .withStyle(spell.getSchool() == MagicSchool.SLIME ? ChatFormatting.GREEN : (spell.getSchool() == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD)));
+                        .withStyle(spell.getSchool() == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (spell.getSchool() == MagicSchool.SLIME ? ChatFormatting.GREEN : (spell.getSchool() == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD))));
                 lines.add(Component.literal(spell.getDescription()).withStyle(ChatFormatting.GRAY));
                 String cdSec = String.format(Locale.ROOT, "%.1f", spell.getCooldownTicks() / 20.0f);
                 lines.add(Component.literal("Мана: " + spell.getManaCost() + " MP  •  Перезарядка: " + cdSec + " сек.")

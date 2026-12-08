@@ -4,12 +4,12 @@ license="MIT"
 
 [[mods]]
 modId="aetherium"
-version="0.6.0"
+version="0.7.0"
 displayName="Aetherium Arcana"
 description='''
 A shader-driven, procedurally streamed magic mod for Minecraft 1.21.1 (NeoForge).
 Features Mana, independent per-spell cooldowns, an animated Radial Spell Wheel,
-rebalanced combat Wizard Mastery, weighted Magic Schools (Fire, Ice, Epic Slime), and custom GLSL shaders.
+Wizard Mastery progression, and custom GLSL schools: Fire, Ice, Epic Slime, and Mythic Gravity.
 '''
 
 [[dependencies.aetherium]]

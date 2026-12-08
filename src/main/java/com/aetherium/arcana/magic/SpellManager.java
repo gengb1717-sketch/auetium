@@ -44,13 +44,14 @@ public class SpellManager {
 
         float sigilScale = switch (spell) {
             case INFERNO_VORTEX, PILLARS_OF_GEHENNA, STALACTITE_HAIL, SHATTER_RESONANCE -> 1.45f;
-            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN -> 1.75f;
-            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE -> 1.35f;
+            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION -> 1.85f;
+            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS -> 1.40f;
             default -> 1.0f;
         };
         int sigilType = switch (spell.getSchool()) {
             case ICE -> VfxPayload.TYPE_CAST_SIGIL_ICE;
             case SLIME -> VfxPayload.TYPE_CAST_SIGIL_SLIME;
+            case GRAVITY -> VfxPayload.TYPE_CAST_SIGIL_GRAVITY;
             default -> VfxPayload.TYPE_CAST_SIGIL;
         };
         PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 80.0,
@@ -258,6 +259,67 @@ public class SpellManager {
                 PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 128.0,
                         new VfxPayload(VfxPayload.TYPE_GELATINOUS_TITAN, target.x, target.y, target.z, 0, 100, 0, 7.5f));
             }
+            // ==================== MYTHIC GRAVITY SPELLS ====================
+            case GRAV_PULSE -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.85f, 1.55f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.1f, 0.7f);
+                ACTIVE.add(new GravPulseTask(level, player.getUUID(), castOrigin, look));
+                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_GRAV_PULSE_WAVE, castOrigin.x, castOrigin.y, castOrigin.z,
+                                look.x, look.y, look.z, 1.0f));
+            }
+            case ZERO_G_DRIFT -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0f, 1.4f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.1f, 0.8f);
+                ACTIVE.add(new ZeroGDriftTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 0.9, player.getZ(), 96.0,
+                        new VfxPayload(VfxPayload.TYPE_ZERO_G_DRIFT_TRAIL, player.getX(), player.getY() + 0.9, player.getZ(),
+                                player.getId(), 100, 0, 1.0f));
+            }
+            case ORBITAL_TETHER -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1f, 1.25f);
+                level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9f, 0.75f);
+                ACTIVE.add(new OrbitalTetherTask(level, player.getUUID()));
+            }
+            case ZERO_G_SANCTUARY -> {
+                Vec3 target = raycastGround(level, player, 18.0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.3f, 0.85f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.5f, 0.65f);
+                ACTIVE.add(new ZeroGSanctuaryTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_ZERO_G_SANCTUARY, target.x, target.y, target.z, 0, 130, 0, 6.5f));
+            }
+            case GRAVITY_CRUSH -> {
+                Vec3 target = raycastGround(level, player, 22.0);
+                level.playSound(null, target.x, target.y + 4.0, target.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.1f, 0.55f);
+                ACTIVE.add(new GravityCrushTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_GRAVITY_CRUSH, target.x, target.y, target.z, 0, 22, 0, 6.2f));
+            }
+            case SATURN_RINGS -> {
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.3f, 1.1f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.3f, 0.9f);
+                ACTIVE.add(new SaturnRingsTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.1, player.getZ(), 112.0,
+                        new VfxPayload(VfxPayload.TYPE_SATURN_RINGS, player.getX(), player.getY() + 1.1, player.getZ(),
+                                player.getId(), 120, 0, 5.4f));
+            }
+            case SINGULARITY_WELL -> {
+                Vec3 target = raycastGround(level, player, 24.0).add(0, 3.2, 0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.85f, 0.65f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.0f, 0.55f);
+                ACTIVE.add(new SingularityWellTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 144.0,
+                        new VfxPayload(VfxPayload.TYPE_BLACK_HOLE, target.x, target.y, target.z, 0, 100, 0, 1.0f));
+            }
+            case SKY_INVERSION -> {
+                Vec3 target = raycastGround(level, player, 22.0);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.8f, 1.15f);
+                level.playSound(null, target.x, target.y, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.5f, 0.6f);
+                ACTIVE.add(new SkyInversionTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 144.0,
+                        new VfxPayload(VfxPayload.TYPE_SKY_INVERSION, target.x, target.y, target.z, 0, 96, 0, 10.0f));
+            }
         }
     }
 
@@ -348,6 +410,24 @@ public class SpellManager {
             StickyManager.glueToGround(level, target, glueTicks);
         }
     }
+    private static void dealGravityMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                               int zeroGTicks, double liftBlocks, String spellId, int extraComboXp) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.get(caster).getDamageMultiplier() : 1.0f;
+        float dmg = baseAmount * mult;
+
+        boolean wasAlive = target.isAlive();
+        if (caster != null) {
+            target.hurt(level.damageSources().indirectMagic(caster, caster), dmg);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(), extraComboXp);
+        } else {
+            target.hurt(level.damageSources().magic(), dmg);
+        }
+        if (target.isAlive() && zeroGTicks > 0) {
+            GravityManager.suspend(level, target, zeroGTicks, liftBlocks, false);
+        }
+    }
+
 
 
     @SubscribeEvent
@@ -1262,7 +1342,7 @@ public class SpellManager {
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(3.2),
                     e -> e.isAlive() && !e.getUUID().equals(casterId))) {
                 if (target.position().distanceTo(center) <= 3.3) {
-                    dealSlimeMagicDamage(level, casterId, target, 8.5f, 60, "sticky_glob", 2, 0.0f);
+                    dealSlimeMagicDamage(level, casterId, target, 6.0f, 60, "sticky_glob", 2, 0.0f);
                 }
             }
         }
@@ -1321,7 +1401,7 @@ public class SpellManager {
                         int cd = lastHit.getOrDefault(e.getUUID(), 0);
                         if (age >= cd) {
                             lastHit.put(e.getUUID(), age + 24);
-                            dealSlimeMagicDamage(level, casterId, e, 4.5f, 50, "slime_glide", 2, 0.5f);
+                            dealSlimeMagicDamage(level, casterId, e, 2.5f, 50, "slime_glide", 2, 0.4f);
                         }
                     }
                 }
@@ -1419,7 +1499,7 @@ public class SpellManager {
 
                     int interval = explodeOnEnd ? 14 : 16;
                     if (p.ticksSinceAttach % interval == 1) {
-                        float dmg = explodeOnEnd ? 4.2f : 3.2f;
+                        float dmg = explodeOnEnd ? 2.8f : 2.1f;
                         float heal = explodeOnEnd ? 1.4f : 1.0f;
                         String spId = explodeOnEnd ? "swarm_of_leeches" : "parasite_ooze";
                         dealSlimeMagicDamage(level, casterId, p.host, dmg, 0, spId, 2, heal);
@@ -1458,7 +1538,7 @@ public class SpellManager {
                     new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, center.x, center.y, center.z, 0, 1, 0, 1.5f));
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(3.4),
                     ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                dealSlimeMagicDamage(level, casterId, e, 8.0f, 55, "swarm_of_leeches", 4, 0.75f);
+                dealSlimeMagicDamage(level, casterId, e, 5.5f, 55, "swarm_of_leeches", 4, 0.6f);
             }
         }
     }
@@ -1486,8 +1566,14 @@ public class SpellManager {
                     e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= 6.0);
 
             if (age == 2 || age % 15 == 0) {
+                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
                 for (LivingEntity t : inside) {
-                    dealSlimeMagicDamage(level, casterId, t, 3.4f, 45, "adhesive_mire", 1, 0.0f);
+                    boolean newlyGlued = !StickyManager.isGlued(t);
+                    StickyManager.glueToGround(level, t, 45);
+                    t.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 45, 0, false, false));
+                    if (newlyGlued && caster != null) {
+                        WizardProgressionManager.grantXp(caster, 4, false);
+                    }
                 }
                 if (!inside.isEmpty()) {
                     level.playSound(null, center.x, center.y, center.z, SoundEvents.SLIME_SQUISH_SMALL,
@@ -1540,7 +1626,7 @@ public class SpellManager {
                     horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : horiz.normalize();
                     e.setDeltaMovement(horiz.x * 1.15, 1.05, horiz.z * 1.15);
                     e.hurtMarked = true;
-                    dealSlimeMagicDamage(level, casterId, e, 9.5f, 45, "elastic_trampoline", 4, 0.0f);
+                    dealSlimeMagicDamage(level, casterId, e, 6.0f, 45, "elastic_trampoline", 4, 0.0f);
                     level.playSound(null, center.x, center.y, center.z, SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 1.2f, 0.8f);
                     PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.5, center.z, 80.0,
                             new VfxPayload(VfxPayload.TYPE_SLIME_SPLASH, center.x, center.y + 0.5, center.z, 0, 1, 0, 1.3f));
@@ -1606,7 +1692,7 @@ public class SpellManager {
                 v.hurtMarked = true;
 
                 if (age % 14 == 0) {
-                    dealSlimeMagicDamage(level, casterId, v, 2.5f, 0, "viscous_embrace", 1, 0.6f);
+                    dealSlimeMagicDamage(level, casterId, v, 1.5f, 0, "viscous_embrace", 1, 0.5f);
                 }
             }
 
@@ -1628,7 +1714,7 @@ public class SpellManager {
                         horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : horiz.normalize();
                         target.setDeltaMovement(horiz.x * 1.25, 0.65, horiz.z * 1.25);
                         target.hurtMarked = true;
-                        dealSlimeMagicDamage(level, casterId, target, wasStuck ? 17.5f : 11.5f, 65,
+                        dealSlimeMagicDamage(level, casterId, target, wasStuck ? 12.0f : 8.0f, 65,
                                 "viscous_embrace", wasStuck ? 10 : 3, 0.0f);
                     }
                 }
@@ -1676,7 +1762,7 @@ public class SpellManager {
             if (age % 16 == 4 && !inside.isEmpty()) {
                 level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.2f, 0.7f);
                 for (LivingEntity e : inside) {
-                    dealSlimeMagicDamage(level, casterId, e, 4.5f, 0, "gelatinous_titan", 2, 1.0f);
+                    dealSlimeMagicDamage(level, casterId, e, 2.8f, 0, "gelatinous_titan", 2, 0.85f);
                     if (casterCenter != null) {
                         Vec3 ePos = e.position().add(0, e.getBbHeight() * 0.5, 0);
                         PacketDistributor.sendToPlayersNear(level, null, ePos.x, ePos.y, ePos.z, 112.0,
@@ -1697,11 +1783,443 @@ public class SpellManager {
                 for (LivingEntity e : inside) {
                     e.setDeltaMovement(0, -1.25, 0);
                     e.hurtMarked = true;
-                    dealSlimeMagicDamage(level, casterId, e, 16.5f, 90, "gelatinous_titan", 12, 0.0f);
+                    dealSlimeMagicDamage(level, casterId, e, 11.5f, 90, "gelatinous_titan", 10, 0.0f);
                 }
                 return false;
             }
             return true;
+        }
+    }
+
+    // =========================================================================
+    // MYTHIC GRAVITY SPELL TASKS (25..32 — ZERO-G, ORBITS, BLACK HOLE, INVERSION)
+    // =========================================================================
+
+    // 25. ГРАВИ-ИМПУЛЬС (поднимает врагов в невесомость 3.5 сек; уже парящих — мощно отшвыривает!)
+    private static class GravPulseTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 origin, dir;
+        private final Set<UUID> hit = new HashSet<>();
+        private int age = 0;
+
+        GravPulseTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 dir) {
+            this.level = level;
+            this.casterId = casterId;
+            this.origin = origin;
+            this.dir = dir.normalize();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 p = origin.add(dir.scale(age * 1.45));
+            for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, new AABB(p, p).inflate(1.9),
+                    e -> e.isAlive() && !e.getUUID().equals(casterId))) {
+                if (!hit.add(t.getUUID())) continue;
+                if (GravityManager.isZeroG(t)) {
+                    // КОМБО по уже парящему в невесомости: сильный удар и отлёт назад!
+                    dealGravityMagicDamage(level, casterId, t, 10.5f, 45, 0.8, "grav_pulse", 6);
+                    t.setDeltaMovement(dir.x * 1.55, 0.45, dir.z * 1.55);
+                    t.hurtMarked = true;
+                    PacketDistributor.sendToPlayersNear(level, null, t.getX(), t.getY() + 0.8, t.getZ(), 96.0,
+                            new VfxPayload(VfxPayload.TYPE_GRAV_SHOCKWAVE, t.getX(), t.getY() + 0.8, t.getZ(), 0, 1, 0, 1.3f));
+                } else {
+                    // Поднимаем в красивое плавное парение на 3.5 сек!
+                    dealGravityMagicDamage(level, casterId, t, 5.5f, 70, 2.8, "grav_pulse", 2);
+                    t.setDeltaMovement(dir.x * 0.25, 0.36, dir.z * 0.25);
+                    t.hurtMarked = true;
+                }
+            }
+            return age < 12;
+        }
+    }
+
+    // 26. НЕВЕСОМЫЙ ПОЛЁТ (5 сек парения мага в космо-дрейфе + подъём всех встречных врагов в Zero-G!)
+    private static class ZeroGDriftTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Set<UUID> lifted = new HashSet<>();
+        private int age = 0;
+
+        ZeroGDriftTask(ServerLevel level, UUID casterId) {
+            this.level = level;
+            this.casterId = casterId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(casterId);
+            if (player == null || !player.isAlive()) return false;
+
+            if (age <= 100) {
+                player.fallDistance = 0.0f;
+                Vec3 look = player.getLookAngle().normalize();
+                Vec3 targetVel = look.scale(0.58);
+                // Если зажат Shift — мягко зависаем на месте в невесомости!
+                if (player.isShiftKeyDown()) {
+                    targetVel = new Vec3(0, 0.02, 0);
+                }
+                player.setDeltaMovement(player.getDeltaMovement().scale(0.60).add(targetVel.scale(0.40)));
+                player.hurtMarked = true;
+
+                // Поднимаем в невесомость всех врагов, мимо которых пролетает маг
+                Vec3 p = player.position().add(0, 0.9, 0);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(p, p).inflate(4.2),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (lifted.add(e.getUUID())) {
+                        dealGravityMagicDamage(level, casterId, e, 4.5f, 65, 3.2, "zero_g_drift", 3);
+                        level.playSound(null, e.getX(), e.getY(), e.getZ(),
+                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85f, 1.3f);
+                    }
+                }
+                return true;
+            }
+            // Мягкое приземление после завершения невесомости
+            player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, false, false));
+            return false;
+        }
+    }
+
+    // 27. ОРБИТАЛЬНЫЙ ЗАХВАТ (5 врагов плавно кружат по орбите вокруг мага в невесомости, затем катапультируются!)
+    private static class OrbitalTetherTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final List<LivingEntity> captured = new ArrayList<>();
+        private int age = 0;
+        private static final int DURATION = 70; // 3.5 сек орбиты
+
+        OrbitalTetherTask(ServerLevel level, UUID casterId) {
+            this.level = level;
+            this.casterId = casterId;
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(casterId);
+            if (player != null) {
+                Vec3 center = player.position().add(0, 1.2, 0);
+                List<LivingEntity> found = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(10.0),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId));
+                found.sort(Comparator.comparingDouble(e -> e.distanceToSqr(center)));
+                for (int i = 0; i < Math.min(5, found.size()); i++) {
+                    LivingEntity t = found.get(i);
+                    captured.add(t);
+                    GravityManager.suspend(level, t, DURATION + 10, 2.5, true);
+                }
+            }
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(casterId);
+            if (player == null || !player.isAlive() || captured.isEmpty()) {
+                for (LivingEntity e : captured) GravityManager.release(e);
+                return false;
+            }
+
+            Vec3 pCenter = player.position().add(0, 1.3, 0);
+
+            if (age < DURATION) {
+                for (int i = 0; i < captured.size(); i++) {
+                    LivingEntity e = captured.get(i);
+                    if (!e.isAlive()) continue;
+                    double ang = (age * 0.11) + (Math.PI * 2.0 * i) / captured.size();
+                    double h = 2.3 + Math.sin(age * 0.12 + i * 1.5) * 0.65;
+                    Vec3 orbitPos = new Vec3(
+                            player.getX() + Math.cos(ang) * 4.2,
+                            player.getY() + h,
+                            player.getZ() + Math.sin(ang) * 4.2
+                    );
+                    Vec3 pull = orbitPos.subtract(e.position()).scale(0.32);
+                    e.setDeltaMovement(pull);
+                    e.fallDistance = 0.0f;
+                    e.hurtMarked = true;
+
+                    if (age % 4 == 1) {
+                        Vec3 ePos = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                        PacketDistributor.sendToPlayersNear(level, null, pCenter.x, pCenter.y, pCenter.z, 96.0,
+                                new VfxPayload(VfxPayload.TYPE_GRAV_TETHER_BEAM,
+                                        pCenter.x, pCenter.y, pCenter.z, ePos.x, ePos.y, ePos.z, 0.16f));
+                    }
+                }
+                return true;
+            }
+
+            // ФИНАЛ: Катапультируем всю орбиту вперёд по направлению взгляда мага!
+            Vec3 launchDir = player.getLookAngle().normalize();
+            level.playSound(null, pCenter.x, pCenter.y, pCenter.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.1f, 1.25f);
+            for (LivingEntity e : captured) {
+                if (!e.isAlive()) continue;
+                GravityManager.release(e);
+                dealGravityMagicDamage(level, casterId, e, 10.5f, 35, 1.0, "orbital_tether", 5);
+                e.setDeltaMovement(launchDir.x * 1.85, Math.max(0.45, launchDir.y * 1.45 + 0.35), launchDir.z * 1.85);
+                e.hurtMarked = true;
+                PacketDistributor.sendToPlayersNear(level, null, e.getX(), e.getY() + 0.6, e.getZ(), 96.0,
+                        new VfxPayload(VfxPayload.TYPE_GRAV_SHOCKWAVE, e.getX(), e.getY() + 0.6, e.getZ(), 0, 1, 0, 1.1f));
+            }
+            return false;
+        }
+    }
+
+    // 28. ПОЛЕ НЕВЕСОМОСТИ (6.5-бл. космический купол абсолютной невесомости на 6.5 сек!)
+    private static class ZeroGSanctuaryTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private final Set<UUID> xpAwarded = new HashSet<>();
+        private int age = 0;
+        private static final int DURATION = 130;
+        private static final double RADIUS = 6.5;
+
+        ZeroGSanctuaryTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+
+            // Игрок внутри поля получает «лунную» лёгкость: высокие плавные прыжки и 0 урона от падения!
+            if (caster != null && caster.isAlive() && caster.position().distanceTo(center) <= RADIUS) {
+                caster.fallDistance = 0.0f;
+                if (age % 10 == 1) {
+                    caster.addEffect(new MobEffectInstance(MobEffects.JUMP, 25, 2, false, false));
+                    caster.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 25, 0, false, false));
+                }
+            }
+
+            // Все существа внутри купола плавно парят и дрейфуют в настоящей невесомости!
+            AABB area = new AABB(center.x - RADIUS, center.y - 1.0, center.z - RADIUS,
+                    center.x + RADIUS, center.y + RADIUS + 1.5, center.z + RADIUS);
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area,
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                if (age == 2 || age % 12 == 0) {
+                    GravityManager.suspend(level, e, 30, 3.2, false);
+                    if (caster != null && xpAwarded.add(e.getUUID())) {
+                        WizardProgressionManager.grantXp(caster, 6, false);
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    // 29. ГРАВИТАЦИОННЫЙ ПРЕСС (комбо-удар: обрушивает всех парящих с огромным бонусным уроном!)
+    private static class GravityCrushTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+
+        GravityCrushTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == 8) {
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.5f, 0.6f);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.1f, 0.7f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.2, center.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_GRAV_SHOCKWAVE, center.x, center.y + 0.2, center.z, 0, 1, 0, 2.6f));
+
+                AABB column = new AABB(center.x - 6.2, center.y - 1.5, center.z - 6.2,
+                        center.x + 6.2, center.y + 16.0, center.z + 6.2);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, column,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    double horizDist = Math.hypot(e.getX() - center.x, e.getZ() - center.z);
+                    if (horizDist <= 6.4) {
+                        GravityManager.crushDown(level, e, casterId, "gravity_crush", 1.95, 9.5f, 1.6f);
+                    }
+                }
+                return false;
+            }
+            return age < 12;
+        }
+    }
+
+    // 30. КОЛЬЦА САТУРНА (наклонные планетные кольца и 6 лун вокруг мага: закручивают врагов в невесомую орбиту!)
+    private static class SaturnRingsTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private int age = 0;
+        private static final int DURATION = 120;
+
+        SaturnRingsTask(ServerLevel level, UUID casterId) {
+            this.level = level;
+            this.casterId = casterId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(casterId);
+            if (player == null || !player.isAlive()) return false;
+
+            Vec3 center = player.position().add(0, 1.1, 0);
+            AABB area = new AABB(center, center).inflate(6.0, 4.0, 6.0);
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area,
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                double dist = e.position().distanceTo(center);
+                if (dist >= 1.5 && dist <= 5.8) {
+                    if (!GravityManager.isZeroG(e)) {
+                        GravityManager.suspend(level, e, 36, 1.8, false);
+                    }
+                    Vec3 radial = new Vec3(e.getX() - center.x, 0, e.getZ() - center.z);
+                    if (radial.lengthSqr() > 0.05) {
+                        radial = radial.normalize();
+                        Vec3 tangent = new Vec3(-radial.z, 0, radial.x);
+                        // Поддерживаем врагов прямо в потоке вращающихся колец Сатурна
+                        double idealRad = 4.6;
+                        Vec3 ringCorrection = radial.scale((idealRad - dist) * 0.14);
+                        e.setDeltaMovement(tangent.scale(0.32).add(ringCorrection.x, 0.04, ringCorrection.z));
+                        e.hurtMarked = true;
+                    }
+                    if (age % 16 == 0) {
+                        dealGravityMagicDamage(level, casterId, e, 4.5f, 36, 1.4, "saturn_rings", 2);
+                        level.playSound(null, e.getX(), e.getY(), e.getZ(),
+                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.75f, 1.25f);
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    // 31. ЧЁРНАЯ ДЫРА (5-сек. сингулярность с горизонтом событий: спиральная невесомость в 11 бл. + взрыв Сверхновой!)
+    private static class SingularityWellTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private final Set<UUID> trapped = new HashSet<>();
+        private int age = 0;
+        private static final int DURATION = 100;
+
+        SingularityWellTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            AABB pullBox = new AABB(center, center).inflate(11.5);
+            List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, pullBox,
+                    e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= 11.5);
+
+            for (LivingEntity e : victims) {
+                trapped.add(e.getUUID());
+                GravityManager.suspend(level, e, 24, 0.5, true);
+
+                Vec3 toHole = center.subtract(e.position().add(0, e.getBbHeight() * 0.5, 0));
+                double dist = toHole.length();
+                if (dist > 0.45) {
+                    Vec3 dirIn = toHole.normalize();
+                    Vec3 tangent = new Vec3(-dirIn.z, 0.15, dirIn.x).normalize();
+                    double pullStrength = Math.min(0.65, 0.18 + (1.0 - dist / 12.0) * 0.42);
+                    Vec3 spiralVel = dirIn.scale(pullStrength).add(tangent.scale(0.28));
+                    e.setDeltaMovement(e.getDeltaMovement().scale(0.55).add(spiralVel.scale(0.65)));
+                    e.fallDistance = 0.0f;
+                    e.hurtMarked = true;
+                } else {
+                    e.setDeltaMovement(Vec3.ZERO);
+                    e.hurtMarked = true;
+                }
+
+                if (age % 14 == 0 && dist <= 5.5) {
+                    dealGravityMagicDamage(level, casterId, e, 4.2f, 0, 0, "singularity_well", 2);
+                }
+            }
+
+            if (age % 20 == 10) {
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 1.3f, 0.5f);
+            }
+
+            // ФИНАЛЬНЫЙ КОЛЛАПС ХОКИНГА: ослепительный взрыв сингулярности!
+            if (age >= DURATION) {
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.55f);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.5f, 0.7f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 144.0,
+                        new VfxPayload(VfxPayload.TYPE_GRAV_SHOCKWAVE, center.x, center.y, center.z, 0, 1, 0, 4.2f));
+
+                for (LivingEntity e : victims) {
+                    GravityManager.release(e);
+                    Vec3 out = e.position().subtract(center);
+                    out = out.lengthSqr() < 1e-4 ? new Vec3(0, 1, 0) : out.normalize();
+                    e.setDeltaMovement(out.x * 1.45, Math.max(0.55, out.y * 1.1), out.z * 1.45);
+                    e.hurtMarked = true;
+                    dealGravityMagicDamage(level, casterId, e, 16.5f, 0, 0, "singularity_well", 14);
+                }
+                return false;
+            }
+            return true;
+        }
+    }
+
+    // 32. ИНВЕРСИЯ НЕБА (обращает гравитацию в 10 бл.: уносит всех в небо в невесомость -> впечатывает с 10x силой!)
+    private static class SkyInversionTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private final Set<UUID> inverted = new HashSet<>();
+        private int age = 0;
+        private static final int SLAM_TICK = 64; // 3.2 сек парения под небесным порталом
+
+        SkyInversionTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            AABB box = new AABB(center.x - 10.2, center.y - 2.0, center.z - 10.2,
+                    center.x + 10.2, center.y + 18.0, center.z + 10.2);
+            List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, box,
+                    e -> e.isAlive() && !e.getUUID().equals(casterId)
+                            && Math.hypot(e.getX() - center.x, e.getZ() - center.z) <= 10.2);
+
+            if (age < SLAM_TICK) {
+                for (LivingEntity e : targets) {
+                    inverted.add(e.getUUID());
+                    GravityManager.suspend(level, e, 25, 0.0, true);
+                    double desiredSkyY = center.y + 8.8 + Math.sin(age * 0.10 + e.getId()) * 0.65;
+                    double dy = Math.max(-0.20, Math.min(0.45, (desiredSkyY - e.getY()) * 0.14));
+                    Vec3 cur = e.getDeltaMovement();
+                    e.setDeltaMovement(cur.x * 0.85, cur.y * 0.5 + dy, cur.z * 0.85);
+                    e.fallDistance = 0.0f;
+                    e.hurtMarked = true;
+
+                    if (age % 12 == 2) {
+                        Vec3 ePos = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                        PacketDistributor.sendToPlayersNear(level, null, ePos.x, ePos.y, ePos.z, 128.0,
+                                new VfxPayload(VfxPayload.TYPE_GRAV_TETHER_BEAM,
+                                        ePos.x, center.y + 12.2, ePos.z, ePos.x, ePos.y, ePos.z, 0.18f));
+                    }
+                }
+                return true;
+            }
+
+            // ГРАВИТАЦИЯ ВОЗВРАЩАЕТСЯ С 10-КРАТНОЙ СИЛОЙ!
+            if (age == SLAM_TICK) {
+                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.8f, 0.6f);
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.55f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.2, center.z, 144.0,
+                        new VfxPayload(VfxPayload.TYPE_GRAV_SHOCKWAVE, center.x, center.y + 0.2, center.z, 0, 1, 0, 4.5f));
+
+                for (LivingEntity e : targets) {
+                    GravityManager.crushDown(level, e, casterId, "sky_inversion", 2.35, 11.5f, 1.45f);
+                }
+                return false;
+            }
+            return false;
         }
     }
 }

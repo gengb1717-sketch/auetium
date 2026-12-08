@@ -12,14 +12,17 @@ public enum MagicSchool {
     NONE("none", "Не пробуждена", RarityTier.COMMON, 0, false,
             0x99A0B0, 0.65f, 0.70f, 0.85f),
 
-    FIRE("fire", "Школа Пламени", RarityTier.COMMON, 55, true,
+    FIRE("fire", "Школа Пламени", RarityTier.COMMON, 53, true,
             0xFF6A1A, 1.00f, 0.42f, 0.08f),
 
-    ICE("ice", "Школа Льда", RarityTier.UNCOMMON, 37, true,
+    ICE("ice", "Школа Льда", RarityTier.UNCOMMON, 35, true,
             0x5CE1FF, 0.35f, 0.86f, 1.00f),
 
     SLIME("slime", "Школа Слизи", RarityTier.EPIC, 8, true,
-            0x39E66B, 0.22f, 0.94f, 0.42f);
+            0x39E66B, 0.22f, 0.94f, 0.42f),
+
+    GRAVITY("gravity", "Школа Гравитации", RarityTier.MYTHIC, 4, true,
+            0xB466FF, 0.70f, 0.40f, 1.00f);
 
     public enum RarityTier {
         COMMON("Обычная", 0xD8D8E6),
