@@ -20,6 +20,14 @@ public record VfxPayload(
     public static final int TYPE_SOLAR_IMPACT = 2;
     public static final int TYPE_INFERNO_VORTEX = 3;
     public static final int TYPE_ALTAR_RITUAL = 4;
+    public static final int TYPE_PHOENIX_FAN = 5;
+    public static final int TYPE_SUPERNOVA_RING = 6;
+    public static final int TYPE_BLAZING_DASH = 7;
+    public static final int TYPE_FIRE_PILLAR = 8;
+    public static final int TYPE_METEOR_CALL = 9;
+    public static final int TYPE_METEOR_IMPACT = 10;
+    public static final int TYPE_SOLAR_CROWN_AURA = 11;
+    public static final int TYPE_SOLAR_BEAM = 12;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

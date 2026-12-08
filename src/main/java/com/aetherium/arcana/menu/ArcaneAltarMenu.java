@@ -35,14 +35,14 @@ public class ArcaneAltarMenu extends AbstractContainerMenu {
         this.blockEntity = blockEntity;
         this.level = playerInv.player.level();
 
-        // Слот 0: Гримуар (левый верх)
-        this.addSlot(new SlotItemHandler(blockEntity.getInventory(), ArcaneAltarBlockEntity.SLOT_GRIMOIRE, 26, 36));
-        // Слот 1: Катализатор (ниже гримуара)
-        this.addSlot(new SlotItemHandler(blockEntity.getInventory(), ArcaneAltarBlockEntity.SLOT_CATALYST, 26, 76));
+        // Слот 0: Гримуар
+        this.addSlot(new SlotItemHandler(blockEntity.getInventory(), ArcaneAltarBlockEntity.SLOT_GRIMOIRE, 24, 42));
+        // Слот 1: Катализатор
+        this.addSlot(new SlotItemHandler(blockEntity.getInventory(), ArcaneAltarBlockEntity.SLOT_CATALYST, 24, 90));
 
-        // Инвентарь игрока
-        int invX = 48;
-        int invY = 128;
+        // Инвентарь игрока (отцентрирован внизу панели шириной 312px)
+        int invX = 76;
+        int invY = 154;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 this.addSlot(new Slot(playerInv, col + row * 9 + 9, invX + col * 18, invY + row * 18));

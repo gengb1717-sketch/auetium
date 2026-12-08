@@ -19,8 +19,8 @@ import java.util.List;
 
 /**
  * Потоковый процедурный генератор 3D-геометрии для кастомных GLSL-шейдеров:
- * рунические круги, плазменные сферы, потоковые 3D-ленты (billboarded ribbons),
- * вихревые конусы и светящиеся искры.
+ * рунические круги, плазменные сферы, потоковые 3D-ленты, вихревые конусы,
+ * огненные колонны, крылья-полумесяцы, ударные купола и лучи плазмы.
  */
 public final class VfxMeshBuilder {
 
@@ -70,7 +70,7 @@ public final class VfxMeshBuilder {
     }
 
     /**
-     * Процедурная 3D UV-сфера плазмы с настраиваемой детализацией.
+     * Процедурная 3D UV-сфера плазмы.
      */
     public static void drawPlasmaSphere(PoseStack poseStack, Vec3 center, float radius,
                                         int stacks, int slices, float uvScroll,
@@ -115,6 +115,49 @@ public final class VfxMeshBuilder {
     }
 
     /**
+     * Процедурный полусферический купол ударной волны (для Сверхновой и Метеора).
+     */
+    public static void drawShockwaveDome(PoseStack poseStack, Vec3 center, float radius, float heightScale,
+                                         float uvScroll, float r, float g, float b, float a) {
+        int stacks = 10;
+        int slices = 24;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < stacks; i++) {
+            float v0 = (float) i / stacks;
+            float v1 = (float) (i + 1) / stacks;
+            float phi0 = (float) (Math.PI * 0.5 * v0);
+            float phi1 = (float) (Math.PI * 0.5 * v1);
+
+            float y0 = (float) Math.cos(phi0) * radius * heightScale;
+            float y1 = (float) Math.cos(phi1) * radius * heightScale;
+            float r0 = (float) Math.sin(phi0) * radius;
+            float r1 = (float) Math.sin(phi1) * radius;
+
+            float a0 = a * (0.35f + 0.65f * v0);
+            float a1 = a * (0.35f + 0.65f * v1);
+
+            for (int j = 0; j < slices; j++) {
+                float u0 = (float) j / slices;
+                float u1 = (float) (j + 1) / slices;
+                float th0 = (float) (2.0 * Math.PI * u0);
+                float th1 = (float) (2.0 * Math.PI * u1);
+
+                bb.addVertex(mat, (float) (center.x + Math.cos(th0) * r0), (float) center.y + y0, (float) (center.z + Math.sin(th0) * r0))
+                        .setUv(u0, v0 + uvScroll).setColor(r, g, b, a0);
+                bb.addVertex(mat, (float) (center.x + Math.cos(th1) * r0), (float) center.y + y0, (float) (center.z + Math.sin(th1) * r0))
+                        .setUv(u1, v0 + uvScroll).setColor(r, g, b, a0);
+                bb.addVertex(mat, (float) (center.x + Math.cos(th1) * r1), (float) center.y + y1, (float) (center.z + Math.sin(th1) * r1))
+                        .setUv(u1, v1 + uvScroll).setColor(r, g, b, a1);
+                bb.addVertex(mat, (float) (center.x + Math.cos(th0) * r1), (float) center.y + y1, (float) (center.z + Math.sin(th0) * r1))
+                        .setUv(u0, v1 + uvScroll).setColor(r, g, b, a1);
+            }
+        }
+        flush(bb);
+    }
+
+    /**
      * Потоковая 3D-лента (camera-facing ribbon strip), плавно сужающаяся к хвосту.
      */
     public static void drawRibbon(PoseStack poseStack, List<Vec3> points, Vec3 camPos,
@@ -130,7 +173,7 @@ public final class VfxMeshBuilder {
         float prevA = 0f;
 
         for (int i = 0; i < count; i++) {
-            float t = (float) i / (count - 1); // 0 = хвост, 1 = голова
+            float t = (float) i / (count - 1);
             Vec3 p = points.get(i);
             Vec3 tangent;
             if (i == 0) {
@@ -167,6 +210,49 @@ public final class VfxMeshBuilder {
             prevR = right;
             prevV = t;
             prevA = segAlpha;
+        }
+        flush(bb);
+    }
+
+    /**
+     * Процедурный огненный клинок-полумесяц (для Веера Феникса).
+     */
+    public static void drawCrescentBlade(PoseStack poseStack, Vec3 tipPos, Vec3 forward, float span,
+                                         float thickness, float r, float g, float b, float alpha) {
+        Vec3 fwd = forward.normalize();
+        Vec3 upRef = Math.abs(fwd.y) > 0.92 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(upRef).normalize();
+
+        int segs = 12;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        Vec3 prevOuter = null;
+        Vec3 prevInner = null;
+        float prevU = 0f;
+        float prevA = 0f;
+
+        for (int i = 0; i <= segs; i++) {
+            float u = (float) i / segs;
+            float ang = (u - 0.5f) * 2.15f; // дуга ~123°
+            float edgeFade = (float) Math.sin(u * Math.PI);
+
+            double xOff = Math.sin(ang) * span;
+            double fwdOff = (Math.cos(ang) - 1.0) * span * 0.72;
+            Vec3 outer = tipPos.add(right.scale(xOff)).add(fwd.scale(fwdOff));
+            Vec3 inner = outer.subtract(fwd.scale(thickness * (0.3f + 0.7f * edgeFade)));
+            float a = alpha * edgeFade;
+
+            if (prevOuter != null) {
+                bb.addVertex(mat, (float) prevInner.x, (float) prevInner.y, (float) prevInner.z).setUv(0.05f, prevU).setColor(r, g, b, prevA * 0.4f);
+                bb.addVertex(mat, (float) prevOuter.x, (float) prevOuter.y, (float) prevOuter.z).setUv(0.95f, prevU).setColor(r, g, b, prevA);
+                bb.addVertex(mat, (float) outer.x, (float) outer.y, (float) outer.z).setUv(0.95f, u).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) inner.x, (float) inner.y, (float) inner.z).setUv(0.05f, u).setColor(r, g, b, a * 0.4f);
+            }
+            prevOuter = outer;
+            prevInner = inner;
+            prevU = u;
+            prevA = a;
         }
         flush(bb);
     }
@@ -227,6 +313,90 @@ public final class VfxMeshBuilder {
             }
         }
         flush(bb);
+    }
+
+    /**
+     * Процедурный извергающийся столп плазмы (для Столпов Геенны).
+     */
+    public static void drawPlasmaPillar(PoseStack poseStack, Vec3 base, float height, float radius,
+                                        float timeSec, float r, float g, float b, float alpha) {
+        int rings = 14;
+        int segments = 20;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < rings; i++) {
+            float v0 = (float) i / rings;
+            float v1 = (float) (i + 1) / rings;
+
+            float y0 = v0 * height;
+            float y1 = v1 * height;
+            float flare0 = 1.0f + 0.25f * (float) Math.sin(v0 * Math.PI * 2.0 - timeSec * 8.0) + (1.0f - v0) * 0.22f;
+            float flare1 = 1.0f + 0.25f * (float) Math.sin(v1 * Math.PI * 2.0 - timeSec * 8.0) + (1.0f - v1) * 0.22f;
+            float rad0 = radius * flare0;
+            float rad1 = radius * flare1;
+
+            float a0 = alpha * (1.0f - v0 * 0.72f);
+            float a1 = alpha * (1.0f - v1 * 0.72f);
+            float twist0 = timeSec * 5.0f + v0 * 3.5f;
+            float twist1 = timeSec * 5.0f + v1 * 3.5f;
+
+            for (int j = 0; j < segments; j++) {
+                float u0 = (float) j / segments;
+                float u1 = (float) (j + 1) / segments;
+                float ang00 = (float) (2.0 * Math.PI * u0) + twist0;
+                float ang10 = (float) (2.0 * Math.PI * u1) + twist0;
+                float ang01 = (float) (2.0 * Math.PI * u0) + twist1;
+                float ang11 = (float) (2.0 * Math.PI * u1) + twist1;
+
+                bb.addVertex(mat, (float) base.x + (float) Math.cos(ang00) * rad0, (float) base.y + y0, (float) base.z + (float) Math.sin(ang00) * rad0)
+                        .setUv(u0, v0).setColor(r, g, b, a0);
+                bb.addVertex(mat, (float) base.x + (float) Math.cos(ang10) * rad0, (float) base.y + y0, (float) base.z + (float) Math.sin(ang10) * rad0)
+                        .setUv(u1, v0).setColor(r, g, b, a0);
+                bb.addVertex(mat, (float) base.x + (float) Math.cos(ang11) * rad1, (float) base.y + y1, (float) base.z + (float) Math.sin(ang11) * rad1)
+                        .setUv(u1, v1).setColor(r, g, b, a1);
+                bb.addVertex(mat, (float) base.x + (float) Math.cos(ang01) * rad1, (float) base.y + y1, (float) base.z + (float) Math.sin(ang01) * rad1)
+                        .setUv(u0, v1).setColor(r, g, b, a1);
+            }
+        }
+        flush(bb);
+    }
+
+    /**
+     * Крестообразный объёмный 3D-луч плазмы между двумя точками (для Короны Солнца).
+     */
+    public static void drawBeam(PoseStack poseStack, Vec3 start, Vec3 end, float halfWidth,
+                                float r, float g, float b, float alpha) {
+        Vec3 diff = end.subtract(start);
+        double len = diff.length();
+        if (len < 1e-4) return;
+        Vec3 dir = diff.scale(1.0 / len);
+        Vec3 ref = Math.abs(dir.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 sideA = dir.cross(ref).normalize().scale(halfWidth);
+        Vec3 sideB = dir.cross(sideA).normalize().scale(halfWidth);
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        float vLen = (float) Math.max(1.0, len * 0.5);
+
+        // Плоскость 1
+        addBeamQuad(bb, mat, start, end, sideA, vLen, r, g, b, alpha);
+        // Плоскость 2 (перпендикулярная для 3D-объёма с любого ракурса)
+        addBeamQuad(bb, mat, start, end, sideB, vLen, r, g, b, alpha);
+        flush(bb);
+    }
+
+    private static void addBeamQuad(BufferBuilder bb, Matrix4f mat, Vec3 start, Vec3 end, Vec3 side,
+                                    float vLen, float r, float g, float b, float a) {
+        Vec3 s0 = start.subtract(side);
+        Vec3 s1 = start.add(side);
+        Vec3 e1 = end.add(side);
+        Vec3 e0 = end.subtract(side);
+
+        bb.addVertex(mat, (float) s0.x, (float) s0.y, (float) s0.z).setUv(0f, 0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) s1.x, (float) s1.y, (float) s1.z).setUv(1f, 0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) e1.x, (float) e1.y, (float) e1.z).setUv(1f, vLen).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) e0.x, (float) e0.y, (float) e0.z).setUv(0f, vLen).setColor(r, g, b, a);
     }
 
     /**
