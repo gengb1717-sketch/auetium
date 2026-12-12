@@ -27,13 +27,13 @@ public class ClientStarStatusManager {
         public final int entityId;
         public int markTicks;
         public int bindTicks;
-        public int aegisTicks;
+        public int linkPartnerId;
 
-        StarClientEntry(int entityId, int markTicks, int bindTicks, int aegisTicks) {
+        StarClientEntry(int entityId, int markTicks, int bindTicks, int linkPartnerId) {
             this.entityId = entityId;
             this.markTicks = markTicks;
             this.bindTicks = bindTicks;
-            this.aegisTicks = aegisTicks;
+            this.linkPartnerId = linkPartnerId;
         }
     }
 
@@ -64,9 +64,8 @@ public class ClientStarStatusManager {
             StarClientEntry e = it.next().getValue();
             if (e.markTicks > 0) e.markTicks--;
             if (e.bindTicks > 0) e.bindTicks--;
-            if (e.aegisTicks > 0) e.aegisTicks--;
             Entity ent = mc.level.getEntity(e.entityId);
-            if ((e.markTicks <= 0 && e.bindTicks <= 0 && e.aegisTicks <= 0)
+            if ((e.markTicks <= 0 && e.bindTicks <= 0 && e.linkPartnerId <= 0)
                     || !(ent instanceof LivingEntity living) || !living.isAlive()) {
                 it.remove();
                 continue;
@@ -78,13 +77,6 @@ public class ClientStarStatusManager {
                 boolean blue = (tickCounter / 5) % 3 == 0;
                 VfxEngine.spawnEmber(sp, new Vec3(0, 0.04, 0), 0.10f, 18,
                         blue ? 0.36f : 1.00f, blue ? 0.78f : 0.88f, blue ? 1.00f : 0.38f);
-            }
-            if (e.aegisTicks > 0 && tickCounter % 3 == 0) {
-                double ang = (tickCounter * 0.7 + e.entityId) % (Math.PI * 2.0);
-                Vec3 sp = living.position().add(Math.cos(ang) * 1.15, 0.5 + (tickCounter % 12) * 0.12, Math.sin(ang) * 1.15);
-                boolean blue = (tickCounter / 3) % 2 == 0;
-                VfxEngine.spawnEmber(sp, new Vec3(0, 0.035, 0), 0.09f, 18,
-                        blue ? 0.38f : 1.00f, blue ? 0.82f : 0.90f, blue ? 1.00f : 0.44f);
             }
         }
     }

@@ -1512,4 +1512,71 @@ public final class VfxMeshBuilder {
         bb.addVertex(mat, (float) tip.x,  (float) tip.y,  (float) tip.z).setUv(0.5f, 0.0f).setColor(1f, 1f, 1f, a);
         bb.addVertex(mat, (float) mL.x,   (float) mL.y,   (float) mL.z).setUv(0.0f, 0.45f).setColor(r, g, b, a);
     }
+
+    // =========================================================================
+    // CELESTIAL BOW & COSMIC NEBULA 3D GEOMETRY (v0.14.1)
+    // =========================================================================
+
+    /**
+     * Настоящий скульптурный 3D-Лук Созвездия Стрельца, поворачивающийся за взглядом мага!
+     * drawAmount: 0.0 = тетива отпущена, 1.0 = максимально натянута со светящейся звёздной стрелой!
+     */
+    public static void drawCelestialBow(PoseStack poseStack, Vec3 center, Vec3 aimDir, Vec3 camPos,
+                                        float drawAmount, float scale, float timeSec,
+                                        float r, float g, float b, float a) {
+        Vec3 fwd = aimDir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : aimDir.normalize();
+        Vec3 upRef = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(upRef).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        // Слегка наклоняем лук на 18° для стильной кинематографичной позы в воздухе
+        double tilt = 0.30;
+        Vec3 bowUp = up.scale(Math.cos(tilt)).add(right.scale(Math.sin(tilt))).normalize();
+
+        int segs = 12;
+        Vec3[] arcPts = new Vec3[segs + 1];
+        float bowHalfH = 1.28f * scale;
+        float bowCurve = (0.48f + drawAmount * 0.22f) * scale;
+
+        for (int i = 0; i <= segs; i++) {
+            float u = (float) i / segs;          // 0..1 от нижнего рога до верхнего
+            float s = u * 2.0f - 1.0f;           // -1..+1
+            // Элегантный рекурсивный профиль (загнутые кончики рогов лука!)
+            float backCurve = (s * s) * bowCurve - (float) Math.pow(Math.abs(s), 5.0) * 0.14f * scale;
+            arcPts[i] = center
+                    .add(bowUp.scale(s * bowHalfH))
+                    .add(fwd.scale(0.32f * scale - backCurve));
+        }
+
+        // 1. Основная сияющая золотая дуга лука (через толстую 3D-ленту)
+        List<Vec3> arcList = java.util.Arrays.asList(arcPts);
+        drawRibbon(poseStack, arcList, camPos, 0.13f * scale, r, g, b, a);
+
+        // 2. Внутренние декоративные усилители-ребра у рукояти лука
+        Vec3 gripTop = arcPts[segs / 2 + 2];
+        Vec3 gripBot = arcPts[segs / 2 - 2];
+        Vec3 gripCenter = center.add(fwd.scale(0.48f * scale));
+        drawBeam(poseStack, gripCenter, gripTop, 0.055f * scale, 0.42f, 0.84f, 1.00f, a * 0.92f);
+        drawBeam(poseStack, gripCenter, gripBot, 0.055f * scale, 0.42f, 0.84f, 1.00f, a * 0.92f);
+
+        // 3. Звёздные навершия на обоих концах лука
+        Vec3 tipBot = arcPts[0];
+        Vec3 tipTop = arcPts[segs];
+        drawStar3D(poseStack, tipTop, 0.20f * scale, timeSec * 3.0f, 1.00f, 0.94f, 0.62f, a);
+        drawStar3D(poseStack, tipBot, 0.20f * scale, -timeSec * 3.0f, 1.00f, 0.94f, 0.62f, a);
+
+        // 4. Натянутая световая тетива (от верхнего кончика -> точка натяжения -> нижний кончик)
+        Vec3 nockPos = center.subtract(fwd.scale((0.12f + drawAmount * 0.88f) * scale));
+        drawConstellationLine(poseStack, tipTop, nockPos, camPos, 0.045f * scale, 0.56f, 0.92f, 1.00f, a);
+        drawConstellationLine(poseStack, tipBot, nockPos, camPos, 0.045f * scale, 0.56f, 0.92f, 1.00f, a);
+
+        // 5. Натянутая звёздная стрела с ярким звёздным наконечником (видна при натяжении!)
+        if (drawAmount > 0.08f) {
+            float arrowAlpha = Math.min(1.0f, drawAmount * 2.2f) * a;
+            Vec3 arrowTip = nockPos.add(fwd.scale(1.45f * scale));
+            drawBeam(poseStack, nockPos, arrowTip, 0.065f * scale, 1.00f, 0.96f, 0.72f, arrowAlpha);
+            drawStar3D(poseStack, arrowTip, (0.22f + drawAmount * 0.14f) * scale, timeSec * 6.0f,
+                    1.00f, 0.94f, 0.58f, arrowAlpha);
+        }
+    }
 }

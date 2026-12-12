@@ -30,6 +30,7 @@ public class ModShaders {
     public static ShaderInstance VOID_FLOOR;
     public static ShaderInstance STAR_LIGHT;
     public static ShaderInstance CONSTELLATION;
+    public static ShaderInstance STAR_NEBULA;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -119,6 +120,11 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_constellation"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> CONSTELLATION = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_star_nebula"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> STAR_NEBULA = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

@@ -17,6 +17,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -49,6 +50,7 @@ public class SpellManager {
         PENDING_ADD.add(task);
     }
     private static int nextCloudVfxId = 1;
+    private static int nextStarVfxId = 1;
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
         Vec3 look = player.getLookAngle().normalize();
@@ -741,157 +743,148 @@ public class SpellManager {
                         new VfxPayload(VfxPayload.TYPE_REALITY_COLLAPSE, target.x, target.y, target.z, 0, 116, 0, 11.0f));
             }
 
-            // ==================== EPIC STAR SCHOOL SPELLS ====================
+            // ==================== EPIC STAR SCHOOL SPELLS (v0.14.1 FULL REDESIGN) ====================
             case STAR_MARK_DART -> {
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.55f);
-                level.playSound(null, player.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 0.85f, 1.45f);
-                Vec3 velocity = look.scale(1.65);
-                scheduleTask(new StarMarkDartTask(level, player.getUUID(), castOrigin, velocity));
-                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_STAR_DART, castOrigin.x, castOrigin.y, castOrigin.z,
-                                velocity.x, velocity.y, velocity.z, 1.0f));
+                // «Лук Стрельца»: перед игроком материализуется 3D-лук, 3 раза натягивающий тетиву и стреляющий по прицелу!
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.1f, 1.55f);
+                scheduleTask(new CelestialBowTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.2, player.getZ(), 112.0,
+                        new VfxPayload(VfxPayload.TYPE_CELESTIAL_BOW, player.getX(), player.getY() + 1.2, player.getZ(),
+                                player.getId(), 38, 0, 1.0f));
             }
             case CONSTELLATION_BIND -> {
-                Vec3 target = snapToSurface(level, raycastGround(level, player, 18.0));
-                level.playSound(null, target.x, target.y + 0.5, target.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.25f, 1.35f);
-                level.playSound(null, target.x, target.y + 0.5, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.85f, 1.55f);
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_CONSTELLATION_BIND, target.x, target.y, target.z, 0, 56, 0, 6.2f));
-
-                // Привязываем всех врагов в 6 бл. + уже меченых врагов в расширенном радиусе 10 бл.!
-                List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(10.0, 5.0, 10.0),
-                        e -> e.isAlive() && !e.getUUID().equals(player.getUUID())
-                                && (e.position().distanceTo(target) <= 6.2 || (StarManager.isMarked(e) && e.position().distanceTo(target) <= 10.2)));
-
-                Vec3 anchorTop = target.add(0, 1.8, 0);
-                for (LivingEntity e : victims) {
-                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 112.0,
-                            new VfxPayload(VfxPayload.TYPE_STAR_LINK_PULSE, anchorTop.x, anchorTop.y, anchorTop.z,
-                                    ep.x, ep.y, ep.z, 1.0f));
-                    // Слегка подтягиваем к центру узла и фиксируем в звёздной привязке на 2.8 сек.!
-                    Vec3 pull = target.subtract(e.position());
-                    if (pull.length() > 1.8) {
-                        Vec3 shifted = findGuaranteedSafePos(level, e, e.getX() + pull.x * 0.35, e.getY(), e.getZ() + pull.z * 0.35);
-                        e.teleportTo(shifted.x, shifted.y, shifted.z);
-                    }
-                    StarManager.applyConstellationBind(level, e, 56);
-                    dealStarMagicDamage(level, player.getUUID(), e, 4.5f, true, true, "constellation_bind", 2);
-                }
+                // «Звёздная Туманность»: дрейфующее вперёд космическое облако-инкубатор, гасящее снаряды и рождающее звёзды!
+                Vec3 flat = flatDirection(look);
+                Vec3 startPos = snapToSurface(level, player.position().add(flat.scale(3.0))).add(0, 1.6, 0);
+                Vec3 driftVel = flat.scale(0.085);
+                level.playSound(null, startPos.x, startPos.y, startPos.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9f, 1.45f);
+                level.playSound(null, startPos.x, startPos.y, startPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.15f);
+                scheduleTask(new StarNebulaTask(level, player.getUUID(), startPos, driftVel));
+                PacketDistributor.sendToPlayersNear(level, null, startPos.x, startPos.y, startPos.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_NEBULA, startPos.x, startPos.y, startPos.z,
+                                driftVel.x, 100, driftVel.z, 4.4f));
             }
             case POLARIS_BEACON -> {
-                Vec3 target = snapToSurface(level, raycastGround(level, player, 16.0));
-                Vec3 starPos = target.add(0, 3.2, 0);
-                level.playSound(null, starPos.x, starPos.y, starPos.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 1.45f);
-                level.playSound(null, starPos.x, starPos.y, starPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.3f, 1.35f);
-                scheduleTask(new PolarisBeaconTask(level, player.getUUID(), target));
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_POLARIS_BEACON, target.x, target.y, target.z, 0, 140, 0, 8.0f));
+                // «Нить Судьбы»: связывает 2 врагов упругой Нитью Созвездия (поводок + 55% зеркальный перенос урона!)
+                Vec3 aim = raycastGround(level, player, 18.0);
+                List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, new AABB(aim, aim).inflate(9.5, 6.0, 9.5),
+                                e -> e.isAlive() && !e.getUUID().equals(player.getUUID()))
+                        .stream()
+                        .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(aim)))
+                        .toList();
+
+                if (candidates.size() >= 2) {
+                    LivingEntity a = candidates.get(0);
+                    LivingEntity b = candidates.get(1);
+                    StarManager.linkFateTether(level, a, b, player.getUUID(), 110);
+                    Vec3 pa = a.position().add(0, a.getBbHeight() * 0.55, 0);
+                    Vec3 pb = b.position().add(0, b.getBbHeight() * 0.55, 0);
+                    level.playSound(null, pa.x, pa.y, pa.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.3f, 1.45f);
+                    PacketDistributor.sendToPlayersNear(level, null, pa.x, pa.y, pa.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_STAR_LINK_PULSE, pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, 1.45f));
+                    dealStarMagicDamage(level, player.getUUID(), a, 5.5f, true, false, "polaris_beacon", 3);
+                    dealStarMagicDamage(level, player.getUUID(), b, 5.5f, true, false, "polaris_beacon", 3);
+                } else if (candidates.size() == 1) {
+                    // Если враг один — приковываем его к Звёздному Якорю на 3с и вешаем Метку!
+                    LivingEntity solo = candidates.get(0);
+                    StarManager.applyConstellationBind(level, solo, 60);
+                    Vec3 ps = solo.position().add(0, solo.getBbHeight() * 0.55, 0);
+                    level.playSound(null, ps.x, ps.y, ps.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.25f, 1.35f);
+                    PacketDistributor.sendToPlayersNear(level, null, ps.x, ps.y, ps.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_STAR_BURST, ps.x, ps.y, ps.z, 0, 1, 0, 1.85f));
+                    dealStarMagicDamage(level, player.getUUID(), solo, 9.5f, true, true, "polaris_beacon", 3);
+                } else {
+                    player.displayClientMessage(Component.literal("✦ Наведите Нить Судьбы ближе к врагам!").withStyle(ChatFormatting.YELLOW), true);
+                }
             }
             case ASTRAL_SHIFT -> {
-                Vec3 focus = snapToSurface(level, raycastGround(level, player, 18.0));
-                // Сначала метим тех, кто уже стоит рядом с точкой фокуса (4 бл.)
-                for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(focus, focus).inflate(4.2, 3.5, 4.2),
-                        e -> e.isAlive() && !e.getUUID().equals(player.getUUID()))) {
-                    StarManager.applyStarMark(level, near, 160);
-                }
-                List<LivingEntity> marked = StarManager.getMarkedInRadius(level, focus, 12.5, player.getUUID());
-                level.playSound(null, focus.x, focus.y + 1.0, focus.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.15f, 1.45f);
-                level.playSound(null, focus.x, focus.y + 1.0, focus.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.25f, 1.25f);
-                PacketDistributor.sendToPlayersNear(level, null, focus.x, focus.y, focus.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_ASTRAL_SHIFT, focus.x, focus.y, focus.z, 0, 26, 0, 4.5f));
+                // «Астральная Рокировка»: мгновенный обмен местами с целью под прицелом (до 22 бл.)!
+                LivingEntity swapTarget = findEntityAlongLook(level, player, 22.0, 2.4);
+                Vec3 playerOld = player.position();
+                if (swapTarget != null) {
+                    Vec3 enemyOld = swapTarget.position();
+                    Vec3 safeForPlayer = findGuaranteedSafePos(level, player, enemyOld.x, enemyOld.y, enemyOld.z);
+                    Vec3 safeForEnemy = findGuaranteedSafePos(level, swapTarget, playerOld.x, playerOld.y, playerOld.z);
 
-                int cnt = marked.size();
-                for (int i = 0; i < cnt; i++) {
-                    LivingEntity m = marked.get(i);
-                    Vec3 oldP = m.position().add(0, m.getBbHeight() * 0.55, 0);
-                    double ang = cnt <= 1 ? 0.0 : (i * Math.PI * 2.0 / cnt);
-                    double r = cnt <= 1 ? 0.0 : 1.15;
-                    Vec3 dest = findGuaranteedSafePos(level, m, focus.x + Math.cos(ang) * r, focus.y, focus.z + Math.sin(ang) * r);
-                    m.teleportTo(dest.x, dest.y, dest.z);
-                    m.setDeltaMovement(0, 0.28, 0);
-                    m.hurtMarked = true;
-                    m.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 55, 2, false, false));
-                    m.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 55, 1, false, false));
+                    StarManager.grantSwapInvuln(player, 18); // 0.9 сек неуязвимости!
+                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 80, 1, false, true));
+                    player.teleportTo(safeForPlayer.x, safeForPlayer.y, safeForPlayer.z);
+                    player.fallDistance = 0.0f;
+                    player.hurtMarked = true;
 
-                    Vec3 newP = dest.add(0, m.getBbHeight() * 0.55, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, newP.x, newP.y, newP.z, 112.0,
-                            new VfxPayload(VfxPayload.TYPE_STAR_LINK_PULSE, oldP.x, oldP.y, oldP.z, newP.x, newP.y, newP.z, 1.1f));
+                    swapTarget.teleportTo(safeForEnemy.x, safeForEnemy.y, safeForEnemy.z);
+                    swapTarget.fallDistance = 0.0f;
+                    swapTarget.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 70, 1, false, false));
+                    StarManager.applyConstellationBind(level, swapTarget, 50);
+                    dealStarMagicDamage(level, player.getUUID(), swapTarget, 8.5f, true, true, "astral_shift", 5);
 
-                    // Урон столкновения растёт, если в фокус стянулось несколько звёзд!
-                    float dmg = 6.5f + Math.min(4, cnt - 1) * 2.2f;
-                    dealStarMagicDamage(level, player.getUUID(), m, dmg, true, false, "astral_shift", 3);
+                    level.playSound(null, safeForPlayer.x, safeForPlayer.y + 1.0, safeForPlayer.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 1.45f);
+                    level.playSound(null, safeForEnemy.x, safeForEnemy.y + 1.0, safeForEnemy.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.3f, 1.35f);
+                    PacketDistributor.sendToPlayersNear(level, null, safeForPlayer.x, safeForPlayer.y + 1.0, safeForPlayer.z, 128.0,
+                            new VfxPayload(VfxPayload.TYPE_ASTRAL_SWAP,
+                                    playerOld.x, playerOld.y + 1.0, playerOld.z,
+                                    enemyOld.x, enemyOld.y + 1.0, enemyOld.z, 1.0f));
+                } else {
+                    // Запасной режим, если под прицелом нет моба: астральный рывок на 10 бл. + оглушающая звезда позади!
+                    Vec3 dest = findSafeBlinkTarget(level, player, 10.0);
+                    StarManager.grantSwapInvuln(player, 16);
+                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 70, 1, false, true));
+                    player.teleportTo(dest.x, dest.y, dest.z);
+                    player.fallDistance = 0.0f;
+                    player.hurtMarked = true;
+
+                    level.playSound(null, dest.x, dest.y + 1.0, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.15f, 1.55f);
+                    PacketDistributor.sendToPlayersNear(level, null, dest.x, dest.y + 1.0, dest.z, 128.0,
+                            new VfxPayload(VfxPayload.TYPE_ASTRAL_SWAP,
+                                    playerOld.x, playerOld.y + 1.0, playerOld.z,
+                                    dest.x, dest.y + 1.0, dest.z, 0.9f));
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(playerOld, playerOld).inflate(4.5, 3.0, 4.5),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
+                        StarManager.applyConstellationBind(level, e, 40);
+                        dealStarMagicDamage(level, player.getUUID(), e, 6.0f, true, true, "astral_shift", 2);
+                    }
                 }
             }
             case STELLAR_AEGIS -> {
-                StarManager.applyStellarAegis(level, player, 140); // 7 сек 3D-астролябия + 5 звёзд!
-                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 140, 1, false, true));
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 140, 0, false, true));
-                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.05f, 1.55f);
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.3f, 1.45f);
-                scheduleTask(new StellarAegisTask(level, player.getUUID()));
-                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.0, player.getZ(), 96.0,
-                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, player.getX(), player.getY() + 1.0, player.getZ(), 0, 1, 0, 1.7f));
+                // «Созвездие-Ловушка»: чертит лазерный 3-звёздный треугольник, не пускающий врагов наружу, и смыкает вершины в финале!
+                Vec3 center = snapToSurface(level, raycastGround(level, player, 18.0));
+                float yaw = (float) Math.atan2(look.z, look.x);
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.35f, 1.25f);
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.95f, 1.55f);
+                scheduleTask(new ConstellationCageTask(level, player.getUUID(), center, yaw));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_CONSTELLATION_CAGE, center.x, center.y, center.z,
+                                yaw, 90, 0, 6.2f));
             }
             case ZODIAC_ALIGNMENT -> {
-                Vec3 center = player.position();
-                List<LivingEntity> marked = StarManager.getMarkedInRadius(level, center, 16.5, player.getUUID());
-                if (marked.isEmpty()) {
-                    // Если меток нет — метим ближайших врагов в 7 бл. звёздной вспышкой!
-                    level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.1f, 1.25f);
-                    PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.8, center.z, 96.0,
-                            new VfxPayload(VfxPayload.TYPE_STAR_BURST, center.x, center.y + 0.8, center.z, 0, 1, 0, 2.5f));
-                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(7.0, 4.0, 7.0),
-                            ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
-                        StarManager.applyStarMark(level, e, 160);
-                        dealStarMagicDamage(level, player.getUUID(), e, 6.0f, true, false, "zodiac_alignment", 2);
-                    }
-                } else {
-                    int n = marked.size();
-                    level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.3f, 1.65f);
-                    level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.35f, 1.15f);
-
-                    // Вспыхивают все линии Созвездия между звёздами!
-                    for (int i = 0; i < n; i++) {
-                        LivingEntity a = marked.get(i);
-                        Vec3 pa = a.position().add(0, a.getBbHeight() * 0.55, 0);
-                        if (n >= 2) {
-                            LivingEntity b = marked.get((i + 1) % n);
-                            Vec3 pb = b.position().add(0, b.getBbHeight() * 0.55, 0);
-                            PacketDistributor.sendToPlayersNear(level, null, pa.x, pa.y, pa.z, 128.0,
-                                    new VfxPayload(VfxPayload.TYPE_STAR_LINK_PULSE, pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, 1.55f));
-                        }
-                    }
-
-                    // Детонируем каждую Звёздную Метку небесным столбом света (урон растёт с числом звёзд в Созвездии!)
-                    float bonusPerStar = Math.min(5, n - 1) * 3.5f;
-                    for (LivingEntity m : marked) {
-                        StarManager.consumeStarMark(level, m);
-                        Vec3 base = m.position();
-                        PacketDistributor.sendToPlayersNear(level, null, base.x, base.y, base.z, 128.0,
-                                new VfxPayload(VfxPayload.TYPE_ZODIAC_PILLAR, base.x, base.y, base.z, 0, 1, 0, 1.15f + Math.min(0.6f, n * 0.1f)));
-                        dealStarMagicDamage(level, player.getUUID(), m, 15.0f + bonusPerStar, false, false, "zodiac_alignment", 5 + n);
-                        m.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 2, false, false));
-                        m.setDeltaMovement(0, 0.45, 0);
-                        m.hurtMarked = true;
-                    }
-                }
+                // «Двойная Звезда»: Голубой Гигант и Золотой Карлик летят за вашим прицелом и сталкиваются в Килоновой ([Shift] или финал)!
+                int vfxId = nextStarVfxId++;
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 1.55f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.35f, 1.35f);
+                scheduleTask(new BinaryStarTask(level, player.getUUID(), castOrigin, vfxId));
+                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_BINARY_STAR_UPDATE, castOrigin.x, castOrigin.y, castOrigin.z,
+                                vfxId, 74, 0, 1.0f));
             }
             case CELESTIAL_ORRERY -> {
-                Vec3 target = snapToSurface(level, raycastGround(level, player, 20.0));
-                level.playSound(null, target.x, target.y + 1.0, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.4f, 1.35f);
-                level.playSound(null, target.x, target.y + 1.0, target.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.45f, 1.15f);
-                scheduleTask(new CelestialOrreryTask(level, player.getUUID(), target));
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 140.0,
-                        new VfxPayload(VfxPayload.TYPE_CELESTIAL_ORRERY, target.x, target.y, target.z, 0, 130, 0, 10.0f));
+                // «Звездопад Судьбы»: ПОЛНОСТЬЮ УПРАВЛЯЕМЫЙ ИГРОКОМ ЗВЕЗДОПАД НА 5.5 СЕК. (води прицелом по карте до 32 бл.!)
+                int vfxId = nextStarVfxId++;
+                Vec3 startCursor = snapToSurface(level, raycastGround(level, player, 32.0));
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.4f, 1.35f);
+                level.playSound(null, startCursor.x, startCursor.y + 1.0, startCursor.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.35f, 1.25f);
+                scheduleTask(new StarfallControllerTask(level, player.getUUID(), startCursor, vfxId));
+                PacketDistributor.sendToPlayersNear(level, null, startCursor.x, startCursor.y, startCursor.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_STARFALL_CURSOR, startCursor.x, startCursor.y, startCursor.z,
+                                vfxId, 114, 0, 3.6f));
             }
             case SUPERNOVA_CONSTELLATION -> {
+                // «Пульсар-Маяк»: Нейтронная Звезда в туманности с 4 вращающимися 14-бл. лучами + финальный квазар в точку взгляда!
                 Vec3 target = snapToSurface(level, raycastGround(level, player, 22.0));
-                level.playSound(null, target.x, target.y + 4.0, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.5f, 1.15f);
-                level.playSound(null, target.x, target.y + 4.0, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.9f, 1.55f);
-                scheduleTask(new SupernovaConstellationTask(level, player.getUUID(), target));
+                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.95f, 1.45f);
+                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.45f, 1.15f);
+                scheduleTask(new PulsarBeaconTask(level, player.getUUID(), target));
                 PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_STAR_SUPERNOVA, target.x, target.y, target.z, 0, 94, 0, 11.0f));
+                        new VfxPayload(VfxPayload.TYPE_STAR_PULSAR, target.x, target.y, target.z, 0, 108, 0, 14.0f));
             }
         }
     }
@@ -1209,6 +1202,31 @@ public class SpellManager {
         if (shareConstellation) {
             StarManager.propagateConstellationDamage(level, casterId, target, dmg, spellId);
         }
+    }
+
+    private static LivingEntity findEntityAlongLook(ServerLevel level, ServerPlayer player, double maxDist, double coneRadius) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 end = eye.add(look.scale(maxDist));
+        AABB box = new AABB(eye, end).inflate(coneRadius + 1.0);
+        LivingEntity best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
+            Vec3 toE = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+            double proj = toE.dot(look);
+            if (proj < 1.2 || proj > maxDist) continue;
+            Vec3 closest = eye.add(look.scale(proj));
+            double perp = e.position().add(0, e.getBbHeight() * 0.5, 0).distanceTo(closest);
+            if (perp <= coneRadius + e.getBbWidth() * 0.5) {
+                double score = perp * 3.0 + proj * 0.15;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = e;
+                }
+            }
+        }
+        return best;
     }
 
 
@@ -4744,46 +4762,108 @@ public class SpellManager {
     }
 
     // =========================================================================
-    // EPIC STAR SCHOOL TASKS (8 ОРИГИНАЛЬНЫХ ЗАКЛИНАНИЙ)
+    // EPIC STAR SCHOOL TASKS v0.14.1 — 8 ПОЛНОСТЬЮ ОРИГИНАЛЬНЫХ МЕХАНИК!
     // =========================================================================
 
-    private static class StarMarkDartTask implements ActiveSpellInstance {
+    /**
+     * 1. «Лук Стрельца»: 3D-лук перед руками натягивает тетиву и выпускает 3 самонаводящиеся звёздные стрелы по прицелу!
+     */
+    private static class CelestialBowTask implements ActiveSpellInstance {
+        private static final int[] SHOT_TICKS = {4, 15, 26};
         private final ServerLevel level;
         private final UUID casterId;
-        private Vec3 pos;
-        private final Vec3 vel;
-        private final Set<UUID> hit = new HashSet<>();
         private int age = 0;
+        private int shotIdx = 0;
 
-        StarMarkDartTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 vel) {
+        CelestialBowTask(ServerLevel level, UUID casterId) {
             this.level = level;
             this.casterId = casterId;
-            this.pos = origin;
-            this.vel = vel;
         }
 
         @Override
         public boolean tick() {
             age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster == null || !caster.isAlive() || caster.isRemoved()) return false;
+
+            if (shotIdx < SHOT_TICKS.length && age == SHOT_TICKS[shotIdx]) {
+                shotIdx++;
+                boolean thirdShot = (shotIdx == 3);
+                Vec3 look = caster.getLookAngle().normalize();
+                Vec3 start = caster.getEyePosition().add(look.scale(1.35)).add(0, -0.12, 0);
+                Vec3 vel = look.scale(thirdShot ? 1.85 : 1.65);
+
+                level.playSound(null, caster.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 1.0f, 1.35f + shotIdx * 0.12f);
+                level.playSound(null, caster.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.15f, 1.45f + shotIdx * 0.14f);
+
+                scheduleTask(new HomingStarArrowTask(level, casterId, start, vel, thirdShot));
+                PacketDistributor.sendToPlayersNear(level, null, start.x, start.y, start.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_DART, start.x, start.y, start.z,
+                                vel.x, vel.y, vel.z, thirdShot ? 1.35f : 0.95f));
+            }
+            return age < 34;
+        }
+    }
+
+    private static class HomingStarArrowTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos;
+        private Vec3 vel;
+        private final boolean finaleArrow;
+        private final Set<UUID> hit = new HashSet<>();
+        private int age = 0;
+
+        HomingStarArrowTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 vel, boolean finaleArrow) {
+            this.level = level;
+            this.casterId = casterId;
+            this.pos = origin;
+            this.vel = vel;
+            this.finaleArrow = finaleArrow;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Мягкое самонаведение звёздной стрелы на ближайшего врага впереди (приоритет меченым!)
+            Vec3 dir = vel.normalize();
+            LivingEntity best = null;
+            double bestScore = Double.MAX_VALUE;
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(6.5, 4.0, 6.5),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && !hit.contains(ent.getUUID()))) {
+                Vec3 toE = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(pos);
+                double d = toE.length();
+                if (d < 0.2 || toE.normalize().dot(dir) < 0.45) continue;
+                double score = d * (StarManager.isMarked(e) ? 0.55 : 1.0);
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = e;
+                }
+            }
+            if (best != null) {
+                Vec3 desired = best.position().add(0, best.getBbHeight() * 0.5, 0).subtract(pos).normalize().scale(vel.length());
+                vel = vel.lerp(desired, 0.28);
+            }
+
             Vec3 next = pos.add(vel);
             BlockHitResult blockHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
             if (blockHit.getType() != HitResult.Type.MISS) {
                 Vec3 loc = blockHit.getLocation();
                 PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y, loc.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, loc.x, loc.y, loc.z, 0, 1, 0, 1.0f));
+                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, loc.x, loc.y, loc.z, 0, 1, 0, 0.9f));
                 return false;
             }
 
-            AABB box = new AABB(pos, next).inflate(1.15);
-            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(1.15),
                     ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
                 if (hit.add(e.getUUID())) {
-                    dealStarMagicDamage(level, casterId, e, 7.2f, true, true, "star_mark_dart", 2);
+                    boolean bonusBurst = finaleArrow && StarManager.isMarked(e);
+                    dealStarMagicDamage(level, casterId, e, bonusBurst ? 8.8f : 5.0f, true, true, "star_mark_dart", bonusBurst ? 3 : 1);
                     Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                    level.playSound(null, ep.x, ep.y, ep.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.65f);
+                    level.playSound(null, ep.x, ep.y, ep.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.95f, bonusBurst ? 1.85f : 1.55f);
                     PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 96.0,
-                            new VfxPayload(VfxPayload.TYPE_STAR_BURST, ep.x, ep.y, ep.z, 0, 1, 0, 1.25f));
-                    if (hit.size() >= 3) return false;
+                            new VfxPayload(VfxPayload.TYPE_STAR_BURST, ep.x, ep.y, ep.z, bonusBurst ? 1 : 0, 1, 0, bonusBurst ? 1.85f : 1.05f));
+                    if (hit.size() >= 2) return false;
                 }
             }
             pos = next;
@@ -4791,223 +4871,469 @@ public class SpellManager {
         }
     }
 
-    private static class PolarisBeaconTask implements ActiveSpellInstance {
+    /**
+     * 2. «Звёздная Туманность»: дрейфующее космическое газовое облако!
+     *    - Гасит и сжигает вражеские снаряды (стрелы/фаерболы) внутри туманности!
+     *    - Замедляет и ослабляет врагов в вязком звёздном свете!
+     *    - Каждые 16 тиков внутри туманности рождается протозвезда и бьёт лучом в ближайшего врага, вешая Метку!
+     */
+    private static class StarNebulaTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 baseCenter;
+        private Vec3 pos;
+        private final Vec3 driftVel;
         private int age = 0;
-        private static final int DURATION = 140;
-        private static final double RADIUS = 8.0;
+        private static final int DURATION = 100;
+        private static final double RADIUS = 4.4;
 
-        PolarisBeaconTask(ServerLevel level, UUID casterId, Vec3 baseCenter) {
+        StarNebulaTask(ServerLevel level, UUID casterId, Vec3 startPos, Vec3 driftVel) {
             this.level = level;
             this.casterId = casterId;
-            this.baseCenter = baseCenter;
+            this.pos = startPos;
+            this.driftVel = driftVel;
         }
 
         @Override
         public boolean tick() {
             age++;
-            Vec3 starPos = baseCenter.add(0, 3.2, 0);
-            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            pos = pos.add(driftVel);
 
-            // Бафф мага рядом с Полярной Звездой: Скорость II + восстановление Маны!
-            if (caster != null && caster.isAlive() && caster.position().distanceTo(baseCenter) <= RADIUS + 1.5) {
-                if (age % 15 == 1) {
-                    caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 35, 1, false, false));
-                    PlayerMagicManager.restoreMana(caster, 2.2f);
+            // 1. Перехват и аннигиляция вражеских снарядов внутри Звёздной Туманности!
+            AABB box = new AABB(pos, pos).inflate(RADIUS, 3.6, RADIUS);
+            for (Projectile proj : level.getEntitiesOfClass(Projectile.class, box, p -> p.isAlive())) {
+                if (proj.getOwner() != null && proj.getOwner().getUUID().equals(casterId)) continue;
+                Vec3 pp = proj.position();
+                PacketDistributor.sendToPlayersNear(level, null, pp.x, pp.y, pp.z, 80.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, pp.x, pp.y, pp.z, 0, 1, 0, 0.7f));
+                proj.discard();
+            }
+
+            // 2. Вязкий звёздный свет замедляет и ослабляет врагов внутри туманности
+            if (age % 8 == 2) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(pos) <= RADIUS + 0.8)) {
+                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 1, false, false));
+                    e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 25, 0, false, false));
                 }
             }
 
-            // Каждые 24 тика (1.2 сек) Полярная Звезда метит врагов и бьёт лучами созвездия!
-            if (age % 24 == 10 && age < DURATION - 4) {
-                List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class, new AABB(baseCenter, baseCenter).inflate(RADIUS, 5.5, RADIUS),
-                        e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(baseCenter) <= RADIUS);
-
-                if (!enemies.isEmpty()) {
-                    level.playSound(null, starPos.x, starPos.y, starPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.95f, 1.55f);
-                    int fired = 0;
-                    for (LivingEntity e : enemies) {
-                        if (fired >= 4) break;
-                        fired++;
-                        Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                        PacketDistributor.sendToPlayersNear(level, null, starPos.x, starPos.y, starPos.z, 112.0,
-                                new VfxPayload(VfxPayload.TYPE_STAR_LINK_PULSE, starPos.x, starPos.y, starPos.z, ep.x, ep.y, ep.z, 0.95f));
-                        dealStarMagicDamage(level, casterId, e, 4.8f, true, false, "polaris_beacon", 1);
-                    }
-                }
-            }
-            return age < DURATION;
-        }
-    }
-
-    private static class StellarAegisTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private int age = 0;
-        private static final int DURATION = 140;
-
-        StellarAegisTask(ServerLevel level, UUID casterId) {
-            this.level = level;
-            this.casterId = casterId;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-            if (caster == null || !caster.isAlive() || caster.isRemoved() || !StarManager.hasAegis(caster)) {
-                return false;
-            }
-            // Каждые 22 тика одна из 5 орбитальных звёзд сама стреляет звёздным лучом в ближайшего врага в 8 бл.!
-            if (age % 22 == 12) {
-                LivingEntity prey = level.getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(8.0, 4.0, 8.0),
+            // 3. Каждые 16 тиков внутри туманности рождается яркая мини-звезда и бьёт в ближайшего врага (до 9 бл.)!
+            if (age >= 10 && age % 16 == 10 && age < DURATION - 4) {
+                LivingEntity prey = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(9.2, 5.0, 9.2),
                                 e -> e.isAlive() && !e.getUUID().equals(casterId))
                         .stream()
-                        .min(Comparator.comparingDouble(e -> e.distanceToSqr(caster)))
+                        .min(Comparator.comparingDouble(e -> e.distanceToSqr(pos)))
                         .orElse(null);
                 if (prey != null) {
-                    Vec3 from = caster.position().add(0, 1.45, 0);
-                    Vec3 to = prey.position().add(0, prey.getBbHeight() * 0.55, 0);
-                    level.playSound(null, from.x, from.y, from.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.75f, 1.72f);
-                    PacketDistributor.sendToPlayersNear(level, null, from.x, from.y, from.z, 96.0,
-                            new VfxPayload(VfxPayload.TYPE_STAR_LINK_PULSE, from.x, from.y, from.z, to.x, to.y, to.z, 0.85f));
-                    dealStarMagicDamage(level, casterId, prey, 4.4f, true, true, "stellar_aegis", 1);
+                    Vec3 birthPos = pos.add((level.random.nextDouble() - 0.5) * 2.4, (level.random.nextDouble() - 0.5) * 1.4, (level.random.nextDouble() - 0.5) * 2.4);
+                    Vec3 ep = prey.position().add(0, prey.getBbHeight() * 0.55, 0);
+                    level.playSound(null, birthPos.x, birthPos.y, birthPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.65f);
+                    PacketDistributor.sendToPlayersNear(level, null, birthPos.x, birthPos.y, birthPos.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_STAR_LINK_PULSE, birthPos.x, birthPos.y, birthPos.z, ep.x, ep.y, ep.z, 1.05f));
+                    dealStarMagicDamage(level, casterId, prey, 5.4f, true, true, "constellation_bind", 2);
                 }
             }
             return age < DURATION;
         }
     }
 
-    private static class CelestialOrreryTask implements ActiveSpellInstance {
+    /**
+     * 5. «Созвездие-Ловушка»: 3-звёздная треугольная лазерная арена!
+     *    - Любой враг внутри не может пересечь лазерные грани треугольника (отбрасывается внутрь с уроном и Меткой).
+     *    - На 86-м тике 3 вершины схлопываются в центр, сжимая всех пойманных и взрывая созвездие!
+     */
+    private static class ConstellationCageTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final Vec3 center;
+        private final float yaw;
+        private final Map<UUID, Integer> edgeZapCd = new HashMap<>();
         private int age = 0;
-        private static final int DURATION = 130;
-        private static final double RADIUS = 10.0;
+        private static final int COLLAPSE_TICK = 86;
+        private static final double RADIUS = 6.2;
 
-        CelestialOrreryTask(ServerLevel level, UUID casterId, Vec3 center) {
+        ConstellationCageTask(ServerLevel level, UUID casterId, Vec3 center, float yaw) {
             this.level = level;
             this.casterId = casterId;
             this.center = center;
+            this.yaw = yaw;
         }
 
         @Override
         public boolean tick() {
             age++;
-            // Каждые 20 тиков метим и замедляем врагов внутри Астрального Планетария
-            if (age == 6 || age % 22 == 6) {
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 5.5, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
-                    StarManager.applyStarMark(level, e, 160);
-                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 35, 2, false, false));
-                    if (age == 6) {
-                        StarManager.applyConstellationBind(level, e, 40);
+            if (!edgeZapCd.isEmpty()) {
+                Iterator<Map.Entry<UUID, Integer>> it = edgeZapCd.entrySet().iterator();
+                while (it.hasNext()) {
+                    Map.Entry<UUID, Integer> en = it.next();
+                    int v = en.getValue() - 1;
+                    if (v <= 0) it.remove();
+                    else en.setValue(v);
+                }
+            }
+
+            // Вычисляем 3 вершины равностороннего треугольника созвездия
+            Vec3[] verts = new Vec3[3];
+            for (int i = 0; i < 3; i++) {
+                double a = yaw + i * (Math.PI * 2.0 / 3.0);
+                verts[i] = center.add(Math.cos(a) * RADIUS, 0, Math.sin(a) * RADIUS);
+            }
+
+            // Активный барьер граней (тики 6..84): касание любой из 3 лазерных стен бьёт и откидывает ВНУТРЬ!
+            if (age >= 6 && age < COLLAPSE_TICK && age % 2 == 0) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS + 1.5, 4.5, RADIUS + 1.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 ep = e.position();
+                    double minEdgeDist = Double.MAX_VALUE;
+                    for (int i = 0; i < 3; i++) {
+                        double d = distPointToSeg2D(ep.x, ep.z, verts[i].x, verts[i].z, verts[(i + 1) % 3].x, verts[(i + 1) % 3].z);
+                        if (d < minEdgeDist) minEdgeDist = d;
                     }
-                }
-            }
-
-            // 16 точечных звёздных копий падают прямо с 7 небесных узлов созвездия (каждые 7 тиков)!
-            if (age >= 12 && age <= 118 && age % 7 == 5) {
-                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS);
-
-                Vec3 impact;
-                if (!targets.isEmpty()) {
-                    LivingEntity chosen = targets.get(level.random.nextInt(targets.size()));
-                    impact = chosen.position().add(0, 0.2, 0);
-                } else {
-                    double ang = level.random.nextDouble() * Math.PI * 2.0;
-                    double r = Math.sqrt(level.random.nextDouble()) * (RADIUS - 1.2);
-                    impact = snapToSurface(level, center.add(Math.cos(ang) * r, 0, Math.sin(ang) * r));
-                }
-
-                int nodeIdx = (age / 7) % 7;
-                double nodeAng = nodeIdx * (Math.PI * 2.0 / 7.0) + (age * 0.03);
-                Vec3 skyNode = center.add(Math.cos(nodeAng) * (RADIUS * 0.65), 8.8, Math.sin(nodeAng) * (RADIUS * 0.65));
-
-                level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 0.85f, 1.45f);
-                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y, impact.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_STAR_LANCE_DROP, skyNode.x, skyNode.y, skyNode.z,
-                                impact.x, impact.y, impact.z, 1.0f));
-
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(2.7, 3.2, 2.7),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    dealStarMagicDamage(level, casterId, e, 6.4f, true, true, "celestial_orrery", 2);
-                }
-            }
-            return age < DURATION;
-        }
-    }
-
-    private static class SupernovaConstellationTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private final Vec3 center;
-        private int age = 0;
-        private static final int DETONATE_TICK = 64;
-        private static final int DURATION = 94;
-        private static final double RADIUS = 11.0;
-
-        SupernovaConstellationTask(ServerLevel level, UUID casterId, Vec3 center) {
-            this.level = level;
-            this.casterId = casterId;
-            this.center = center;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            Vec3 starCore = center.add(0, 5.2, 0);
-
-            // Фаза притяжения к рождающейся Сверхновой (тики 1..62): метим, стягиваем и держим лучами!
-            if (age < DETONATE_TICK && age % 4 == 0) {
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 7.5, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    if (e.position().distanceTo(center) <= RADIUS) {
-                        if (!StarManager.isMarked(e)) {
-                            StarManager.applyStarMark(level, e, 160);
-                        }
-                        Vec3 toPull = center.add(0, 1.6, 0).subtract(e.position());
-                        double d = toPull.length();
-                        if (d > 0.8) {
-                            double spd = Math.min(0.42, 0.14 + (age / (double) DETONATE_TICK) * 0.24);
-                            e.setDeltaMovement(e.getDeltaMovement().scale(0.55).add(toPull.scale(spd / d)));
-                            e.fallDistance = 0.0f;
+                    if (minEdgeDist <= 1.05) {
+                        // Откидываем внутрь центра треугольника!
+                        Vec3 toIn = center.subtract(ep);
+                        Vec3 h = new Vec3(toIn.x, 0, toIn.z);
+                        if (h.lengthSqr() > 1e-4) {
+                            h = h.normalize();
+                            e.setDeltaMovement(h.x * 0.85, 0.28, h.z * 0.85);
                             e.hurtMarked = true;
                         }
-                        if (age % 12 == 0) {
-                            Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                            PacketDistributor.sendToPlayersNear(level, null, starCore.x, starCore.y, starCore.z, 128.0,
-                                    new VfxPayload(VfxPayload.TYPE_STAR_LINK_PULSE, starCore.x, starCore.y, starCore.z, ep.x, ep.y, ep.z, 1.15f));
+                        if (!edgeZapCd.containsKey(e.getUUID())) {
+                            edgeZapCd.put(e.getUUID(), 14);
+                            level.playSound(null, ep.x, ep.y + 1.0, ep.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.65f);
+                            dealStarMagicDamage(level, casterId, e, 4.8f, true, true, "stellar_aegis", 2);
                         }
                     }
                 }
             }
 
-            // Тик 64: РОЖДЕНИЕ СВЕРХНОВОЙ — ослепительный золотисто-сапфировый взрыв!
-            if (age == DETONATE_TICK) {
-                level.playSound(null, starCore.x, starCore.y, starCore.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.72f);
-                level.playSound(null, starCore.x, starCore.y, starCore.z, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.25f, 1.35f);
-                PacketDistributor.sendToPlayersNear(level, null, starCore.x, starCore.y, starCore.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, starCore.x, starCore.y, starCore.z, 1, 1, 0, 5.2f));
+            // Тик 86: 3 звезды-вершины стремительно смыкаются в центре -> сжатие и взрыв Созвездия!
+            if (age >= COLLAPSE_TICK) {
+                level.playSound(null, center.x, center.y + 1.2, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.35f, 1.05f);
+                level.playSound(null, center.x, center.y + 1.2, center.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.4f, 1.25f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.2, center.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, center.x, center.y + 1.2, center.z, 1, 1, 0, 3.2f));
 
-                List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 8.5, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 5.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(center) <= RADIUS) {
+                        Vec3 pull = center.subtract(e.position());
+                        e.setDeltaMovement(pull.x * 0.45, 0.42, pull.z * 0.45);
+                        e.hurtMarked = true;
+                        dealStarMagicDamage(level, casterId, e, 11.5f, true, true, "stellar_aegis", 5);
+                    }
+                }
+                return false;
+            }
+            return true;
+        }
+    }
 
-                for (LivingEntity e : victims) {
-                    boolean hadMark = StarManager.consumeStarMark(level, e);
-                    float dmg = hadMark ? 25.0f : 16.5f;
-                    dealStarMagicDamage(level, casterId, e, dmg, false, false, "supernova_constellation", hadMark ? 11 : 6);
-                    Vec3 out = e.position().subtract(center);
-                    Vec3 h = new Vec3(out.x, 0, out.z);
-                    h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
-                    e.setDeltaMovement(h.x * 1.45, 0.75, h.z * 1.45);
-                    e.hurtMarked = true;
+    /**
+     * 6. «Двойная Звезда»: Голубой Гигант и Золотой Карлик вращаются вокруг друг друга и ЛЕТЯТ ЗА ПРИЦЕЛОМ ИГРОКА!
+     *    Нажмите [Shift] (после 0.5с) или дождитесь 3.5с -> столкновение звёзд в Килоновой с детонацией всех Меток!
+     */
+    private static class BinaryStarTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final int vfxId;
+        private Vec3 centerPos;
+        private int age = 0;
+        private static final int DURATION = 72;
+
+        BinaryStarTask(ServerLevel level, UUID casterId, Vec3 startPos, int vfxId) {
+            this.level = level;
+            this.casterId = casterId;
+            this.centerPos = startPos;
+            this.vfxId = vfxId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            boolean earlyDetonate = false;
+
+            if (caster != null && caster.isAlive() && !caster.isRemoved()) {
+                Vec3 look = caster.getLookAngle().normalize();
+                Vec3 aimPoint = caster.getEyePosition().add(look.scale(10.5));
+                BlockHitResult hit = level.clip(new ClipContext(caster.getEyePosition(), aimPoint,
+                        ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
+                Vec3 goal = hit.getType() != HitResult.Type.MISS ? hit.getLocation().add(0, 1.35, 0) : aimPoint;
+
+                Vec3 delta = goal.subtract(centerPos);
+                double len = delta.length();
+                if (len > 0.15) {
+                    centerPos = centerPos.add(delta.scale(Math.min(0.62, len * 0.26) / len));
+                }
+
+                if (age % 6 == 1 && age < DURATION - 4) {
+                    caster.displayClientMessage(
+                            Component.literal("✦ Двойная Звезда — наводите прицелом • [Shift] столкнуть в Килоновой!")
+                                    .withStyle(ChatFormatting.GOLD), true);
+                }
+                if (age >= 10 && caster.isShiftKeyDown()) {
+                    earlyDetonate = true;
+                }
+            }
+
+            if (age % 2 == 0) {
+                PacketDistributor.sendToPlayersNear(level, null, centerPos.x, centerPos.y, centerPos.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_BINARY_STAR_UPDATE, centerPos.x, centerPos.y, centerPos.z,
+                                vfxId, Math.max(2, DURATION - age), earlyDetonate ? 1 : 0, 1.0f));
+            }
+
+            // Орбитальные срезы и втягивание врагов между двумя танцующими звёздами!
+            if (age % 8 == 3 && !earlyDetonate) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(centerPos, centerPos).inflate(3.6, 3.0, 3.6),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    dealStarMagicDamage(level, casterId, e, 4.4f, true, true, "zodiac_alignment", 1);
+                    Vec3 pull = centerPos.subtract(e.position());
+                    if (pull.lengthSqr() > 0.25) {
+                        e.setDeltaMovement(e.getDeltaMovement().scale(0.5).add(pull.normalize().scale(0.28)));
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+
+            // СТОЛКНОВЕНИЕ В КИЛОНОВОЙ (по [Shift] или в конце 3.5с) — сжигает все Звёздные Метки в 8 бл.!
+            if (earlyDetonate || age >= DURATION) {
+                // Гасим орбитальный VFX на клиенте
+                PacketDistributor.sendToPlayersNear(level, null, centerPos.x, centerPos.y, centerPos.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_BINARY_STAR_UPDATE, centerPos.x, centerPos.y, centerPos.z,
+                                vfxId, 0, 1, 1.0f));
+
+                level.playSound(null, centerPos.x, centerPos.y, centerPos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.75f, 0.85f);
+                level.playSound(null, centerPos.x, centerPos.y, centerPos.z, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.45f);
+                PacketDistributor.sendToPlayersNear(level, null, centerPos.x, centerPos.y, centerPos.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, centerPos.x, centerPos.y, centerPos.z, 1, 1, 0, 4.2f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(centerPos, centerPos).inflate(7.8, 5.5, 7.8),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(centerPos) <= 8.0) {
+                        boolean consumed = StarManager.consumeStarMark(level, e);
+                        if (consumed) {
+                            Vec3 bp = e.position();
+                            PacketDistributor.sendToPlayersNear(level, null, bp.x, bp.y, bp.z, 128.0,
+                                    new VfxPayload(VfxPayload.TYPE_ZODIAC_PILLAR, bp.x, bp.y, bp.z, 0, 1, 0, 1.25f));
+                        }
+                        dealStarMagicDamage(level, casterId, e, consumed ? 19.5f : 12.0f, false, false, "zodiac_alignment", consumed ? 7 : 3);
+                        Vec3 out = e.position().subtract(centerPos);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                        e.setDeltaMovement(h.x * 1.15, 0.58, h.z * 1.15);
+                        e.hurtMarked = true;
+                    }
+                }
+                return false;
+            }
+            return true;
+        }
+    }
+
+    /**
+     * 7. «Звездопад Судьбы»: ПОЛНОСТЬЮ УПРАВЛЯЕМЫЙ ИГРОКОМ ЗВЕЗДОПАД НА 5.5 СЕК.!
+     *    Живая 3D-астролябия-прицел скользит по земле ровно туда, куда смотрит игрок (до 32 бл.),
+     *    и 18 комет + финальная Королевская Комета обрушиваются прямо в ваш курсор!
+     */
+    private static class StarfallControllerTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final int vfxId;
+        private Vec3 cursorPos;
+        private int age = 0;
+        private int cometsDropped = 0;
+        private static final int DURATION = 112;
+
+        StarfallControllerTask(ServerLevel level, UUID casterId, Vec3 startCursor, int vfxId) {
+            this.level = level;
+            this.casterId = casterId;
+            this.cursorPos = startCursor;
+            this.vfxId = vfxId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster != null && caster.isAlive() && !caster.isRemoved()) {
+                Vec3 aimed = snapToSurface(level, raycastGround(level, caster, 32.0));
+                cursorPos = cursorPos.lerp(aimed, 0.55);
+
+                if (age % 2 == 0) {
+                    PacketDistributor.sendToPlayersNear(level, null, cursorPos.x, cursorPos.y, cursorPos.z, 150.0,
+                            new VfxPayload(VfxPayload.TYPE_STARFALL_CURSOR, cursorPos.x, cursorPos.y, cursorPos.z,
+                                    vfxId, Math.max(2, DURATION - age), 0, 3.6f));
+                }
+                if (age % 8 == 1 && age < DURATION - 4) {
+                    String sec = String.format(Locale.ROOT, "%.1f", (DURATION - age) / 20.0f);
+                    caster.displayClientMessage(
+                            Component.literal("✦ Звездопад Судьбы — водите прицелом по врагам! (" + sec + "с)")
+                                    .withStyle(ChatFormatting.GOLD), true);
+                }
+            }
+
+            // Каждые 6 тиков (18 раз!) с неба летит комета прямо в текущую точку курсора!
+            if (age >= 6 && age <= 108 && age % 6 == 0) {
+                cometsDropped++;
+                boolean isRoyal = (cometsDropped >= 18 || age == 108);
+                double jitter = isRoyal ? 0.0 : 1.35;
+                Vec3 impact = isRoyal
+                        ? cursorPos
+                        : snapToSurface(level, cursorPos.add((level.random.nextDouble() - 0.5) * jitter * 2.0, 0, (level.random.nextDouble() - 0.5) * jitter * 2.0));
+
+                // Диагональный наклон падения кометы с высокого звёздного неба!
+                double skyAng = cometsDropped * 0.9;
+                Vec3 skyStart = impact.add(Math.cos(skyAng) * 5.2, isRoyal ? 16.0 : 12.5, Math.sin(skyAng) * 5.2);
+
+                level.playSound(null, impact.x, impact.y, impact.z,
+                        isRoyal ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.AMETHYST_CLUSTER_BREAK,
+                        SoundSource.PLAYERS, isRoyal ? 1.85f : 0.95f, isRoyal ? 0.78f : (1.25f + level.random.nextFloat() * 0.35f));
+
+                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y, impact.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_LANCE_DROP,
+                                skyStart.x, skyStart.y, skyStart.z,
+                                impact.x, impact.y, impact.z,
+                                isRoyal ? 2.25f : 1.15f));
+
+                if (isRoyal) {
+                    PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y + 0.6, impact.z, 150.0,
+                            new VfxPayload(VfxPayload.TYPE_STAR_BURST, impact.x, impact.y + 0.6, impact.z, 1, 1, 0, 4.4f));
+                }
+
+                double rad = isRoyal ? 5.8 : 3.2;
+                float dmg = isRoyal ? 18.0f : 6.4f;
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(rad, 4.0, rad),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(impact) <= rad) {
+                        dealStarMagicDamage(level, casterId, e, dmg, true, true, "celestial_orrery", isRoyal ? 8 : 1);
+                        if (isRoyal) {
+                            Vec3 out = e.position().subtract(impact);
+                            Vec3 h = new Vec3(out.x, 0, out.z);
+                            h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                            e.setDeltaMovement(h.x * 1.25, 0.68, h.z * 1.25);
+                            e.hurtMarked = true;
+                        }
+                    }
                 }
             }
             return age < DURATION;
         }
+    }
+
+    /**
+     * 8. «Пульсар-Маяк»: рождает Нейтронную Звезду в космической туманности с 4 вращающимися 14-бл. лучами!
+     *    Лучи сметают врагов на 360° с ускорением, а в финале (тик 92) сходятся в колоссальный Квазар по взгляду мага!
+     */
+    private static class PulsarBeaconTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private final Map<UUID, Integer> beamHitCd = new HashMap<>();
+        private static final int QUASAR_TICK = 92;
+        private static final int DURATION = 108;
+        private static final double BEAM_LEN = 14.0;
+
+        PulsarBeaconTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (!beamHitCd.isEmpty()) {
+                Iterator<Map.Entry<UUID, Integer>> it = beamHitCd.entrySet().iterator();
+                while (it.hasNext()) {
+                    Map.Entry<UUID, Integer> en = it.next();
+                    int v = en.getValue() - 1;
+                    if (v <= 0) it.remove();
+                    else en.setValue(v);
+                }
+            }
+
+            Vec3 pulsarCore = center.add(0, 1.9, 0);
+
+            // Фаза вращающегося маяка (тики 8..90): 4 гигантских луча прометают всё на 360°!
+            if (age >= 8 && age < QUASAR_TICK && age % 2 == 0) {
+                double tSec = age / 20.0;
+                // Точно совпадает с формулой угла на клиенте в StarPulsarEffect!
+                double angle = tSec * 1.45 + 0.28 * tSec * tSec;
+
+                List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(pulsarCore, pulsarCore).inflate(BEAM_LEN + 1.0, 5.0, BEAM_LEN + 1.0),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId));
+
+                for (LivingEntity e : nearby) {
+                    if (beamHitCd.containsKey(e.getUUID())) continue;
+                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                    for (int b = 0; b < 4; b++) {
+                        double ba = angle + b * (Math.PI * 0.5);
+                        double ex = pulsarCore.x + Math.cos(ba) * BEAM_LEN;
+                        double ez = pulsarCore.z + Math.sin(ba) * BEAM_LEN;
+                        double dist = distPointToSeg2D(ep.x, ep.z, pulsarCore.x, pulsarCore.z, ex, ez);
+                        if (dist <= 1.25 && Math.abs(ep.y - pulsarCore.y) <= 3.2) {
+                            beamHitCd.put(e.getUUID(), 12);
+                            dealStarMagicDamage(level, casterId, e, 6.8f, true, true, "supernova_constellation", 2);
+                            // Касательное сметание по ходу вращения луча!
+                            Vec3 tang = new Vec3(-Math.sin(ba), 0.28, Math.cos(ba)).normalize();
+                            e.setDeltaMovement(tang.x * 0.85, 0.34, tang.z * 0.85);
+                            e.hurtMarked = true;
+                            level.playSound(null, ep.x, ep.y, ep.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.65f);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Тик 92: ФИНАЛЬНЫЙ УПРАВЛЯЕМЫЙ КВАЗАР — все 4 луча сходятся в точку, куда смотрит маг!
+            if (age == QUASAR_TICK) {
+                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+                Vec3 quasarTarget = (caster != null && caster.isAlive())
+                        ? raycastGround(level, caster, 28.0).add(0, 1.0, 0)
+                        : pulsarCore.add(14.0, 0, 0);
+                Vec3 qDir = quasarTarget.subtract(pulsarCore);
+                qDir = qDir.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : qDir.normalize();
+                Vec3 quasarEnd = pulsarCore.add(qDir.scale(22.0));
+
+                level.playSound(null, pulsarCore.x, pulsarCore.y, pulsarCore.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.68f);
+                level.playSound(null, pulsarCore.x, pulsarCore.y, pulsarCore.z, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.2f, 1.45f);
+
+                PacketDistributor.sendToPlayersNear(level, null, pulsarCore.x, pulsarCore.y, pulsarCore.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_QUASAR_BEAM,
+                                pulsarCore.x, pulsarCore.y, pulsarCore.z,
+                                quasarEnd.x, quasarEnd.y, quasarEnd.z, 1.5f));
+                PacketDistributor.sendToPlayersNear(level, null, pulsarCore.x, pulsarCore.y, pulsarCore.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, pulsarCore.x, pulsarCore.y, pulsarCore.z, 1, 1, 0, 4.5f));
+
+                // Пробивающий урон Квазара по всей 22-бл. линии + взрыв всех Меток рядом!
+                Vec3 seg = quasarEnd.subtract(pulsarCore);
+                double lenSq = Math.max(1e-4, seg.lengthSqr());
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pulsarCore, quasarEnd).inflate(3.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 p = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                    double t = Math.max(0.0, Math.min(1.0, p.subtract(pulsarCore).dot(seg) / lenSq));
+                    Vec3 closest = pulsarCore.add(seg.scale(t));
+                    if (p.distanceTo(closest) <= 2.9) {
+                        boolean marked = StarManager.consumeStarMark(level, e);
+                        dealStarMagicDamage(level, casterId, e, marked ? 24.0f : 16.5f, false, false, "supernova_constellation", marked ? 10 : 5);
+                        e.setDeltaMovement(qDir.x * 1.45, 0.65, qDir.z * 1.45);
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static double distPointToSeg2D(double px, double pz, double ax, double az, double bx, double bz) {
+        double vx = bx - ax, vz = bz - az;
+        double wx = px - ax, wz = pz - az;
+        double lenSq = vx * vx + vz * vz;
+        double t = lenSq < 1e-6 ? 0.0 : Math.max(0.0, Math.min(1.0, (wx * vx + wz * vz) / lenSq));
+        double cx = ax + vx * t, cz = az + vz * t;
+        return Math.hypot(px - cx, pz - cz);
     }
 }

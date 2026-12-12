@@ -139,6 +139,14 @@ public record VfxPayload(
     public static final int TYPE_CELESTIAL_ORRERY = 104;
     public static final int TYPE_STAR_LANCE_DROP = 105;
     public static final int TYPE_STAR_SUPERNOVA = 106;
+    public static final int TYPE_CELESTIAL_BOW = 107;
+    public static final int TYPE_STAR_NEBULA = 108;
+    public static final int TYPE_ASTRAL_SWAP = 109;
+    public static final int TYPE_CONSTELLATION_CAGE = 110;
+    public static final int TYPE_BINARY_STAR_UPDATE = 111;
+    public static final int TYPE_STARFALL_CURSOR = 112;
+    public static final int TYPE_STAR_PULSAR = 113;
+    public static final int TYPE_QUASAR_BEAM = 114;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
