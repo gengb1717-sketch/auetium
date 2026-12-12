@@ -15,6 +15,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -1514,69 +1515,149 @@ public final class VfxMeshBuilder {
     }
 
     // =========================================================================
-    // CELESTIAL BOW & COSMIC NEBULA 3D GEOMETRY (v0.14.1)
+    // CELESTIAL BOW, SPIRAL GALAXY & COMET 3D GEOMETRY (v0.14.2)
     // =========================================================================
 
     /**
-     * Настоящий скульптурный 3D-Лук Созвездия Стрельца, поворачивающийся за взглядом мага!
-     * drawAmount: 0.0 = тетива отпущена, 1.0 = максимально натянута со светящейся звёздной стрелой!
+     * Скульптурный 3D-Лук Созвездия Стрельца с вибрирующей тетивой после выстрела и звёздной стрелой!
      */
     public static void drawCelestialBow(PoseStack poseStack, Vec3 center, Vec3 aimDir, Vec3 camPos,
-                                        float drawAmount, float scale, float timeSec,
+                                        float drawAmount, float recoilVib, float scale, float timeSec,
                                         float r, float g, float b, float a) {
         Vec3 fwd = aimDir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : aimDir.normalize();
         Vec3 upRef = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
         Vec3 right = fwd.cross(upRef).normalize();
         Vec3 up = right.cross(fwd).normalize();
 
-        // Слегка наклоняем лук на 18° для стильной кинематографичной позы в воздухе
-        double tilt = 0.30;
+        double tilt = 0.28;
         Vec3 bowUp = up.scale(Math.cos(tilt)).add(right.scale(Math.sin(tilt))).normalize();
 
-        int segs = 12;
+        int segs = 14;
         Vec3[] arcPts = new Vec3[segs + 1];
-        float bowHalfH = 1.28f * scale;
-        float bowCurve = (0.48f + drawAmount * 0.22f) * scale;
+        Vec3[] innerArcPts = new Vec3[segs + 1];
+        float bowHalfH = 1.32f * scale;
+        float bowCurve = (0.50f + drawAmount * 0.24f) * scale;
 
         for (int i = 0; i <= segs; i++) {
-            float u = (float) i / segs;          // 0..1 от нижнего рога до верхнего
-            float s = u * 2.0f - 1.0f;           // -1..+1
-            // Элегантный рекурсивный профиль (загнутые кончики рогов лука!)
-            float backCurve = (s * s) * bowCurve - (float) Math.pow(Math.abs(s), 5.0) * 0.14f * scale;
-            arcPts[i] = center
-                    .add(bowUp.scale(s * bowHalfH))
-                    .add(fwd.scale(0.32f * scale - backCurve));
+            float u = (float) i / segs;
+            float s = u * 2.0f - 1.0f;
+            float backCurve = (s * s) * bowCurve - (float) Math.pow(Math.abs(s), 5.0) * 0.16f * scale;
+            arcPts[i] = center.add(bowUp.scale(s * bowHalfH)).add(fwd.scale(0.36f * scale - backCurve));
+            innerArcPts[i] = center.add(bowUp.scale(s * bowHalfH * 0.88f)).add(fwd.scale(0.24f * scale - backCurve * 0.85f));
         }
 
-        // 1. Основная сияющая золотая дуга лука (через толстую 3D-ленту)
-        List<Vec3> arcList = java.util.Arrays.asList(arcPts);
-        drawRibbon(poseStack, arcList, camPos, 0.13f * scale, r, g, b, a);
+        // 1. Внешняя золотая и внутренняя сапфировая дуги рекурсивного лука!
+        drawRibbon(poseStack, java.util.Arrays.asList(arcPts), camPos, 0.13f * scale, r, g, b, a);
+        drawRibbon(poseStack, java.util.Arrays.asList(innerArcPts), camPos, 0.06f * scale, 0.36f, 0.86f, 1.00f, a * 0.90f);
 
-        // 2. Внутренние декоративные усилители-ребра у рукояти лука
-        Vec3 gripTop = arcPts[segs / 2 + 2];
-        Vec3 gripBot = arcPts[segs / 2 - 2];
-        Vec3 gripCenter = center.add(fwd.scale(0.48f * scale));
-        drawBeam(poseStack, gripCenter, gripTop, 0.055f * scale, 0.42f, 0.84f, 1.00f, a * 0.92f);
-        drawBeam(poseStack, gripCenter, gripBot, 0.055f * scale, 0.42f, 0.84f, 1.00f, a * 0.92f);
+        // 2. Звёздная рукоять-щиток по центру лука
+        Vec3 gripCenter = center.add(fwd.scale(0.42f * scale));
+        drawStar3D(poseStack, gripCenter, 0.24f * scale, timeSec * 2.2f, 0.44f, 0.88f, 1.00f, a);
 
-        // 3. Звёздные навершия на обоих концах лука
+        // 3. Звёздные рога-навершия на концах лука
         Vec3 tipBot = arcPts[0];
         Vec3 tipTop = arcPts[segs];
-        drawStar3D(poseStack, tipTop, 0.20f * scale, timeSec * 3.0f, 1.00f, 0.94f, 0.62f, a);
-        drawStar3D(poseStack, tipBot, 0.20f * scale, -timeSec * 3.0f, 1.00f, 0.94f, 0.62f, a);
+        drawStar3D(poseStack, tipTop, 0.21f * scale, timeSec * 3.5f, 1.00f, 0.94f, 0.62f, a);
+        drawStar3D(poseStack, tipBot, 0.21f * scale, -timeSec * 3.5f, 1.00f, 0.94f, 0.62f, a);
 
-        // 4. Натянутая световая тетива (от верхнего кончика -> точка натяжения -> нижний кончик)
-        Vec3 nockPos = center.subtract(fwd.scale((0.12f + drawAmount * 0.88f) * scale));
-        drawConstellationLine(poseStack, tipTop, nockPos, camPos, 0.045f * scale, 0.56f, 0.92f, 1.00f, a);
-        drawConstellationLine(poseStack, tipBot, nockPos, camPos, 0.045f * scale, 0.56f, 0.92f, 1.00f, a);
+        // 4. Живая натянутая или вибрирующая после отпускания тетива!
+        float stringBack = (0.10f + drawAmount * 0.92f) * scale + recoilVib * 0.16f * scale;
+        Vec3 nockPos = center.subtract(fwd.scale(stringBack));
+        drawConstellationLine(poseStack, tipTop, nockPos, camPos, 0.048f * scale, 0.56f, 0.94f, 1.00f, a);
+        drawConstellationLine(poseStack, tipBot, nockPos, camPos, 0.048f * scale, 0.56f, 0.94f, 1.00f, a);
 
-        // 5. Натянутая звёздная стрела с ярким звёздным наконечником (видна при натяжении!)
-        if (drawAmount > 0.08f) {
-            float arrowAlpha = Math.min(1.0f, drawAmount * 2.2f) * a;
-            Vec3 arrowTip = nockPos.add(fwd.scale(1.45f * scale));
-            drawBeam(poseStack, nockPos, arrowTip, 0.065f * scale, 1.00f, 0.96f, 0.72f, arrowAlpha);
-            drawStar3D(poseStack, arrowTip, (0.22f + drawAmount * 0.14f) * scale, timeSec * 6.0f,
-                    1.00f, 0.94f, 0.58f, arrowAlpha);
+        // 5. Сияющая звёздная стрела (с оперением и наконечником-звездой!)
+        if (drawAmount > 0.06f) {
+            float arrowAlpha = Math.min(1.0f, drawAmount * 2.4f) * a;
+            Vec3 arrowTip = nockPos.add(fwd.scale(1.55f * scale));
+            drawBeam(poseStack, nockPos, arrowTip, 0.065f * scale, 1.00f, 0.96f, 0.74f, arrowAlpha);
+            drawStar3D(poseStack, arrowTip, (0.20f + drawAmount * 0.16f) * scale, timeSec * 7.0f,
+                    1.00f, 0.95f, 0.60f, arrowAlpha);
         }
+    }
+
+    /**
+     * Живые вращающиеся 3D-рукава Спиральной Галактики (3 изогнутые ленты + мягкие галактические диски, ZERO облачных комков!).
+     */
+    public static void drawSpiralGalaxyArms(PoseStack poseStack, Vec3 center, Vec3 normal, Vec3 camPos,
+                                            float radius, float spinRad, float timeSec,
+                                            float r, float g, float b, float a) {
+        Vec3 n = normal.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : normal.normalize();
+        Vec3 ref = Math.abs(n.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = n.cross(ref).normalize();
+        Vec3 fwd = right.cross(n).normalize();
+
+        // 1. Два мягких переливающихся диска туманности (внешний + внутренний со встречным вращением)
+        drawAccretionDisk(poseStack, center, n, radius * 0.10f, radius * 1.05f, spinRad, 32, r, g, b, a * 0.78f);
+        drawAccretionDisk(poseStack, center.add(n.scale(0.06)), n, radius * 0.08f, radius * 0.72f, -spinRad * 1.35f, 28,
+                0.36f, 0.88f, 1.00f, a * 0.62f);
+
+        // 2. Три плавно вьющихся 3D-рукава спиральной галактики (живые волны в пространстве!)
+        for (int arm = 0; arm < 3; arm++) {
+            double baseAng = spinRad + arm * (Math.PI * 2.0 / 3.0);
+            List<Vec3> pts = new ArrayList<>(18);
+            for (int s = 0; s <= 16; s++) {
+                float f = s / 16.0f;
+                double ang = baseAng + f * 3.15;
+                double rad = radius * (0.12 + 0.92 * f);
+                double waveY = Math.sin(f * Math.PI * 2.0 - timeSec * 3.5 + arm * 2.1) * (0.28 * radius * 0.25) * f;
+                Vec3 p = center
+                        .add(right.scale(Math.cos(ang) * rad))
+                        .add(fwd.scale(Math.sin(ang) * rad))
+                        .add(n.scale(waveY));
+                pts.add(p);
+            }
+            float ar = arm == 0 ? 0.30f : (arm == 1 ? 1.00f : 0.96f);
+            float ag = arm == 0 ? 0.88f : (arm == 1 ? 0.86f : 0.38f);
+            float ab = arm == 0 ? 1.00f : (arm == 1 ? 0.42f : 0.84f);
+            drawRibbon(poseStack, pts, camPos, radius * 0.22f, ar, ag, ab, a * 0.86f);
+        }
+    }
+
+    /**
+     * Обтекаемый сияющий конус-кома кометы, вытянутый строго назад от её головы вдоль вектора полёта!
+     */
+    public static void drawCometComa(PoseStack poseStack, Vec3 head, Vec3 flightDir,
+                                     float length, float maxRadius, float timeSec,
+                                     float r, float g, float b, float a) {
+        Vec3 dir = flightDir.lengthSqr() < 1e-6 ? new Vec3(0, -1, 0) : flightDir.normalize();
+        Vec3 ref = Math.abs(dir.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = dir.cross(ref).normalize();
+        Vec3 up = right.cross(dir).normalize();
+
+        Vec3 tailEnd = head.subtract(dir.scale(length));
+        int slices = 14;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int j = 0; j < slices; j++) {
+            float u0 = (float) j / slices;
+            float u1 = (float) (j + 1) / slices;
+            double a0 = 2.0 * Math.PI * u0 + timeSec * 3.5;
+            double a1 = 2.0 * Math.PI * u1 + timeSec * 3.5;
+
+            Vec3 ring0 = right.scale(Math.cos(a0)).add(up.scale(Math.sin(a0)));
+            Vec3 ring1 = right.scale(Math.cos(a1)).add(up.scale(Math.sin(a1)));
+
+            Vec3 h0 = head.add(ring0.scale(maxRadius * 0.18));
+            Vec3 h1 = head.add(ring1.scale(maxRadius * 0.18));
+            Vec3 m0 = head.subtract(dir.scale(length * 0.28)).add(ring0.scale(maxRadius));
+            Vec3 m1 = head.subtract(dir.scale(length * 0.28)).add(ring1.scale(maxRadius));
+            Vec3 t0 = tailEnd.add(ring0.scale(maxRadius * 0.12));
+            Vec3 t1 = tailEnd.add(ring1.scale(maxRadius * 0.12));
+
+            // Передняя яркая корона кометы
+            bb.addVertex(mat, (float) h0.x, (float) h0.y, (float) h0.z).setUv(u0, 0.0f).setColor(1f, 0.99f, 0.92f, a);
+            bb.addVertex(mat, (float) h1.x, (float) h1.y, (float) h1.z).setUv(u1, 0.0f).setColor(1f, 0.99f, 0.92f, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(u1, 0.35f).setColor(r, g, b, a * 0.85f);
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(u0, 0.35f).setColor(r, g, b, a * 0.85f);
+
+            // Плавный сужающийся газовый шлейф
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(u0, 0.35f).setColor(r, g, b, a * 0.85f);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(u1, 0.35f).setColor(r, g, b, a * 0.85f);
+            bb.addVertex(mat, (float) t1.x, (float) t1.y, (float) t1.z).setUv(u1, 1.0f).setColor(0.28f, 0.78f, 1.00f, 0.0f);
+            bb.addVertex(mat, (float) t0.x, (float) t0.y, (float) t0.z).setUv(u0, 1.0f).setColor(0.28f, 0.78f, 1.00f, 0.0f);
+        }
+        flush(bb);
     }
 }

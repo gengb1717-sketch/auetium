@@ -816,7 +816,9 @@ public class SpellManager {
                     swapTarget.fallDistance = 0.0f;
                     swapTarget.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 70, 1, false, false));
                     StarManager.applyConstellationBind(level, swapTarget, 50);
-                    dealStarMagicDamage(level, player.getUUID(), swapTarget, 8.5f, true, true, "astral_shift", 5);
+                    dealStarMagicDamage(level, player.getUUID(), swapTarget, 6.5f, true, true, "astral_shift", 4);
+                    // Оставляем Звёздное Эхо на вашем старом месте: через 0.6 сек. взрывается прямо на враге!
+                    scheduleTask(new AstralEchoDetonateTask(level, player.getUUID(), safeForEnemy.add(0, 0.9, 0)));
 
                     level.playSound(null, safeForPlayer.x, safeForPlayer.y + 1.0, safeForPlayer.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 1.45f);
                     level.playSound(null, safeForEnemy.x, safeForEnemy.y + 1.0, safeForEnemy.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.3f, 1.35f);
@@ -4909,11 +4911,19 @@ public class SpellManager {
             }
 
             // 2. Вязкий звёздный свет замедляет и ослабляет врагов внутри туманности
-            if (age % 8 == 2) {
+            if (age % 6 == 2) {
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
                         ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(pos) <= RADIUS + 0.8)) {
                     e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 1, false, false));
                     e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 25, 0, false, false));
+                    // Спиральное течение галактики мягко закручивает и подтягивает врагов к центру!
+                    Vec3 rel = e.position().subtract(pos);
+                    double dist = Math.hypot(rel.x, rel.z);
+                    if (dist > 0.45) {
+                        double nx = rel.x / dist, nz = rel.z / dist;
+                        e.setDeltaMovement(e.getDeltaMovement().scale(0.70).add(-nz * 0.14 - nx * 0.10, 0.03, nx * 0.14 - nz * 0.10));
+                        e.hurtMarked = true;
+                    }
                 }
             }
 
@@ -5133,8 +5143,8 @@ public class SpellManager {
 
     /**
      * 7. «Звездопад Судьбы»: ПОЛНОСТЬЮ УПРАВЛЯЕМЫЙ ИГРОКОМ ЗВЕЗДОПАД НА 5.5 СЕК.!
-     *    Живая 3D-астролябия-прицел скользит по земле ровно туда, куда смотрит игрок (до 32 бл.),
-     *    и 18 комет + финальная Королевская Комета обрушиваются прямо в ваш курсор!
+     *    Живая 3D-астролябия-портал скользит по небу над вашим курсором (до 32 бл.),
+     *    18 пылающих 3D-комет + финальная Королевская Комета летят по дуге с неба и взрываются точно в кадр удара!
      */
     private static class StarfallControllerTask implements ActiveSpellInstance {
         private final ServerLevel level;
@@ -5143,7 +5153,20 @@ public class SpellManager {
         private Vec3 cursorPos;
         private int age = 0;
         private int cometsDropped = 0;
+        private final List<PendingComet> pending = new ArrayList<>();
         private static final int DURATION = 112;
+
+        private static class PendingComet {
+            final Vec3 impact;
+            final boolean royal;
+            int ticksLeft;
+
+            PendingComet(Vec3 impact, boolean royal, int delay) {
+                this.impact = impact;
+                this.royal = royal;
+                this.ticksLeft = delay;
+            }
+        }
 
         StarfallControllerTask(ServerLevel level, UUID casterId, Vec3 startCursor, int vfxId) {
             this.level = level;
@@ -5156,7 +5179,21 @@ public class SpellManager {
         public boolean tick() {
             age++;
             ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-            if (caster != null && caster.isAlive() && !caster.isRemoved()) {
+
+            // Обрабатываем удары долетевших комет точно в кадр приземления!
+            if (!pending.isEmpty()) {
+                Iterator<PendingComet> pit = pending.iterator();
+                while (pit.hasNext()) {
+                    PendingComet pc = pit.next();
+                    pc.ticksLeft--;
+                    if (pc.ticksLeft <= 0) {
+                        pit.remove();
+                        detonateComet(pc.impact, pc.royal);
+                    }
+                }
+            }
+
+            if (caster != null && caster.isAlive() && !caster.isRemoved() && age <= DURATION) {
                 Vec3 aimed = snapToSurface(level, raycastGround(level, caster, 32.0));
                 cursorPos = cursorPos.lerp(aimed, 0.55);
 
@@ -5173,7 +5210,6 @@ public class SpellManager {
                 }
             }
 
-            // Каждые 6 тиков (18 раз!) с неба летит комета прямо в текущую точку курсора!
             if (age >= 6 && age <= 108 && age % 6 == 0) {
                 cometsDropped++;
                 boolean isRoyal = (cometsDropped >= 18 || age == 108);
@@ -5182,42 +5218,83 @@ public class SpellManager {
                         ? cursorPos
                         : snapToSurface(level, cursorPos.add((level.random.nextDouble() - 0.5) * jitter * 2.0, 0, (level.random.nextDouble() - 0.5) * jitter * 2.0));
 
-                // Диагональный наклон падения кометы с высокого звёздного неба!
-                double skyAng = cometsDropped * 0.9;
-                Vec3 skyStart = impact.add(Math.cos(skyAng) * 5.2, isRoyal ? 16.0 : 12.5, Math.sin(skyAng) * 5.2);
+                double skyAng = cometsDropped * 1.15;
+                Vec3 skyStart = impact.add(Math.cos(skyAng) * 4.8, isRoyal ? 14.5 : 12.2, Math.sin(skyAng) * 4.8);
 
-                level.playSound(null, impact.x, impact.y, impact.z,
-                        isRoyal ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.AMETHYST_CLUSTER_BREAK,
-                        SoundSource.PLAYERS, isRoyal ? 1.85f : 0.95f, isRoyal ? 0.78f : (1.25f + level.random.nextFloat() * 0.35f));
+                level.playSound(null, skyStart.x, skyStart.y, skyStart.z, SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS,
+                        isRoyal ? 1.2f : 0.7f, isRoyal ? 0.65f : 1.35f);
 
                 PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y, impact.z, 150.0,
                         new VfxPayload(VfxPayload.TYPE_STAR_LANCE_DROP,
                                 skyStart.x, skyStart.y, skyStart.z,
                                 impact.x, impact.y, impact.z,
-                                isRoyal ? 2.25f : 1.15f));
+                                isRoyal ? 2.15f : 1.10f));
 
-                if (isRoyal) {
-                    PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y + 0.6, impact.z, 150.0,
-                            new VfxPayload(VfxPayload.TYPE_STAR_BURST, impact.x, impact.y + 0.6, impact.z, 1, 1, 0, 4.4f));
-                }
+                // Ровно через 6 тиков комета врезается в землю!
+                pending.add(new PendingComet(impact, isRoyal, 6));
+            }
+            return age < DURATION || !pending.isEmpty();
+        }
 
-                double rad = isRoyal ? 5.8 : 3.2;
-                float dmg = isRoyal ? 18.0f : 6.4f;
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(rad, 4.0, rad),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    if (e.position().distanceTo(impact) <= rad) {
-                        dealStarMagicDamage(level, casterId, e, dmg, true, true, "celestial_orrery", isRoyal ? 8 : 1);
-                        if (isRoyal) {
-                            Vec3 out = e.position().subtract(impact);
-                            Vec3 h = new Vec3(out.x, 0, out.z);
-                            h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
-                            e.setDeltaMovement(h.x * 1.25, 0.68, h.z * 1.25);
-                            e.hurtMarked = true;
-                        }
+        private void detonateComet(Vec3 impact, boolean isRoyal) {
+            level.playSound(null, impact.x, impact.y, impact.z,
+                    isRoyal ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.AMETHYST_CLUSTER_BREAK,
+                    SoundSource.PLAYERS, isRoyal ? 1.85f : 0.95f, isRoyal ? 0.78f : (1.25f + level.random.nextFloat() * 0.35f));
+
+            if (isRoyal) {
+                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y + 0.6, impact.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, impact.x, impact.y + 0.6, impact.z, 1, 1, 0, 4.4f));
+            }
+
+            double rad = isRoyal ? 5.8 : 3.2;
+            float dmg = isRoyal ? 18.0f : 6.4f;
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(rad, 4.0, rad),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                if (e.position().distanceTo(impact) <= rad) {
+                    dealStarMagicDamage(level, casterId, e, dmg, true, true, "celestial_orrery", isRoyal ? 8 : 1);
+                    if (isRoyal) {
+                        Vec3 out = e.position().subtract(impact);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                        e.setDeltaMovement(h.x * 1.25, 0.68, h.z * 1.25);
+                        e.hurtMarked = true;
                     }
                 }
             }
-            return age < DURATION;
+        }
+    }
+
+    /**
+     * Звёздное Эхо «Астральной Рокировки»: 0.6 сек. сжимается на месте, куда перенёсся враг, и взрывается!
+     */
+    private static class AstralEchoDetonateTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 pos;
+        private int age = 0;
+
+        AstralEchoDetonateTask(ServerLevel level, UUID casterId, Vec3 pos) {
+            this.level = level;
+            this.casterId = casterId;
+            this.pos = pos;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == 12) {
+                level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0f, 1.35f);
+                PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_STAR_BURST, pos.x, pos.y, pos.z, 0, 1, 0, 2.3f));
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(4.0, 3.2, 4.0),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (e.position().distanceTo(pos) <= 4.2) {
+                        dealStarMagicDamage(level, casterId, e, 7.5f, true, true, "astral_shift", 3);
+                    }
+                }
+                return false;
+            }
+            return age < 14;
         }
     }
 
