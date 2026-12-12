@@ -61,8 +61,8 @@ public class SpellManager {
 
         float sigilScale = switch (spell) {
             case INFERNO_VORTEX, PILLARS_OF_GEHENNA, STALACTITE_HAIL, SHATTER_RESONANCE -> 1.45f;
-            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST, EARTHQUAKE_FAULT, MONOLITH_CATACLYSM, RIFT_STORM, REALITY_COLLAPSE, CELESTIAL_ORRERY, SUPERNOVA_CONSTELLATION -> 1.85f;
-            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL, STONE_AEGIS, EARTHEN_RAMPART, BURROW_SURGE, GAIA_HAMMER, DIMENSIONAL_EXILE, NULL_MIRROR, RIFT_TURRET, ANNIHILATION_RAY, CONSTELLATION_BIND, POLARIS_BEACON, ASTRAL_SHIFT, STELLAR_AEGIS, ZODIAC_ALIGNMENT -> 1.40f;
+            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST, EARTHQUAKE_FAULT, MONOLITH_CATACLYSM, RIFT_STORM, REALITY_COLLAPSE, CELESTIAL_ORRERY, SUPERNOVA_CONSTELLATION, RUNE_SANCTUM, RUNE_WORD_OF_POWER, GOLEM_FACTORY, GOLEM_COLOSSUS -> 1.85f;
+            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL, STONE_AEGIS, EARTHEN_RAMPART, BURROW_SURGE, GAIA_HAMMER, DIMENSIONAL_EXILE, NULL_MIRROR, RIFT_TURRET, ANNIHILATION_RAY, CONSTELLATION_BIND, POLARIS_BEACON, ASTRAL_SHIFT, STELLAR_AEGIS, ZODIAC_ALIGNMENT, RUNE_SILENCE, RUNE_WAYPOINT, RUNE_OVERCHARGE, RUNE_RESONANCE, GOLEM_BULWARK, GOLEM_OVERDRIVE, GOLEM_DETONATE, GOLEM_TITAN_PUNCH -> 1.40f;
             default -> 1.0f;
         };
         int sigilType = switch (spell.getSchool()) {
@@ -74,6 +74,8 @@ public class SpellManager {
             case EARTH -> VfxPayload.TYPE_CAST_SIGIL_EARTH;
             case VOID -> VfxPayload.TYPE_CAST_SIGIL_VOID;
             case STARS -> VfxPayload.TYPE_CAST_SIGIL_STARS;
+            case RUNES -> VfxPayload.TYPE_CAST_SIGIL_RUNES;
+            case GOLEM -> VfxPayload.TYPE_CAST_SIGIL_GOLEM;
             default -> VfxPayload.TYPE_CAST_SIGIL;
         };
         PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 80.0,
@@ -888,6 +890,247 @@ public class SpellManager {
                 PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 150.0,
                         new VfxPayload(VfxPayload.TYPE_STAR_PULSAR, target.x, target.y, target.z, 0, 108, 0, 14.0f));
             }
+
+            // ==================== SECRET RUNE SCHOOL SPELLS ====================
+            case RUNE_MINE -> {
+                Vec3 spot = snapToSurface(level, raycastGround(level, player, 18.0));
+                int id = RuneManager.placeMine(level, player, spot);
+                level.playSound(null, spot.x, spot.y, spot.z, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.1f, 1.45f);
+                PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y, spot.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_MINE, spot.x, spot.y, spot.z, id, 320, 0, 1.85f));
+            }
+            case RUNE_WARD -> {
+                Vec3 flat = flatDirection(look);
+                Vec3 shieldPos = player.position().add(flat.scale(2.1)).add(0, 1.35, 0);
+                level.playSound(null, shieldPos.x, shieldPos.y, shieldPos.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.2f, 1.35f);
+                level.playSound(null, shieldPos.x, shieldPos.y, shieldPos.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.75f, 1.55f);
+                scheduleTask(new RuneWardTask(level, player.getUUID(), shieldPos, flat));
+                PacketDistributor.sendToPlayersNear(level, null, shieldPos.x, shieldPos.y, shieldPos.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_WARD, shieldPos.x, shieldPos.y, shieldPos.z,
+                                flat.x, 100, flat.z, 1.0f));
+            }
+            case RUNE_SILENCE -> {
+                Vec3 target = snapToSurface(level, raycastGround(level, player, 18.0));
+                level.playSound(null, target.x, target.y + 0.5, target.z, SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.25f, 0.72f);
+                level.playSound(null, target.x, target.y + 0.5, target.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.2f, 0.85f);
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_SILENCE, target.x, target.y, target.z, 0, 90, 0, 5.5f));
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(5.5, 4.0, 5.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()) && ent.position().distanceTo(target) <= 5.7)) {
+                    RuneManager.applySilence(level, e, 90);
+                    dealRuneMagicDamage(level, player.getUUID(), e, 6.2f, true, "rune_silence", 2);
+                }
+            }
+            case RUNE_WAYPOINT -> {
+                RuneManager.WaypointEntry wp = RuneManager.consumeWaypoint(player.getUUID());
+                if (wp != null && wp.level == level) {
+                    Vec3 oldPos = player.position();
+                    Vec3 safe = findGuaranteedSafePos(level, player, wp.pos.x, wp.pos.y, wp.pos.z);
+                    player.teleportTo(safe.x, safe.y, safe.z);
+                    player.fallDistance = 0.0f;
+                    player.hurtMarked = true;
+                    float healAmt = Math.min(6.0f, Math.max(2.0f, wp.savedHealth - player.getHealth() + 2.0f));
+                    player.heal(healAmt);
+
+                    level.playSound(null, safe.x, safe.y + 1.0, safe.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2f, 1.35f);
+                    level.playSound(null, safe.x, safe.y + 1.0, safe.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.05f, 1.25f);
+                    PacketDistributor.sendToPlayersNear(level, null, safe.x, safe.y + 0.8, safe.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_RUNE_BEAM, oldPos.x, oldPos.y + 1.0, oldPos.z, safe.x, safe.y + 1.0, safe.z, 1.2f));
+                    PacketDistributor.sendToPlayersNear(level, null, safe.x, safe.y + 0.6, safe.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_RUNE_BURST, safe.x, safe.y + 0.6, safe.z, 1, 1, 0, 2.8f));
+
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(safe, safe).inflate(4.8, 3.5, 4.8),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
+                        dealRuneMagicDamage(level, player.getUUID(), e, 10.5f, true, "rune_waypoint", 3);
+                    }
+                    player.displayClientMessage(Component.literal("✦ Возврат на Руну-Якорь!").withStyle(ChatFormatting.GREEN), true);
+                } else {
+                    Vec3 spot = snapToSurface(level, player.position());
+                    int wid = RuneManager.setWaypoint(level, player, spot);
+                    level.playSound(null, spot.x, spot.y, spot.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.95f, 1.45f);
+                    PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y, spot.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_RUNE_WAYPOINT, spot.x, spot.y, spot.z, wid, 240, 0, 1.6f));
+                    player.displayClientMessage(Component.literal("✦ Руна Возврата установлена (12с) — нажмите снова для телепорта!")
+                            .withStyle(ChatFormatting.AQUA), true);
+                }
+            }
+            case RUNE_OVERCHARGE -> {
+                Vec3 center = snapToSurface(level, player.position());
+                RuneManager.applyOvercharge(level, player, 120);
+                RuneManager.overchargeNearbyMines(player.getUUID(), center, 16.0);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2f, 1.25f);
+                scheduleTask(new RuneOverchargeTask(level, player.getUUID(), center));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_OVERCHARGE, center.x, center.y, center.z, 0, 120, 0, 4.5f));
+            }
+            case RUNE_RESONANCE -> {
+                Vec3 center = player.position();
+                List<RuneManager.FloorRuneMine> mines = RuneManager.popAllMinesInRadius(player.getUUID(), level, center, 22.0);
+                List<LivingEntity> branded = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(22.0, 8.0, 22.0),
+                        e -> e.isAlive() && !e.getUUID().equals(player.getUUID()) && RuneManager.isBranded(e));
+
+                int totalNodes = mines.size() + branded.size();
+                if (totalNodes == 0) {
+                    // Если рун и печатей нет — мгновенная руническая вспышка вокруг мага, вешающая Печати!
+                    level.playSound(null, center.x, center.y + 0.8, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.2f, 1.35f);
+                    PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.8, center.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_RUNE_BURST, center.x, center.y + 0.8, center.z, 0, 1, 0, 2.8f));
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(6.5, 4.0, 6.5),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
+                        dealRuneMagicDamage(level, player.getUUID(), e, 6.5f, true, "rune_resonance", 2);
+                    }
+                } else {
+                    float chainBonus = 1.0f + Math.min(5, totalNodes - 1) * 0.25f;
+                    level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.35f, 1.55f);
+                    Vec3 prevPt = center.add(0, 1.1, 0);
+
+                    for (RuneManager.FloorRuneMine m : mines) {
+                        PacketDistributor.sendToPlayersNear(level, null, m.pos.x, m.pos.y + 0.5, m.pos.z, 128.0,
+                                new VfxPayload(VfxPayload.TYPE_RUNE_BEAM, prevPt.x, prevPt.y, prevPt.z, m.pos.x, m.pos.y + 0.5, m.pos.z, 1.25f));
+                        prevPt = m.pos.add(0, 0.5, 0);
+                        RuneManager.detonateMine(m, chainBonus);
+                    }
+                    for (LivingEntity e : branded) {
+                        Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
+                        PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 128.0,
+                                new VfxPayload(VfxPayload.TYPE_RUNE_BEAM, prevPt.x, prevPt.y, prevPt.z, ep.x, ep.y, ep.z, 1.25f));
+                        PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 128.0,
+                                new VfxPayload(VfxPayload.TYPE_RUNE_BURST, ep.x, ep.y, ep.z, 1, 1, 0, 2.2f));
+                        prevPt = ep;
+                        RuneManager.consumeBrand(level, e);
+                        dealRuneMagicDamage(level, player.getUUID(), e, 12.5f * chainBonus, false, "rune_resonance", 4 + totalNodes);
+                    }
+                }
+            }
+            case RUNE_SANCTUM -> {
+                Vec3 target = snapToSurface(level, raycastGround(level, player, 18.0));
+                level.playSound(null, target.x, target.y + 1.0, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.4f, 1.25f);
+                level.playSound(null, target.x, target.y + 1.0, target.z, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.4f, 0.85f);
+                scheduleTask(new RuneSanctumTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_SANCTUM, target.x, target.y, target.z, 0, 130, 0, 10.0f));
+            }
+            case RUNE_WORD_OF_POWER -> {
+                Vec3 target = snapToSurface(level, raycastGround(level, player, 22.0));
+                level.playSound(null, target.x, target.y + 4.0, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.15f, 1.25f);
+                level.playSound(null, target.x, target.y + 1.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.15f, 0.85f);
+                scheduleTask(new RuneWordOfPowerTask(level, player.getUUID(), target));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_WORD_OF_POWER, target.x, target.y, target.z, 0, 56, 0, 11.0f));
+            }
+
+            // ==================== SECRET GOLEMANCY SCHOOL SPELLS ====================
+            case GOLEM_BRAWLER -> {
+                Vec3 spot = snapToSurface(level, player.position().add(flatDirection(look).scale(2.8)));
+                float yaw = (float) Math.atan2(look.z, look.x);
+                GolemManager.spawnConstruct(level, player.getUUID(), GolemManager.KIND_BRAWLER, spot, yaw, 240);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.9f, 0.95f);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.IRON_GOLEM_ATTACK, SoundSource.PLAYERS, 1.0f, 1.05f);
+                PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.8, spot.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spot.x, spot.y + 0.8, spot.z, 0, 1, 0, 1.4f));
+            }
+            case GOLEM_TURRET -> {
+                Vec3 spot = snapToSurface(level, raycastGround(level, player, 16.0));
+                float yaw = (float) Math.atan2(look.z, look.x);
+                GolemManager.spawnConstruct(level, player.getUUID(), GolemManager.KIND_TURRET, spot, yaw, 200);
+                level.playSound(null, spot.x, spot.y + 0.8, spot.z, SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 1.15f, 0.85f);
+                level.playSound(null, spot.x, spot.y + 0.8, spot.z, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.85f, 1.15f);
+                PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.7, spot.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spot.x, spot.y + 0.7, spot.z, 0, 1, 0, 1.3f));
+            }
+            case GOLEM_BULWARK -> {
+                Vec3 spot = snapToSurface(level, player.position().add(flatDirection(look).scale(3.0)));
+                float yaw = (float) Math.atan2(look.z, look.x);
+                GolemManager.spawnConstruct(level, player.getUUID(), GolemManager.KIND_BULWARK, spot, yaw, 180);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.3f, 0.65f);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.0f, 0.75f);
+                PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.8, spot.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spot.x, spot.y + 0.8, spot.z, 0, 1, 0, 1.7f));
+            }
+            case GOLEM_OVERDRIVE -> {
+                int boosted = GolemManager.overdriveOwnerConstructs(player.getUUID(), 100, 120);
+                GolemManager.applyExoArmor(level, player, 100);
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1, false, true));
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 1.45f);
+                if (boosted > 0) {
+                    player.displayClientMessage(Component.literal("⚙ Ядро Разгона! Усилено конструктов: " + boosted + " (+5с, 2x скорость)")
+                            .withStyle(ChatFormatting.GOLD), true);
+                } else {
+                    // Если големов нет — даём игроку ударную волну Экзо-Щита вокруг себя!
+                    Vec3 c = player.position();
+                    PacketDistributor.sendToPlayersNear(level, null, c.x, c.y + 0.2, c.z, 96.0,
+                            new VfxPayload(VfxPayload.TYPE_GOLEM_STOMP, c.x, c.y + 0.2, c.z, 0, 1, 0, 5.2f));
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(5.2, 3.5, 5.2),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
+                        dealGolemMagicDamage(level, player.getUUID(), e, 8.5f, "golem_overdrive", 2);
+                        Vec3 out = e.position().subtract(c);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? flatDirection(look) : h.normalize();
+                        e.setDeltaMovement(h.x * 1.0, 0.45, h.z * 1.0);
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+            case GOLEM_DETONATE -> {
+                int count = GolemManager.triggerDetonateAll(player.getUUID());
+                if (count > 0) {
+                    level.playSound(null, player.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 1.3f, 1.45f);
+                    player.displayClientMessage(Component.literal("⚙ КОМАНДА ПОДРЫВА! Конструктов в атаке: " + count)
+                            .withStyle(ChatFormatting.GOLD), true);
+                } else {
+                    // Без активных големов — метаем взрывную бомбу-ядро конструкта!
+                    Vec3 spot = snapToSurface(level, raycastGround(level, player, 18.0));
+                    level.playSound(null, spot.x, spot.y + 0.6, spot.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.35f, 0.85f);
+                    PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.6, spot.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spot.x, spot.y + 0.6, spot.z, 1, 1, 0, 2.8f));
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(spot, spot).inflate(4.6, 3.5, 4.6),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
+                        dealGolemMagicDamage(level, player.getUUID(), e, 11.5f, "golem_detonate", 3);
+                        e.setDeltaMovement(0, 0.52, 0);
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+            case GOLEM_TITAN_PUNCH -> {
+                GolemManager.applyExoArmor(level, player, 120); // 6 сек Экзо-Броня с шестернями (-35% урона)!
+                Vec3 flat = flatDirection(look);
+                Vec3 end = castOrigin.add(flat.scale(8.5));
+                level.playSound(null, player.blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.PLAYERS, 1.5f, 0.62f);
+                level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.25f, 0.78f);
+                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_GOLEM_TITAN_PUNCH, castOrigin.x, castOrigin.y, castOrigin.z,
+                                end.x, end.y, end.z, 1.35f));
+
+                Vec3 seg = end.subtract(castOrigin);
+                double lenSq = Math.max(1e-4, seg.lengthSqr());
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(castOrigin, end).inflate(2.8),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
+                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                    double t = Math.max(0.0, Math.min(1.0, ep.subtract(castOrigin).dot(seg) / lenSq));
+                    if (ep.distanceTo(castOrigin.add(seg.scale(t))) <= 2.4) {
+                        dealGolemMagicDamage(level, player.getUUID(), e, 16.5f, "golem_titan_punch", 5);
+                        e.setDeltaMovement(flat.x * 1.45, 0.72, flat.z * 1.45);
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+            case GOLEM_FACTORY -> {
+                Vec3 spot = snapToSurface(level, raycastGround(level, player, 18.0));
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.35f, 0.68f);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1f, 0.92f);
+                scheduleTask(new GolemFactoryTask(level, player.getUUID(), spot));
+                PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y, spot.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_GOLEM_FACTORY, spot.x, spot.y, spot.z, 0, 180, 0, 1.0f));
+            }
+            case GOLEM_COLOSSUS -> {
+                Vec3 spot = snapToSurface(level, raycastGround(level, player, 20.0));
+                float yaw = (float) Math.atan2(look.z, look.x);
+                GolemManager.spawnConstruct(level, player.getUUID(), GolemManager.KIND_COLOSSUS, spot, yaw, 220);
+                level.playSound(null, spot.x, spot.y + 2.0, spot.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.25f, 0.58f);
+                level.playSound(null, spot.x, spot.y + 2.0, spot.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.6f, 0.50f);
+                PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.2, spot.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_GOLEM_STOMP, spot.x, spot.y + 0.2, spot.z, 0, 1, 0, 7.0f));
+            }
         }
     }
 
@@ -1203,6 +1446,39 @@ public class SpellManager {
         }
         if (shareConstellation) {
             StarManager.propagateConstellationDamage(level, casterId, target, dmg, spellId);
+        }
+    }
+
+    private static void dealRuneMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                            boolean applyBrand, String spellId, int extraComboXp) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
+        float dmg = baseAmount * mult;
+
+        boolean wasAlive = target.isAlive();
+        if (caster != null) {
+            target.hurt(level.damageSources().magic(), dmg);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(), extraComboXp);
+        } else {
+            target.hurt(level.damageSources().magic(), dmg);
+        }
+        if (target.isAlive() && applyBrand) {
+            RuneManager.applyBrand(level, target, 160);
+        }
+    }
+
+    private static void dealGolemMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                             String spellId, int extraComboXp) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
+        float dmg = baseAmount * mult;
+
+        boolean wasAlive = target.isAlive();
+        if (caster != null) {
+            target.hurt(level.damageSources().indirectMagic(caster, caster), dmg);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(), extraComboXp);
+        } else {
+            target.hurt(level.damageSources().magic(), dmg);
         }
     }
 
@@ -5412,5 +5688,197 @@ public class SpellManager {
         double t = lenSq < 1e-6 ? 0.0 : Math.max(0.0, Math.min(1.0, (wx * vx + wz * vz) / lenSq));
         double cx = ax + vx * t, cz = az + vz * t;
         return Math.hypot(px - cx, pz - cz);
+    }
+
+    // =========================================================================
+    // SECRET RUNE & GOLEMANCY TASKS (v0.16.0)
+    // =========================================================================
+
+    private static class RuneWardTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center, normal;
+        private int age = 0;
+        private static final int DURATION = 100;
+
+        RuneWardTask(ServerLevel level, UUID casterId, Vec3 center, Vec3 normal) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+            this.normal = normal;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            AABB box = new AABB(center, center).inflate(2.6, 2.2, 2.6);
+            // Отражает вражеские снаряды обратно с удвоенной скоростью!
+            for (Projectile proj : level.getEntitiesOfClass(Projectile.class, box, p -> p.isAlive())) {
+                if (proj.getOwner() != null && proj.getOwner().getUUID().equals(casterId)) continue;
+                Vec3 rev = proj.getDeltaMovement().scale(-1.85);
+                if (rev.lengthSqr() < 0.25) rev = normal.scale(1.6);
+                proj.setDeltaMovement(rev);
+                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+                if (caster != null) proj.setOwner(caster);
+                proj.hurtMarked = true;
+                level.playSound(null, proj.getX(), proj.getY(), proj.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.0f, 1.45f);
+            }
+            // Отталкивает подошедших вплотную врагов
+            if (age % 5 == 0) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    e.setDeltaMovement(normal.x * 0.85, 0.30, normal.z * 0.85);
+                    e.hurtMarked = true;
+                    RuneManager.applyBrand(level, e, 120);
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class RuneOverchargeTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 120;
+
+        RuneOverchargeTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster != null && caster.isAlive() && caster.position().distanceTo(center) <= 4.8 && age % 10 == 1) {
+                RuneManager.applyOvercharge(level, caster, 24);
+                PlayerMagicManager.restoreMana(caster, 2.0f);
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class RuneSanctumTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 130;
+        private static final double RADIUS = 10.0;
+
+        RuneSanctumTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster != null && caster.isAlive() && caster.position().distanceTo(center) <= RADIUS && age % 16 == 1) {
+                caster.heal(1.5f);
+                RuneManager.applyOvercharge(level, caster, 30);
+            }
+            // Каждые 14 тиков 6 парящих скрижалей бьют перекрёстными руническими лучами по врагам внутри!
+            if (age >= 10 && age % 14 == 10 && age < DURATION - 4) {
+                List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= RADIUS);
+                if (!enemies.isEmpty()) {
+                    level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.45f);
+                    for (int i = 0; i < Math.min(4, enemies.size()); i++) {
+                        LivingEntity target = enemies.get((age / 14 + i) % enemies.size());
+                        double ang = (i * Math.PI * 0.5) + age * 0.04;
+                        Vec3 tabletPos = center.add(Math.cos(ang) * (RADIUS * 0.85), 3.2, Math.sin(ang) * (RADIUS * 0.85));
+                        Vec3 tp = target.position().add(0, target.getBbHeight() * 0.55, 0);
+                        PacketDistributor.sendToPlayersNear(level, null, tp.x, tp.y, tp.z, 128.0,
+                                new VfxPayload(VfxPayload.TYPE_RUNE_BEAM, tabletPos.x, tabletPos.y, tabletPos.z, tp.x, tp.y, tp.z, 1.05f));
+                        dealRuneMagicDamage(level, casterId, target, 6.8f, true, "rune_sanctum", 2);
+                    }
+                }
+            }
+            return age < DURATION;
+        }
+    }
+
+    private static class RuneWordOfPowerTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int IMPACT_TICK = 24;
+        private static final double RADIUS = 11.0;
+
+        RuneWordOfPowerTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Фаза благоговейной тишины (тики 1..23): враги внутри замирают под гигантским небесным глифом!
+            if (age < IMPACT_TICK && age % 4 == 1) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 7.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                    e.setDeltaMovement(e.getDeltaMovement().scale(0.15));
+                    e.hurtMarked = true;
+                    if (age == 5) RuneManager.applySilence(level, e, 40);
+                }
+            }
+            // Тик 24: СЛОВО СОТВОРЕНИЯ ОБРУШИВАЕТСЯ С НЕБЕС!
+            if (age == IMPACT_TICK) {
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.55f);
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.3f, 1.15f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.8, center.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_BURST, center.x, center.y + 0.8, center.z, 1, 1, 0, 5.4f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 8.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                    boolean branded = RuneManager.consumeBrand(level, e);
+                    dealRuneMagicDamage(level, casterId, e, branded ? 26.0f : 16.5f, false, "rune_word_of_power", branded ? 11 : 6);
+                    Vec3 out = e.position().subtract(center);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                    e.setDeltaMovement(h.x * 1.4, 0.72, h.z * 1.4);
+                    e.hurtMarked = true;
+                }
+                return false;
+            }
+            return age < 30;
+        }
+    }
+
+    private static class GolemFactoryTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final int DURATION = 180;
+
+        GolemFactoryTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Каждые 44 тика (2.2с) фабрика штампует взрывного мини-голема-камикадзе!
+            if (age == 12 || age == 56 || age == 100 || age == 144) {
+                double ang = (age / 44.0) * 1.6;
+                Vec3 spawn = snapToSurface(level, center.add(Math.cos(ang) * 2.0, 0, Math.sin(ang) * 2.0));
+                GolemManager.spawnConstruct(level, casterId, GolemManager.KIND_KAMIKAZE, spawn, (float) ang, 110);
+                level.playSound(null, spawn.x, spawn.y + 0.6, spawn.z, SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 1.05f, 1.35f);
+                PacketDistributor.sendToPlayersNear(level, null, spawn.x, spawn.y + 0.5, spawn.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spawn.x, spawn.y + 0.5, spawn.z, 0, 1, 0, 1.15f));
+            }
+            return age < DURATION;
+        }
     }
 }

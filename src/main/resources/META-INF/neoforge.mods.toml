@@ -4,11 +4,11 @@ license="MIT"
 
 [[mods]]
 modId="aetherium"
-version="0.15.1"
+version="0.16.0"
 displayName="Aetherium Arcana"
 description='''
 A shader-driven, procedurally streamed magic mod for Minecraft 1.21.1 (NeoForge).
-Features 9 custom GLSL magic schools, 3D Archmage Robes, Arcane Forge, and 8 3D-rendered magical artifacts.
+Features 9 core + 2 Secret GLSL magic schools (Runes & Golemancy), 3D Archmage Robes, Arcane Forge, and 8 3D artifacts.
 '''
 
 [[dependencies.aetherium]]

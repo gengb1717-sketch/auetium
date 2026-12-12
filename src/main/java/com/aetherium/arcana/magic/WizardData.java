@@ -6,22 +6,26 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Персональный прогресс волшебника (хранится на игроке отдельно от очков Алтаря).
- * Качается ТОЛЬКО в реальном бою (попадания, комбо, убийства магией).
- * Также хранит закреплённую (врождённую) школу магии игрока (boundSchoolId),
- * чтобы крафт новых Гримуаров выдавал ту же школу без абуза бесплатных рероллов!
+ * Персональный прогресс волшебника:
+ * - Боевой уровень и опыт
+ * - Закреплённая школа (анти-абуз бесплатных перекруток)
+ * - Разблокированные Тайные Школы (открываются за убийство боссов / особых существ!)
  */
-public record WizardData(int level, int xp, int totalCasts, String boundSchoolId) {
+public record WizardData(int level, int xp, int totalCasts, String boundSchoolId, List<String> unlockedSecretSchools) {
 
     public static final int MAX_LEVEL = 20;
-    public static final WizardData INITIAL = new WizardData(1, 0, 0, "none");
+    public static final WizardData INITIAL = new WizardData(1, 0, 0, "none", List.of());
 
     public static final Codec<WizardData> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.INT.fieldOf("level").forGetter(WizardData::level),
             Codec.INT.fieldOf("xp").forGetter(WizardData::xp),
             Codec.INT.fieldOf("total_casts").forGetter(WizardData::totalCasts),
-            Codec.STRING.optionalFieldOf("bound_school", "none").forGetter(WizardData::boundSchoolId)
+            Codec.STRING.optionalFieldOf("bound_school", "none").forGetter(WizardData::boundSchoolId),
+            Codec.STRING.listOf().optionalFieldOf("secret_schools", List.of()).forGetter(WizardData::unlockedSecretSchools)
     ).apply(inst, WizardData::new));
 
     public static final StreamCodec<ByteBuf, WizardData> STREAM_CODEC = StreamCodec.composite(
@@ -29,6 +33,7 @@ public record WizardData(int level, int xp, int totalCasts, String boundSchoolId
             ByteBufCodecs.VAR_INT, WizardData::xp,
             ByteBufCodecs.VAR_INT, WizardData::totalCasts,
             ByteBufCodecs.STRING_UTF8, WizardData::boundSchoolId,
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), WizardData::unlockedSecretSchools,
             WizardData::new
     );
 
@@ -40,15 +45,25 @@ public record WizardData(int level, int xp, int totalCasts, String boundSchoolId
         return getBoundSchool() != MagicSchool.NONE;
     }
 
-    public WizardData withBoundSchool(MagicSchool school) {
-        String id = (school == null) ? "none" : school.getId();
-        return new WizardData(this.level, this.xp, this.totalCasts, id);
+    public boolean hasUnlockedSecret(MagicSchool school) {
+        if (school == null) return false;
+        if (!school.isSecret()) return true;
+        return unlockedSecretSchools != null && unlockedSecretSchools.contains(school.getId());
     }
 
-    /**
-     * Сбалансированная RPG-кривая опыта:
-     * Ур.1->2: 200 | Ур.2->3: 340 | Ур.3->4: 520 | Ур.5->6: 1000 | Ур.9->10: 2440
-     */
+    public WizardData withUnlockedSecret(MagicSchool school) {
+        if (school == null || !school.isSecret() || hasUnlockedSecret(school)) return this;
+        List<String> next = new ArrayList<>(unlockedSecretSchools != null ? unlockedSecretSchools : List.of());
+        next.add(school.getId());
+        return new WizardData(this.level, this.xp, this.totalCasts, this.boundSchoolId, List.copyOf(next));
+    }
+
+    public WizardData withBoundSchool(MagicSchool school) {
+        String id = (school == null) ? "none" : school.getId();
+        return new WizardData(this.level, this.xp, this.totalCasts, id,
+                this.unlockedSecretSchools != null ? List.copyOf(this.unlockedSecretSchools) : List.of());
+    }
+
     public static int xpForNextLevel(int currentLevel) {
         if (currentLevel >= MAX_LEVEL) return 0;
         int d = currentLevel - 1;
@@ -70,16 +85,10 @@ public record WizardData(int level, int xp, int totalCasts, String boundSchoolId
         return 1.0f + Math.max(0, this.level - 1) * 0.025f;
     }
 
-    /**
-     * Базовый запас маны растёт с уровнем Волшебника: 100 на 1 ур. -> 235 на 10 ур. -> 385 на 20 ур.
-     */
     public float getMaxMana() {
         return 100.0f + Math.max(0, this.level - 1) * 15.0f;
     }
 
-    /**
-     * Базовое восстановление маны в секунду: 6.5/с на 1 ур. -> 11.45/с на 10 ур. -> 16.95/с на 20 ур.
-     */
     public float getManaRegenPerSecond() {
         return 6.5f + Math.max(0, this.level - 1) * 0.55f;
     }
@@ -102,8 +111,9 @@ public record WizardData(int level, int xp, int totalCasts, String boundSchoolId
 
     public WizardData addExperience(int gainedXp, boolean incrementCast) {
         int nextCasts = this.totalCasts + (incrementCast ? 1 : 0);
+        List<String> secrets = this.unlockedSecretSchools != null ? List.copyOf(this.unlockedSecretSchools) : List.of();
         if (this.level >= MAX_LEVEL) {
-            return new WizardData(MAX_LEVEL, 0, nextCasts, this.boundSchoolId);
+            return new WizardData(MAX_LEVEL, 0, nextCasts, this.boundSchoolId, secrets);
         }
         int curLvl = this.level;
         int curXp = this.xp + Math.max(0, gainedXp);
@@ -120,6 +130,6 @@ public record WizardData(int level, int xp, int totalCasts, String boundSchoolId
             curLvl = MAX_LEVEL;
             curXp = 0;
         }
-        return new WizardData(curLvl, curXp, nextCasts, this.boundSchoolId);
+        return new WizardData(curLvl, curXp, nextCasts, this.boundSchoolId, secrets);
     }
 }

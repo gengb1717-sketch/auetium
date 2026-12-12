@@ -9,8 +9,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.warden.Warden;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -31,6 +35,28 @@ public class WizardProgressionManager {
         WizardData after = before.withBoundSchool(school);
         player.setData(ModAttachments.WIZARD_DATA, after);
         sync(player);
+    }
+
+    public static boolean unlockSecretSchool(ServerPlayer player, MagicSchool school) {
+        if (school == null || !school.isSecret()) return false;
+        WizardData before = get(player);
+        if (before.hasUnlockedSecret(school)) return false;
+
+        WizardData after = before.withUnlockedSecret(school);
+        player.setData(ModAttachments.WIZARD_DATA, after);
+        sync(player);
+
+        player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
+                SoundSource.PLAYERS, 1.0f, 1.15f);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_SPAWN,
+                SoundSource.PLAYERS, 0.7f, 1.35f);
+
+        ChatFormatting col = school == MagicSchool.RUNES ? ChatFormatting.GREEN : ChatFormatting.GOLD;
+        player.sendSystemMessage(Component.literal("✦ ТАЙНОЕ ЗНАНИЕ ОТКРЫТО! ")
+                .withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(school.getDisplayName()).withStyle(col))
+                .append(Component.literal(" теперь может выпасть в Алтаре Арканы!").withStyle(ChatFormatting.YELLOW)));
+        return true;
     }
 
     public static void sync(ServerPlayer player) {
@@ -76,23 +102,38 @@ public class WizardProgressionManager {
     }
 
     @SubscribeEvent
-    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer sp) {
-            sync(sp);
+    public static void onBossOrGolemKilled(LivingDeathEvent event) {
+        LivingEntity victim = event.getEntity();
+        ServerPlayer killer = null;
+        if (event.getSource().getEntity() instanceof ServerPlayer sp) {
+            killer = sp;
+        } else if (victim.getKillCredit() instanceof ServerPlayer sp) {
+            killer = sp;
         }
+        if (killer == null) return;
+
+        // 1. Убийство Железного Голема -> открывает Тайную Школу Големостроения!
+        if (victim instanceof IronGolem) {
+            unlockSecretSchool(killer, MagicSchool.GOLEM);
+        }
+        // 2. Убийство Визера или Вардена -> открывает Тайную Школу Рун!
+        if (victim instanceof WitherBoss || victim instanceof Warden) {
+            unlockSecretSchool(killer, MagicSchool.RUNES);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) sync(sp);
     }
 
     @SubscribeEvent
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer sp) {
-            sync(sp);
-        }
+        if (event.getEntity() instanceof ServerPlayer sp) sync(sp);
     }
 
     @SubscribeEvent
     public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer sp) {
-            sync(sp);
-        }
+        if (event.getEntity() instanceof ServerPlayer sp) sync(sp);
     }
 }

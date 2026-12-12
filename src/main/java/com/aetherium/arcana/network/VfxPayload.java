@@ -158,6 +158,29 @@ public record VfxPayload(
     public static final int TYPE_SOUL_WISP_FLIGHT = 121;
     public static final int TYPE_ELIXIR_HEAL = 122;
 
+    // Secret Rune School VFX
+    public static final int TYPE_CAST_SIGIL_RUNES = 123;
+    public static final int TYPE_ALTAR_RITUAL_RUNES = 124;
+    public static final int TYPE_RUNE_BURST = 125;
+    public static final int TYPE_RUNE_MINE = 126;
+    public static final int TYPE_RUNE_WARD = 127;
+    public static final int TYPE_RUNE_SILENCE = 128;
+    public static final int TYPE_RUNE_WAYPOINT = 129;
+    public static final int TYPE_RUNE_OVERCHARGE = 130;
+    public static final int TYPE_RUNE_BEAM = 131;
+    public static final int TYPE_RUNE_SANCTUM = 132;
+    public static final int TYPE_RUNE_WORD_OF_POWER = 133;
+
+    // Secret Golemancy School VFX
+    public static final int TYPE_CAST_SIGIL_GOLEM = 134;
+    public static final int TYPE_ALTAR_RITUAL_GOLEM = 135;
+    public static final int TYPE_GOLEM_BURST = 136;
+    public static final int TYPE_GOLEM_CONSTRUCT_SYNC = 137;
+    public static final int TYPE_GOLEM_BOLT = 138;
+    public static final int TYPE_GOLEM_TITAN_PUNCH = 139;
+    public static final int TYPE_GOLEM_FACTORY = 140;
+    public static final int TYPE_GOLEM_STOMP = 141;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

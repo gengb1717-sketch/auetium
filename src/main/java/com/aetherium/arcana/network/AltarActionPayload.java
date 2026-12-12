@@ -57,6 +57,8 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case EARTH -> VfxPayload.TYPE_ALTAR_RITUAL_EARTH;
             case VOID -> VfxPayload.TYPE_ALTAR_RITUAL_VOID;
             case STARS -> VfxPayload.TYPE_ALTAR_RITUAL_STARS;
+            case RUNES -> VfxPayload.TYPE_ALTAR_RITUAL_RUNES;
+            case GOLEM -> VfxPayload.TYPE_ALTAR_RITUAL_GOLEM;
             default -> VfxPayload.TYPE_ALTAR_RITUAL;
         };
     }
@@ -71,6 +73,8 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case EARTH -> ChatFormatting.GOLD;
             case VOID -> ChatFormatting.DARK_PURPLE;
             case STARS -> ChatFormatting.YELLOW;
+            case RUNES -> ChatFormatting.GREEN;
+            case GOLEM -> ChatFormatting.GOLD;
             default -> ChatFormatting.YELLOW;
         };
     }
@@ -124,7 +128,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
 
                     if (isPaidReroll) {
                         // Платная перекрутка после «✖ Сброс» — настоящий рандом + обновляем закреплённую школу игрока!
-                        rolled = MagicSchool.rollRandom(level.random);
+                        rolled = MagicSchool.rollRandom(level.random, wData);
                         bonusPoints = 0;
                         WizardProgressionManager.setBoundSchool(player, rolled);
                     } else if (wData.hasBoundSchool()) {
@@ -134,7 +138,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         lockedToBoundSchool = true;
                     } else {
                         // Самое первое бесплатное пробуждение игрока: случайная школа навсегда закрепляется за магом!
-                        rolled = MagicSchool.rollRandom(level.random);
+                        rolled = MagicSchool.rollRandom(level.random, wData);
                         bonusPoints = 1;
                         WizardProgressionManager.setBoundSchool(player, rolled);
                         WizardProgressionManager.grantXp(player, 15, false);
@@ -151,6 +155,12 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.25f);
                     } else if (rolled == MagicSchool.GRAVITY) {
                         level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.7f, 1.35f);
+                        level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.15f);
+                    } else if (rolled == MagicSchool.RUNES) {
+                        level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.8f, 1.35f);
+                        level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.25f);
+                    } else if (rolled == MagicSchool.GOLEM) {
+                        level.playSound(null, msg.pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.1f, 0.82f);
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.15f);
                     } else if (rolled == MagicSchool.STARS) {
                         level.playSound(null, msg.pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.3f, 1.55f);
@@ -170,7 +180,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         level.playSound(null, msg.pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1.0f, 0.8f);
                     }
 
-                    String pct = String.format(Locale.ROOT, "%.0f%%", rolled.getDropChancePercent());
+                    String pct = String.format(Locale.ROOT, "%.0f%%", rolled.getDropChancePercent(wData));
                     if (lockedToBoundSchool) {
                         player.sendSystemMessage(Component.literal("✦ Гримуар настроился на вашу закреплённую школу: ")
                                 .withStyle(ChatFormatting.LIGHT_PURPLE)
@@ -234,6 +244,8 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         case EARTH -> VfxPayload.TYPE_EARTH_SEISMIC_BURST;
                         case VOID -> VfxPayload.TYPE_VOID_BURST;
                         case STARS -> VfxPayload.TYPE_STAR_BURST;
+                        case RUNES -> VfxPayload.TYPE_RUNE_BURST;
+                        case GOLEM -> VfxPayload.TYPE_GOLEM_BURST;
                         default -> VfxPayload.TYPE_ALTAR_RITUAL;
                     };
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,

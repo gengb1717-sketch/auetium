@@ -105,6 +105,7 @@ public final class ArcaneEquipmentHelper {
         if (hasArchmageCloak(player)) mult += CLOAK_REGEN_BONUS;
         if (hasRingOfAether(player)) mult += 0.25f;
         if (hasPrismaticStaff(player)) mult += 0.15f;
+        if (player != null && RuneManager.isOvercharged(player.getUUID())) mult *= 2.2f;
         return wd.getManaRegenPerSecond() * mult;
     }
 
@@ -115,6 +116,9 @@ public final class ArcaneEquipmentHelper {
         if (hasPrismaticStaff(player)) mult += 0.18f;
         if (player != null && ArtifactManager.hasAetherSurgeBuff(player.getUUID())) {
             mult += 0.20f;
+        }
+        if (player != null && RuneManager.isOvercharged(player.getUUID())) {
+            mult += 0.35f;
         }
         return mult;
     }

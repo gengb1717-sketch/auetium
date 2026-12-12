@@ -7,6 +7,8 @@ import com.aetherium.arcana.client.ClientCloudStatusManager;
 import com.aetherium.arcana.client.ClientEarthStatusManager;
 import com.aetherium.arcana.client.ClientVoidStatusManager;
 import com.aetherium.arcana.client.ClientStarStatusManager;
+import com.aetherium.arcana.client.ClientRuneStatusManager;
+import com.aetherium.arcana.client.ClientGolemStatusManager;
 import com.aetherium.arcana.client.ClientGravityManager;
 import com.aetherium.arcana.client.ClientSlimeStatusManager;
 import com.aetherium.arcana.client.ModShaders;
@@ -198,6 +200,27 @@ public class VfxEngine {
             case VfxPayload.TYPE_PRISMATIC_ARC -> EFFECTS.add(new PrismaticArcEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_SOUL_WISP_FLIGHT -> EFFECTS.add(new SoulWispFlightEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_ELIXIR_HEAL -> EFFECTS.add(new ElixirHealEffect(pos, p.dx() > 0.5, p.scale()));
+            // Secret Rune School VFX
+            case VfxPayload.TYPE_CAST_SIGIL_RUNES -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 9));
+            case VfxPayload.TYPE_ALTAR_RITUAL_RUNES -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 9));
+            case VfxPayload.TYPE_RUNE_BURST -> EFFECTS.add(new RuneBurstEffect(pos, p.dx() > 0.5, p.scale()));
+            case VfxPayload.TYPE_RUNE_MINE -> EFFECTS.add(new RuneMineEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_RUNE_WARD -> EFFECTS.add(new RuneWardEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy()));
+            case VfxPayload.TYPE_RUNE_SILENCE -> EFFECTS.add(new RuneSilenceEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_RUNE_WAYPOINT -> EFFECTS.add(new RuneWaypointEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_RUNE_OVERCHARGE -> EFFECTS.add(new RuneOverchargeEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_RUNE_BEAM -> EFFECTS.add(new RuneBeamEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_RUNE_SANCTUM -> EFFECTS.add(new RuneSanctumEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_RUNE_WORD_OF_POWER -> EFFECTS.add(new RuneWordOfPowerEffect(pos, (int) p.dy(), p.scale()));
+            // Secret Golemancy School VFX
+            case VfxPayload.TYPE_CAST_SIGIL_GOLEM -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 10));
+            case VfxPayload.TYPE_ALTAR_RITUAL_GOLEM -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 10));
+            case VfxPayload.TYPE_GOLEM_BURST -> EFFECTS.add(new GolemBurstEffect(pos, p.dx() > 0.5, p.scale()));
+            case VfxPayload.TYPE_GOLEM_CONSTRUCT_SYNC -> updateOrSpawnGolemConstruct((int) p.dy(), (int) p.dx(), pos, (float) p.dz(), (int) p.scale());
+            case VfxPayload.TYPE_GOLEM_BOLT -> EFFECTS.add(new GolemBoltEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_GOLEM_TITAN_PUNCH -> EFFECTS.add(new GolemTitanPunchEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_GOLEM_FACTORY -> EFFECTS.add(new GolemFactoryEffect(pos, (int) p.dy()));
+            case VfxPayload.TYPE_GOLEM_STOMP -> EFFECTS.add(new GolemStompEffect(pos, p.scale()));
         }
     }
 
@@ -311,6 +334,7 @@ public class VfxEngine {
                 || ModShaders.EARTH_STONE == null || ModShaders.SEISMIC_CRACK == null
                 || ModShaders.VOID_RIFT == null || ModShaders.VOID_TEAR == null || ModShaders.VOID_DIMENSION == null || ModShaders.VOID_FLOOR == null
                 || ModShaders.STAR_LIGHT == null || ModShaders.CONSTELLATION == null || ModShaders.STAR_NEBULA == null
+                || ModShaders.RUNE_GLYPH == null || ModShaders.GOLEM_FORGE == null
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             return;
@@ -357,6 +381,7 @@ public class VfxEngine {
         renderEarthStatuses(poseStack, partialTick, timeSec);
         renderVoidStatuses(poseStack, partialTick, timeSec);
         renderStarStatuses(poseStack, camPos, partialTick, timeSec);
+        renderRuneAndGolemStatuses(poseStack, partialTick, timeSec);
         renderArchmageEquipmentAuras(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
@@ -523,6 +548,12 @@ public class VfxEngine {
             } else if (schoolMode == 8) {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.8f, 1.00f, 0.86f, 0.36f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.68f, -t * 4.6f, 0.36f, 0.78f, 1.00f, alpha * 0.92f);
+            } else if (schoolMode == 9) {
+                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.6f, 0.22f, 0.96f, 0.69f, alpha);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.68f, -t * 4.4f, 1.00f, 0.88f, 0.38f, alpha * 0.92f);
+            } else if (schoolMode == 10) {
+                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.2f, 0.92f, 0.60f, 0.28f, alpha);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.68f, -t * 3.8f, 0.30f, 0.92f, 1.00f, alpha * 0.92f);
             } else {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 1.0f, 0.55f, 0.12f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 1.0f, 0.9f, 0.45f, alpha * 0.85f);
@@ -541,9 +572,9 @@ public class VfxEngine {
             this.center = center;
             this.scale = scale;
             this.schoolMode = schoolMode;
-            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : 1.0f)))))));
-            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : 0.72f)))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : 0.20f)))))));
+            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : 1.0f)))))))));
+            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : (schoolMode == 9 ? 0.96f : (schoolMode == 10 ? 0.60f : 0.72f)))))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : (schoolMode == 9 ? 0.69f : (schoolMode == 10 ? 0.30f : 0.20f)))))))));
             for (int i = 0; i < 36; i++) {
                 double ang = RNG.nextDouble() * Math.PI * 2.0, spd = 0.08 + RNG.nextDouble() * 0.16;
                 spawnEmber(center.add(Math.cos(ang) * 0.4, 0, Math.sin(ang) * 0.4),
@@ -557,9 +588,9 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 44f, alpha = (float) Math.sin(t * Math.PI);
-            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : 1.0f)))))));
-            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : 0.65f)))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : 0.15f)))))));
+            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : 1.0f)))))))));
+            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : (schoolMode == 9 ? 0.95f : (schoolMode == 10 ? 0.60f : 0.65f)))))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : (schoolMode == 9 ? 0.68f : (schoolMode == 10 ? 0.30f : 0.15f)))))))));
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.2 + t * 2.4, 0), new Vec3(0, 1, 0),
@@ -568,7 +599,7 @@ public class VfxEngine {
                     (0.8f + 2.4f * t) * scale, -timeSec * 4.5f, Math.min(1f, r + 0.4f), Math.min(1f, g + 0.1f), Math.min(1f, b + 0.3f), alpha * 0.85f);
             VfxMeshBuilder.endAdditive();
 
-            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : (schoolMode == 8 ? ModShaders.STAR_LIGHT : ModShaders.FIRE_PLASMA)))))));
+            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : (schoolMode == 8 ? ModShaders.STAR_LIGHT : (schoolMode == 9 ? ModShaders.RUNE_GLYPH : (schoolMode == 10 ? ModShaders.GOLEM_FORGE : ModShaders.FIRE_PLASMA)))))))));
             VfxMeshBuilder.beginAdditive(shader);
             VfxMeshBuilder.drawVortexFunnel(poseStack, center.add(0, -0.35, 0), 3.6f * scale,
                     0.35f * scale, 1.15f * scale, timeSec * 1.5f, r, g, b, alpha * 0.75f);
@@ -6948,6 +6979,494 @@ public class VfxEngine {
                     manaSurge ? 0.36f : 0.36f, manaSurge ? 0.88f : 1.00f, manaSurge ? 1.00f : 0.70f, fade);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.70, 0), new Vec3(0, 1, 0),
                     (1.1f + 1.2f * t) * scale, -timeSec * 3.2f, 1.00f, 0.88f, 0.44f, fade * 0.85f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // =========================================================================
+    // SECRET RUNE & GOLEMANCY SCHOOLS 3D VFX (v0.16.0)
+    // =========================================================================
+
+    private static void updateOrSpawnGolemConstruct(int id, int packedFlags, Vec3 pos, float yaw, int remTicks) {
+        int kind = packedFlags & 0xF;
+        boolean overdriven = (packedFlags & 16) != 0;
+        boolean attacking = (packedFlags & 32) != 0;
+
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof GolemConstructEffect gce && gce.constructId == id) {
+                gce.targetPos = pos;
+                gce.targetYaw = yaw;
+                gce.overdriven = overdriven;
+                if (attacking) gce.swingAnim = 1.0f;
+                if (remTicks <= 0) gce.forceEnd = true;
+                else gce.remTicks = Math.max(12, remTicks);
+                return;
+            }
+        }
+        if (remTicks > 0) {
+            EFFECTS.add(new GolemConstructEffect(id, kind, pos, yaw, remTicks + 8, overdriven));
+        }
+    }
+
+    private static void renderRuneAndGolemStatuses(PoseStack poseStack, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+
+        // 1. Статусы Школы Рун (Руническая Печать + Безмолвие + Перегрузка)
+        for (ClientRuneStatusManager.RuneClientEntry re : ClientRuneStatusManager.getAll()) {
+            Entity ent = mc.level.getEntity(re.entityId);
+            if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
+            double x = living.xo + (living.getX() - living.xo) * partialTick;
+            double y = living.yo + (living.getY() - living.yo) * partialTick;
+            double z = living.zo + (living.getZ() - living.zo) * partialTick;
+            float h = living.getBbHeight();
+            float w = Math.max(0.65f, living.getBbWidth());
+
+            if (re.brandTicks > 0) {
+                float fade = Math.min(1f, re.brandTicks / 10f);
+                Vec3 top = new Vec3(x, y + h + 0.55 + Math.sin(timeSec * 3.0 + re.entityId) * 0.10, z);
+                VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+                VfxMeshBuilder.drawRuneTablet(poseStack, top, new Vec3(Math.cos(timeSec * 1.8), 0, Math.sin(timeSec * 1.8)),
+                        0.26f * fade, 0.34f * fade, 0.05f, 0.24f, 0.96f, 0.70f, 0.95f * fade);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.09, z), new Vec3(0, 1, 0),
+                        w * 1.15f * fade, timeSec * 1.5f, 0.22f, 0.96f, 0.68f, 0.75f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            if (re.overchargeTicks > 0) {
+                float fade = Math.min(1f, re.overchargeTicks / 10f);
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.12, z), new Vec3(0, 1, 0),
+                        1.55f * fade, timeSec * 2.2f, 1.00f, 0.88f, 0.38f, 0.82f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+
+        // 2. Статус Школы Големостроения: Экзо-Броня Голема (вращающиеся бронзовые 3D-шестерни за спиной мага!)
+        for (ClientGolemStatusManager.GolemClientEntry ge : ClientGolemStatusManager.getAll()) {
+            Entity ent = mc.level.getEntity(ge.entityId);
+            if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
+            if (living == mc.player && mc.options.getCameraType().isFirstPerson()) continue;
+
+            double x = living.xo + (living.getX() - living.xo) * partialTick;
+            double y = living.yo + (living.getY() - living.yo) * partialTick;
+            double z = living.zo + (living.getZ() - living.zo) * partialTick;
+            float fade = Math.min(1f, ge.exoTicks / 12f);
+
+            double bodyYaw = Math.toRadians(living.yBodyRotO + (living.yBodyRot - living.yBodyRotO) * partialTick);
+            Vec3 back = new Vec3(Math.sin(bodyYaw), 0, -Math.cos(bodyYaw));
+            Vec3 center = new Vec3(x, y + 1.15, z).add(back.scale(0.42));
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
+            VfxMeshBuilder.drawGearRing(poseStack, center, back, 0.78f * fade, timeSec * 2.4f, 0.92f, 0.62f, 0.30f, 0.92f * fade);
+            VfxMeshBuilder.drawGearRing(poseStack, center.add(0, 0.35, 0), back, 0.44f * fade, -timeSec * 3.8f, 0.24f, 0.92f, 1.00f, 0.92f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // --- RUNE SCHOOL VFX ---
+    private static class RuneBurstEffect implements VfxEffect {
+        final Vec3 center; final boolean major; final float scale; int age = 0;
+        RuneBurstEffect(Vec3 center, boolean major, float scale) {
+            this.center = center; this.major = major; this.scale = scale;
+            int cnt = Math.min(54, (int) (20 * scale));
+            for (int i = 0; i < cnt; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.12 + RNG.nextDouble() * 0.26) * Math.min(2.2, scale);
+                boolean gold = (i % 3 == 0);
+                spawnEmber(center, new Vec3(Math.cos(a) * sp, 0.14 + RNG.nextDouble() * 0.28, Math.sin(a) * sp),
+                        0.14f, 20, gold ? 1.00f : 0.22f, gold ? 0.88f : 0.96f, gold ? 0.38f : 0.69f);
+            }
+        }
+        @Override public boolean tick() { return ++age < 26; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 26f, expand = 1f - (1f - t) * (1f - t), fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+            VfxMeshBuilder.drawPlasmaPillar(poseStack, center.add(0, -0.3, 0), (3.5f + 4.5f * expand) * Math.min(2.2f, scale),
+                    (0.55f + 0.55f * expand) * Math.min(2.2f, scale), timeSec * 2.5f, 0.22f, 0.96f, 0.69f, fade * 0.90f);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.8f + 2.6f * expand) * scale,
+                    t * 3.5f, 0.22f, 0.96f, 0.69f, fade);
+            if (major) {
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.2, 0), new Vec3(0, 1, 0), (0.6f + 3.2f * expand) * scale,
+                        -t * 4.5f, 1.00f, 0.88f, 0.38f, fade * 0.88f);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class RuneMineEffect implements VfxEffect {
+        final Vec3 pos; final int maxAge; final float radius; int age = 0;
+        RuneMineEffect(Vec3 pos, int duration, float radius) { this.pos = pos; this.maxAge = duration; this.radius = radius; }
+        @Override public boolean tick() {
+            age++;
+            if (age % 6 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                spawnEmber(pos.add(Math.cos(a) * radius * 0.6, 0.15, Math.sin(a) * radius * 0.6), new Vec3(0, 0.05, 0),
+                        0.10f, 16, 0.22f, 0.96f, 0.69f);
+            }
+            return age < maxAge;
+        }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 6f), Math.min(1f, (maxAge - cur) / 10f)));
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.08, 0), new Vec3(0, 1, 0), radius * env,
+                    timeSec * 1.4f, 0.22f, 0.96f, 0.69f, 0.88f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.12, 0), new Vec3(0, 1, 0), radius * 0.56f * env,
+                    -timeSec * 2.2f, 1.00f, 0.88f, 0.38f, 0.80f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class RuneWardEffect implements VfxEffect {
+        final Vec3 center, normal; final int maxAge; int age = 0;
+        RuneWardEffect(Vec3 center, Vec3 normal, int duration) {
+            this.center = center; this.normal = normal.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : normal.normalize(); this.maxAge = duration;
+        }
+        @Override public boolean tick() { return ++age < maxAge; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 6f), Math.min(1f, (maxAge - cur) / 10f)));
+            VfxMeshBuilder.beginTranslucent(ModShaders.RUNE_GLYPH);
+            VfxMeshBuilder.drawRuneTablet(poseStack, center, normal, 1.75f * env, 1.35f * env, 0.08f,
+                    0.24f, 0.96f, 0.72f, 0.84f * env);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(normal.scale(0.10)), normal, 1.55f * env,
+                    timeSec * 2.0f, 1.00f, 0.88f, 0.38f, 0.85f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class RuneSilenceEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+        RuneSilenceEffect(Vec3 center, int duration, float radius) { this.center = center; this.maxAge = duration; this.radius = radius; }
+        @Override public boolean tick() { return ++age < maxAge; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0), radius * env,
+                    timeSec * 0.7f, 0.20f, 0.94f, 0.68f, 0.86f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 2.2, 0), new Vec3(0, 1, 0), radius * 0.65f * env,
+                    -timeSec * 1.1f, 1.00f, 0.88f, 0.38f, 0.68f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class RuneWaypointEffect implements VfxEffect {
+        final Vec3 pos; final int maxAge; final float radius; int age = 0;
+        RuneWaypointEffect(Vec3 pos, int duration, float radius) { this.pos = pos; this.maxAge = duration; this.radius = radius; }
+        @Override public boolean tick() {
+            age++;
+            if (age % 3 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                spawnEmber(pos.add(Math.cos(a) * radius * 0.7, 0.2, Math.sin(a) * radius * 0.7), new Vec3(0, 0.08, 0),
+                        0.11f, 20, 0.24f, 0.96f, 0.72f);
+            }
+            return age < maxAge;
+        }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
+            VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+            VfxMeshBuilder.drawRuneTablet(poseStack, pos.add(0, 1.35 + Math.sin(timeSec * 2.4) * 0.16, 0),
+                    new Vec3(Math.cos(timeSec * 1.4), 0, Math.sin(timeSec * 1.4)), 0.45f * env, 0.72f * env, 0.07f,
+                    0.24f, 0.96f, 0.72f, 0.92f * env);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.10, 0), new Vec3(0, 1, 0), radius * env,
+                    timeSec * 1.5f, 1.00f, 0.88f, 0.38f, 0.90f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class RuneOverchargeEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+        RuneOverchargeEffect(Vec3 center, int duration, float radius) { this.center = center; this.maxAge = duration; this.radius = radius; }
+        @Override public boolean tick() {
+            age++;
+            if (age % 2 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                spawnEmber(center.add(Math.cos(a) * r, 0.2, Math.sin(a) * r), new Vec3(0, 0.10, 0),
+                        0.12f, 18, age % 4 == 0 ? 1.00f : 0.24f, age % 4 == 0 ? 0.88f : 0.96f, age % 4 == 0 ? 0.38f : 0.70f);
+            }
+            return age < maxAge;
+        }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0), radius * env,
+                    timeSec * 1.2f, 1.00f, 0.88f, 0.38f, 0.92f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0), radius * 0.65f * env,
+                    -timeSec * 2.0f, 0.22f, 0.96f, 0.69f, 0.86f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class RuneBeamEffect implements VfxEffect {
+        final Vec3 start, end; final float scale; int age = 0;
+        RuneBeamEffect(Vec3 start, Vec3 end, float scale) { this.start = start; this.end = end; this.scale = scale; }
+        @Override public boolean tick() { return ++age < 15; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 15f, fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.24f * scale * fade, 0.22f, 0.96f, 0.70f, fade);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            VfxMeshBuilder.drawConstellationLine(poseStack, start, end, camPos, 0.14f * scale * fade, 1.00f, 0.90f, 0.42f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class RuneSanctumEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+        RuneSanctumEffect(Vec3 center, int duration, float radius) { this.center = center; this.maxAge = duration; this.radius = radius; }
+        @Override public boolean tick() {
+            age++;
+            if (age % 2 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                spawnEmber(center.add(Math.cos(a) * r, 0.3 + RNG.nextDouble() * 4.0, Math.sin(a) * r), new Vec3(0, 0.06, 0),
+                        0.13f, 22, age % 4 == 0 ? 1.00f : 0.24f, age % 4 == 0 ? 0.88f : 0.96f, age % 4 == 0 ? 0.38f : 0.70f);
+            }
+            return age < maxAge;
+        }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 12f), Math.min(1f, (maxAge - cur) / 14f)));
+            // 6 гигантских парящих резных Рунических Скрижалей по периметру арены!
+            VfxMeshBuilder.beginTranslucent(ModShaders.RUNE_GLYPH);
+            for (int i = 0; i < 6; i++) {
+                double a = i * (Math.PI / 3.0) + timeSec * 0.45;
+                Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+                Vec3 p = center.add(out.scale(radius * 0.86 * env)).add(0, 3.0 + Math.sin(timeSec * 2.2 + i) * 0.35, 0);
+                VfxMeshBuilder.drawRuneTablet(poseStack, p, out, 1.05f * env, 1.65f * env, 0.14f,
+                        0.24f, 0.96f, 0.72f, 0.92f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0), radius * env,
+                    timeSec * 0.6f, 0.22f, 0.96f, 0.69f, 0.90f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0), radius * 0.62f * env,
+                    -timeSec * 1.1f, 1.00f, 0.88f, 0.38f, 0.82f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class RuneWordOfPowerEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+        static final int IMPACT_TICK = 24;
+        RuneWordOfPowerEffect(Vec3 center, int duration, float radius) { this.center = center; this.maxAge = duration; this.radius = radius; }
+        @Override public boolean tick() { return ++age < maxAge; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            if (cur < IMPACT_TICK) {
+                float p = cur / IMPACT_TICK;
+                // 3-ярусный Древний Глиф в небе опускается и заряжается!
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 11.0 - p * 4.0, 0), new Vec3(0, 1, 0),
+                        radius * (0.4f + 0.6f * p), timeSec * 1.8f, 0.22f, 0.96f, 0.69f, 0.95f);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 9.0 - p * 3.0, 0), new Vec3(0, 1, 0),
+                        radius * 0.72f * (0.4f + 0.6f * p), -timeSec * 2.6f, 1.00f, 0.88f, 0.38f, 0.92f);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                        radius * p, timeSec * 1.2f, 0.22f, 0.96f, 0.69f, 0.85f);
+                VfxMeshBuilder.endAdditive();
+            } else {
+                float pt = Math.min(1f, (cur - IMPACT_TICK) / (maxAge - IMPACT_TICK));
+                float fade = Math.max(0f, 1f - pt * pt);
+                VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+                VfxMeshBuilder.drawPlasmaPillar(poseStack, center, 16.0f, radius * 0.58f * (1f - pt * 0.3f),
+                        timeSec * 3.2f, 0.24f, 0.96f, 0.72f, fade * 0.94f);
+                VfxMeshBuilder.endAdditive();
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
+                        radius * (0.8f + 0.6f * pt), timeSec * 3.0f, 1.00f, 0.88f, 0.38f, fade);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // --- GOLEMANCY SCHOOL VFX ---
+    private static class GolemConstructEffect implements VfxEffect {
+        final int constructId, kind;
+        Vec3 pos, prevPos, targetPos;
+        float yaw, targetYaw;
+        int remTicks;
+        boolean overdriven;
+        boolean forceEnd = false;
+        float walkPhase = 0f;
+        float swingAnim = 0f;
+        int age = 0;
+
+        GolemConstructEffect(int constructId, int kind, Vec3 startPos, float startYaw, int remTicks, boolean overdriven) {
+            this.constructId = constructId;
+            this.kind = kind;
+            this.pos = startPos;
+            this.prevPos = startPos;
+            this.targetPos = startPos;
+            this.yaw = startYaw;
+            this.targetYaw = startYaw;
+            this.remTicks = remTicks;
+            this.overdriven = overdriven;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            remTicks--;
+            prevPos = pos;
+            pos = pos.lerp(targetPos, 0.38);
+            double moved = pos.distanceTo(prevPos);
+            if (moved > 0.02) walkPhase += (float) (moved * 3.2);
+            // Плавный поворот к targetYaw
+            float dy = targetYaw - yaw;
+            while (dy > Math.PI) dy -= (float) (Math.PI * 2.0);
+            while (dy < -Math.PI) dy += (float) (Math.PI * 2.0);
+            yaw += dy * 0.35f;
+
+            if (swingAnim > 0f) swingAnim = Math.max(0f, swingAnim - 0.16f);
+            if (overdriven && age % 3 == 0) {
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 1.2, 0.8 + RNG.nextDouble() * 1.4, (RNG.nextDouble() - 0.5) * 1.2),
+                        new Vec3(0, 0.06, 0), 0.11f, 14, 0.28f, 0.92f, 1.00f);
+            }
+            return !forceEnd && remTicks > 0;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float env = Math.max(0f, Math.min(Math.min(1f, (age + partialTick) / 6f), Math.min(1f, remTicks / 8f)));
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
+            VfxMeshBuilder.drawGolemConstruct(poseStack, cur, yaw, kind, walkPhase, swingAnim, overdriven, env);
+            VfxMeshBuilder.endAdditive();
+
+            // Руническая шестерня под ногами конструкта!
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            float r = kind == 4 ? 2.6f : (kind == 3 ? 0.75f : 1.15f);
+            VfxMeshBuilder.drawMagicRing(poseStack, cur.add(0, 0.07, 0), new Vec3(0, 1, 0), r * env,
+                    timeSec * (overdriven ? 3.5f : 1.2f), overdriven ? 0.28f : 0.92f, overdriven ? 0.94f : 0.62f, overdriven ? 1.00f : 0.28f, 0.75f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class GolemBurstEffect implements VfxEffect {
+        final Vec3 center; final boolean major; final float scale; int age = 0;
+        GolemBurstEffect(Vec3 center, boolean major, float scale) {
+            this.center = center; this.major = major; this.scale = scale;
+            int cnt = Math.min(54, (int) (20 * scale));
+            for (int i = 0; i < cnt; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.14 + RNG.nextDouble() * 0.28) * Math.min(2.2, scale);
+                boolean cyan = (i % 3 == 0);
+                spawnEmber(center, new Vec3(Math.cos(a) * sp, 0.16 + RNG.nextDouble() * 0.30, Math.sin(a) * sp),
+                        0.14f, 20, cyan ? 0.26f : 0.96f, cyan ? 0.92f : 0.64f, cyan ? 1.00f : 0.26f);
+            }
+        }
+        @Override public boolean tick() { return ++age < 24; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 24f, expand = 1f - (1f - t) * (1f - t), fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
+            VfxMeshBuilder.drawGearRing(poseStack, center, new Vec3(0, 1, 0), (0.8f + 2.2f * expand) * scale,
+                    timeSec * 4.5f, 0.94f, 0.64f, 0.28f, fade * 0.92f);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.7f + 2.8f * expand) * scale,
+                    -timeSec * 4.0f, 0.28f, 0.92f, 1.00f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class GolemBoltEffect implements VfxEffect {
+        final Vec3 start, end; final float scale; int age = 0;
+        GolemBoltEffect(Vec3 start, Vec3 end, float scale) { this.start = start; this.end = end; this.scale = scale; }
+        @Override public boolean tick() { return ++age < 10; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 10f, fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginAdditive(ModShaders.FIRE_PLASMA);
+            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.20f * scale * fade, 0.96f, 0.66f, 0.24f, fade);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.09f * scale * fade, 0.30f, 0.94f, 1.00f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class GolemTitanPunchEffect implements VfxEffect {
+        final Vec3 start, end, dir; final float scale; int age = 0;
+        GolemTitanPunchEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start; this.end = end;
+            Vec3 d = end.subtract(start);
+            this.dir = d.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : d.normalize();
+            this.scale = scale;
+        }
+        @Override public boolean tick() { return ++age < 14; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 14f, fade = Math.max(0f, 1f - t * t);
+            Vec3 fist = start.lerp(end, Math.min(1f, t * 2.2f));
+            VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
+            VfxMeshBuilder.drawStoneSlab(poseStack, fist, dir, new Vec3(0, 1, 0), 0.95f * scale, 0.95f * scale, 1.15f * scale,
+                    0.96f, 0.66f, 0.28f, 0.96f * fade);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, fist.subtract(dir.scale(0.8)), dir, (1.2f + 1.4f * t) * scale,
+                    timeSec * 6f, 0.28f, 0.94f, 1.00f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class GolemFactoryEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; int age = 0;
+        GolemFactoryEffect(Vec3 center, int duration) { this.center = center; this.maxAge = duration; }
+        @Override public boolean tick() {
+            age++;
+            if (age % 3 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                spawnEmber(center.add(Math.cos(a) * 1.8, 0.4, Math.sin(a) * 1.8), new Vec3(0, 0.08, 0),
+                        0.12f, 18, age % 6 == 0 ? 0.28f : 0.96f, age % 6 == 0 ? 0.92f : 0.66f, age % 6 == 0 ? 1.00f : 0.28f);
+            }
+            return age < maxAge;
+        }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 12f)));
+            VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
+            VfxMeshBuilder.drawGearRing(poseStack, center.add(0, 0.25, 0), new Vec3(0, 1, 0), 2.4f * env,
+                    timeSec * 1.6f, 0.92f, 0.62f, 0.28f, 0.94f * env);
+            VfxMeshBuilder.drawGearRing(poseStack, center.add(0, 2.6, 0), new Vec3(0, 1, 0), 1.65f * env,
+                    -timeSec * 2.4f, 0.28f, 0.92f, 1.00f, 0.92f * env);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0), 2.8f * env,
+                    timeSec * 1.1f, 0.96f, 0.68f, 0.28f, 0.85f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    private static class GolemStompEffect implements VfxEffect {
+        final Vec3 center; final float radius; int age = 0;
+        GolemStompEffect(Vec3 center, float radius) { this.center = center; this.radius = radius; }
+        @Override public boolean tick() { return ++age < 20; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 20f, fade = Math.max(0f, 1f - t * t), expand = 1f - (1f - t) * (1f - t);
+            VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
+            VfxMeshBuilder.drawSeismicDisc(poseStack, center, radius * expand, 0.5f, 0.96f, 0.68f, 0.28f, fade * 0.92f);
+            VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.06, 0), new Vec3(0, 1, 0), radius * expand,
+                    timeSec * 3.0f, 0.28f, 0.92f, 1.00f, fade);
             VfxMeshBuilder.endAdditive();
         }
     }

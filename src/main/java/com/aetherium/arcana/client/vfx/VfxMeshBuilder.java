@@ -1660,4 +1660,112 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    // =========================================================================
+    // SECRET SCHOOLS 3D GEOMETRY: РУНИЧЕСКИЕ СКРИЖАЛИ, ШЕСТЕРНИ И 3D-ГОЛЕМЫ!
+    // =========================================================================
+
+    /**
+     * Парящая резная 3D Руническая Скрижаль (ориентированная тонкая плита для шейдера aether_rune_glyph).
+     */
+    public static void drawRuneTablet(PoseStack poseStack, Vec3 center, Vec3 forwardDir,
+                                      float halfW, float halfH, float halfD,
+                                      float r, float g, float b, float a) {
+        drawStoneSlab(poseStack, center, forwardDir, new Vec3(0, 1, 0), halfW, halfH, halfD, r, g, b, a);
+    }
+
+    /**
+     * Вращающаяся 3D механическая шестерёнка конструкта (кольцо + 8 выступающих зубцов!).
+     */
+    public static void drawGearRing(PoseStack poseStack, Vec3 center, Vec3 normal,
+                                    float radius, float rollRad,
+                                    float r, float g, float b, float a) {
+        Vec3 n = normal.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : normal.normalize();
+        Vec3 ref = Math.abs(n.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = n.cross(ref).normalize();
+        Vec3 fwd = right.cross(n).normalize();
+
+        drawAccretionDisk(poseStack, center, n, radius * 0.62f, radius * 0.88f, rollRad, 16, r, g, b, a);
+
+        // 8 выступающих зубцов шестерни
+        for (int i = 0; i < 8; i++) {
+            float ang = rollRad + (float) (i * Math.PI * 0.25);
+            Vec3 toothDir = right.scale(Math.cos(ang)).add(fwd.scale(Math.sin(ang)));
+            Vec3 toothPos = center.add(toothDir.scale(radius * 0.96f));
+            drawStoneSlab(poseStack, toothPos, toothDir, n, radius * 0.14f, radius * 0.08f, radius * 0.14f, r, g, b, a);
+        }
+    }
+
+    /**
+     * Полноценный анимированный 3D-Голем из кованой бронзы и цианового реактора!
+     * kind: 0=Боец, 1=Артиллерист (турель), 2=Страж (башенный щит), 3=Камикадзе (мини), 4=Колосс (4.5м гигант!)
+     */
+    public static void drawGolemConstruct(PoseStack poseStack, Vec3 basePos, float yawRad, int kind,
+                                          float walkPhase, float swingPhase, boolean overdriven, float env) {
+        float sc = switch (kind) {
+            case 4 -> 1.85f * env;  // Колосс!
+            case 3 -> 0.56f * env;  // Мини-камикадзе
+            case 2 -> 1.15f * env;  // Страж
+            default -> 0.95f * env;
+        };
+        if (sc <= 0.05f) return;
+
+        Vec3 fwd = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 right = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+        Vec3 up = new Vec3(0, 1, 0);
+
+        float mr = overdriven ? 1.00f : 0.90f;
+        float mg = overdriven ? 0.72f : 0.62f;
+        float mb = overdriven ? 0.34f : 0.36f;
+
+        if (kind == 1) {
+            // 3D ГОЛЕМ-АРТИЛЛЕРИСТ (бронированный треножник + вращающаяся башня-пушка с реактором!)
+            drawStoneSlab(poseStack, basePos.add(0, 0.32 * sc, 0), fwd, up, 0.68f * sc, 0.32f * sc, 0.68f * sc, mr * 0.75f, mg * 0.75f, mb * 0.8f, 0.96f);
+            drawStoneSlab(poseStack, basePos.add(0, 0.95 * sc, 0), fwd, up, 0.42f * sc, 0.45f * sc, 0.42f * sc, mr, mg, mb, 0.96f);
+            // Вращающаяся башня + длинный ствол пушки
+            Vec3 turret = basePos.add(0, 1.55 * sc, 0);
+            drawStoneSlab(poseStack, turret, fwd, up, 0.56f * sc, 0.38f * sc, 0.64f * sc, mr, mg, mb, 0.98f);
+            float recoil = (float) Math.sin(swingPhase * Math.PI) * 0.25f * sc;
+            drawStoneSlab(poseStack, turret.add(fwd.scale(0.85 * sc - recoil)), fwd, up, 0.22f * sc, 0.22f * sc, 0.75f * sc, 0.55f, 0.52f, 0.56f, 0.98f);
+            // Светящееся циановое ядро-глаз пушки
+            drawStoneSlab(poseStack, turret.add(fwd.scale(1.55 * sc - recoil)), fwd, up, 0.16f * sc, 0.16f * sc, 0.10f * sc, 0.15f, 0.92f, 1.00f, 1.0f);
+            return;
+        }
+
+        // Ноги (шагающая анимация!)
+        double legSwing = Math.sin(walkPhase) * 0.24 * sc;
+        Vec3 leftLeg = basePos.add(right.scale(-0.36 * sc)).add(fwd.scale(legSwing)).add(0, 0.48 * sc, 0);
+        Vec3 rightLeg = basePos.add(right.scale(0.36 * sc)).add(fwd.scale(-legSwing)).add(0, 0.48 * sc, 0);
+        drawStoneSlab(poseStack, leftLeg, fwd, up, 0.24f * sc, 0.48f * sc, 0.26f * sc, mr * 0.78f, mg * 0.78f, mb * 0.80f, 0.96f);
+        drawStoneSlab(poseStack, rightLeg, fwd, up, 0.24f * sc, 0.48f * sc, 0.26f * sc, mr * 0.78f, mg * 0.78f, mb * 0.80f, 0.96f);
+
+        // Массивный бронированный торс + наплечники!
+        Vec3 torso = basePos.add(0, 1.42 * sc, 0);
+        drawStoneSlab(poseStack, torso, fwd, up, 0.72f * sc, 0.56f * sc, 0.44f * sc, mr, mg, mb, 0.98f);
+        drawStoneSlab(poseStack, torso.add(right.scale(-0.82 * sc)).add(0, 0.34 * sc, 0), fwd, up, 0.34f * sc, 0.28f * sc, 0.42f * sc, mr * 1.1f, mg * 1.05f, mb, 0.98f);
+        drawStoneSlab(poseStack, torso.add(right.scale(0.82 * sc)).add(0, 0.34 * sc, 0), fwd, up, 0.34f * sc, 0.28f * sc, 0.42f * sc, mr * 1.1f, mg * 1.05f, mb, 0.98f);
+
+        // Пылающий циановый реактор в груди голема (blue >> red включает режим свечения в aether_golem_forge!)
+        drawStoneSlab(poseStack, torso.add(fwd.scale(0.45 * sc)), fwd, up, 0.24f * sc, 0.24f * sc, 0.08f * sc, 0.14f, 0.92f, 1.00f, 1.0f);
+
+        // Голова конструкта + сияющий визор-глаза!
+        Vec3 head = torso.add(0, 0.80 * sc, 0);
+        drawStoneSlab(poseStack, head, fwd, up, 0.34f * sc, 0.30f * sc, 0.34f * sc, mr * 0.92f, mg * 0.90f, mb * 0.92f, 0.98f);
+        drawStoneSlab(poseStack, head.add(fwd.scale(0.35 * sc)).add(0, 0.04 * sc, 0), fwd, up, 0.24f * sc, 0.08f * sc, 0.05f * sc, 0.14f, 0.94f, 1.00f, 1.0f);
+
+        // Мощные руки-молоты (взмах вверх-вперёд при ударе!)
+        float punchLift = (float) Math.sin(swingPhase * Math.PI) * 0.85f * sc;
+        float punchFwd = (float) Math.sin(swingPhase * Math.PI) * 0.65f * sc;
+        Vec3 armL = torso.add(right.scale(-0.98 * sc)).add(fwd.scale(punchFwd + legSwing * 0.5)).add(0, -0.18 * sc + punchLift, 0);
+        Vec3 armR = torso.add(right.scale(0.98 * sc)).add(fwd.scale(punchFwd - legSwing * 0.5)).add(0, -0.18 * sc + punchLift, 0);
+        drawStoneSlab(poseStack, armL, fwd, up, 0.28f * sc, 0.64f * sc, 0.30f * sc, mr * 0.88f, mg * 0.86f, mb * 0.88f, 0.98f);
+        drawStoneSlab(poseStack, armR, fwd, up, 0.28f * sc, 0.64f * sc, 0.30f * sc, mr * 0.88f, mg * 0.86f, mb * 0.88f, 0.98f);
+
+        // Если это Голем-Страж — массивный 3D башенный щит перед ним!
+        if (kind == 2) {
+            Vec3 shieldPos = torso.add(fwd.scale(0.88 * sc)).add(0, -0.15 * sc, 0);
+            drawStoneSlab(poseStack, shieldPos, fwd, up, 0.95f * sc, 1.05f * sc, 0.14f * sc, 0.96f, 0.72f, 0.32f, 0.98f);
+            drawStoneSlab(poseStack, shieldPos.add(fwd.scale(0.15 * sc)), fwd, up, 0.28f * sc, 0.52f * sc, 0.05f * sc, 0.16f, 0.92f, 1.00f, 1.0f);
+        }
+    }
 }

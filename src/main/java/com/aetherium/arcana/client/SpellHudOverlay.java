@@ -57,12 +57,14 @@ public class SpellHudOverlay {
         boolean isEarth = school == MagicSchool.EARTH;
         boolean isVoid = school == MagicSchool.VOID;
         boolean isStars = school == MagicSchool.STARS;
+        boolean isRunes = school == MagicSchool.RUNES;
+        boolean isGolem = school == MagicSchool.GOLEM;
         boolean awakened = data.isAwakened();
 
         int baseRgb    = awakened ? school.getColorHex() : 0x9B8EC4;
-        int borderMain = !awakened ? 0xFF8C7DB5 : (isStars ? 0xFFFFD866 : (isVoid ? 0xFFFF2E88 : (isGrav ? 0xFFBA6EFF : (isSlime ? 0xFF39E66B : (isCloud ? 0xFFBCE4FF : (isEarth ? 0xFFD49A42 : (isIce ? 0xFF6CE6FF : (isAsh ? 0xFFE07A48 : 0xFFE8A438))))))));
-        int innerTrim  = !awakened ? 0x883D2D59 : (isStars ? 0x99264785 : (isVoid ? 0x99590D34 : (isGrav ? 0x99451F75 : (isSlime ? 0x9916572D : (isCloud ? 0x99355680 : (isEarth ? 0x9959411E : (isIce ? 0x99164B6B : (isAsh ? 0x994D352E : 0x995E2610))))))));
-        int cornerCol  = !awakened ? 0xFFD4C6F5 : (isStars ? 0xFF70CCFF : (isVoid ? 0xFF54F5FF : (isGrav ? 0xFFFFE8B5 : (isSlime ? 0xFFC2FFD2 : (isCloud ? 0xFFFFF2B0 : (isEarth ? 0xFFFFDD8A : (isIce ? 0xFFD8F9FF : (isAsh ? 0xFFFFC9A8 : 0xFFFFD878))))))));
+        int borderMain = !awakened ? 0xFF8C7DB5 : (isRunes ? 0xFF38F5B0 : (isGolem ? 0xFFE89B4C : (isStars ? 0xFFFFD866 : (isVoid ? 0xFFFF2E88 : (isGrav ? 0xFFBA6EFF : (isSlime ? 0xFF39E66B : (isCloud ? 0xFFBCE4FF : (isEarth ? 0xFFD49A42 : (isIce ? 0xFF6CE6FF : (isAsh ? 0xFFE07A48 : 0xFFE8A438))))))))));
+        int innerTrim  = !awakened ? 0x883D2D59 : (isRunes ? 0x99165944 : (isGolem ? 0x995E3D1E : (isStars ? 0x99264785 : (isVoid ? 0x99590D34 : (isGrav ? 0x99451F75 : (isSlime ? 0x9916572D : (isCloud ? 0x99355680 : (isEarth ? 0x9959411E : (isIce ? 0x99164B6B : (isAsh ? 0x994D352E : 0x995E2610))))))))));
+        int cornerCol  = !awakened ? 0xFFD4C6F5 : (isRunes ? 0xFFFFE066 : (isGolem ? 0xFF4CE8FF : (isStars ? 0xFF70CCFF : (isVoid ? 0xFF54F5FF : (isGrav ? 0xFFFFE8B5 : (isSlime ? 0xFFC2FFD2 : (isCloud ? 0xFFFFF2B0 : (isEarth ? 0xFFFFDD8A : (isIce ? 0xFFD8F9FF : (isAsh ? 0xFFFFC9A8 : 0xFFFFD878))))))))));
 
         // Компактные габариты + умная защита от перекрытия хотбара!
         int boxW = 166;
@@ -84,7 +86,7 @@ public class SpellHudOverlay {
             }
             if (!unlocked.isEmpty()) {
                 renderSpellDock(gg, mc, player, unlocked, data.getSelectedSpell(), x, y - 21, boxW,
-                        isIce, isSlime, isGrav, isCloud, isEarth, isVoid, isStars, borderMain, cornerCol, timeSec);
+                        isIce, isSlime, isGrav, isCloud, isEarth, isVoid, isStars, isRunes, isGolem, borderMain, cornerCol, timeSec);
             }
         }
 
@@ -101,8 +103,8 @@ public class SpellHudOverlay {
         int glowRgb = manaFail > 0.1f ? 0xFF3B4E : baseRgb;
         gg.fill(px - 1, y - 1, px + boxW + 1, y + boxH + 1, (glowAlpha << 24) | glowRgb);
 
-        int topBg = isStars ? 0xF00A1430 : (isVoid ? 0xF009020C : (isGrav ? 0xEA130824 : (isSlime ? 0xEA091D12 : (isCloud ? 0xEA132038 : (isEarth ? 0xEA1C160E : (isIce ? 0xEA0B1626 : (isAsh ? 0xEA1A1617 : 0xEA150C1F)))))));
-        int botBg = !awakened ? 0xEA1D152C : (isStars ? 0xF0122552 : (isVoid ? 0xF01C041A : (isGrav ? 0xEA240E42 : (isSlime ? 0xEA0C2E19 : (isCloud ? 0xEA1E3252 : (isEarth ? 0xEA2E2212 : (isIce ? 0xEA0D273D : (isAsh ? 0xEA2B1E1A : 0xEA29110A))))))));
+        int topBg = isRunes ? 0xF0071C18 : (isGolem ? 0xF01C120A : (isStars ? 0xF00A1430 : (isVoid ? 0xF009020C : (isGrav ? 0xEA130824 : (isSlime ? 0xEA091D12 : (isCloud ? 0xEA132038 : (isEarth ? 0xEA1C160E : (isIce ? 0xEA0B1626 : (isAsh ? 0xEA1A1617 : 0xEA150C1F)))))))));
+        int botBg = !awakened ? 0xEA1D152C : (isRunes ? 0xF00B2E26 : (isGolem ? 0xF02E1C0E : (isStars ? 0xF0122552 : (isVoid ? 0xF01C041A : (isGrav ? 0xEA240E42 : (isSlime ? 0xEA0C2E19 : (isCloud ? 0xEA1E3252 : (isEarth ? 0xEA2E2212 : (isIce ? 0xEA0D273D : (isAsh ? 0xEA2B1E1A : 0xEA29110A))))))))));
         gg.fillGradient(px, y, px + boxW, y + boxH, topBg, botBg);
         gg.fillGradient(px + 2, y + 2, px + boxW - 2, y + 10,
                 isVoid ? 0x2854F5FF : (isGrav ? 0x26FFE6B0 : (isSlime ? 0x249EFFB8 : (isCloud ? 0x2AFFF7D6 : (isIce ? 0x24A8F4FF : 0x24FFD98A)))),
@@ -118,7 +120,7 @@ public class SpellHudOverlay {
         int medY = y + 7;
         int medS = 22;
         gg.fillGradient(medX, medY, medX + medS, medY + medS,
-                isStars ? 0xFF10214D : (isVoid ? 0xFF1C0418 : (isGrav ? 0xFF220E40 : (isSlime ? 0xFF0C2E19 : (isCloud ? 0xFF1B3052 : (isEarth ? 0xFF2E2212 : (isIce ? 0xFF0E253B : (isAsh ? 0xFF261D1C : 0xFF1F122E))))))), 0xFF090710);
+                isRunes ? 0xFF0A2E26 : (isGolem ? 0xFF2E1D0E : (isStars ? 0xFF10214D : (isVoid ? 0xFF1C0418 : (isGrav ? 0xFF220E40 : (isSlime ? 0xFF0C2E19 : (isCloud ? 0xFF1B3052 : (isEarth ? 0xFF2E2212 : (isIce ? 0xFF0E253B : (isAsh ? 0xFF261D1C : 0xFF1F122E))))))))), 0xFF090710);
         gg.renderOutline(medX, medY, medS, medS, borderMain);
         int coreAlpha = (int) (40 + 36 * pulse);
         gg.fill(medX + 2, medY + 2, medX + medS - 2, medY + medS - 2, (coreAlpha << 24) | baseRgb);
@@ -135,7 +137,7 @@ public class SpellHudOverlay {
             gg.drawString(mc.font, "Нужен Алтарь", textX, y + 17, 0xFF8AAEFF, false);
         } else {
             Spell active = data.getSelectedSpell();
-            int schoolColor = isStars ? 0xFFFFDF73 : (isVoid ? 0xFFFF429A : (isGrav ? 0xFFD194FF : (isSlime ? 0xFF5CFF8A : (isCloud ? 0xFFD4EEFF : (isEarth ? 0xFFE3AA4E : (isIce ? 0xFF6CE6FF : (isAsh ? 0xFFF08A54 : 0xFFFF9636)))))));
+            int schoolColor = isRunes ? 0xFF38F5B0 : (isGolem ? 0xFFE89B4C : (isStars ? 0xFFFFDF73 : (isVoid ? 0xFFFF429A : (isGrav ? 0xFFD194FF : (isSlime ? 0xFF5CFF8A : (isCloud ? 0xFFD4EEFF : (isEarth ? 0xFFE3AA4E : (isIce ? 0xFF6CE6FF : (isAsh ? 0xFFF08A54 : 0xFFFF9636)))))))));
 
             // Верхняя строка: название активного заклинания + цена MP справа
             int mpBadgeW = 0;
@@ -164,7 +166,7 @@ public class SpellHudOverlay {
             int cdX = textX, cdY = y + 18, cdW = rightEdge - textX, cdH = 9;
 
             gg.fill(cdX, cdY, cdX + cdW, cdY + cdH, 0xFF0A0812);
-            int baseCdBorder = isStars ? 0xFF3E63AD : (isVoid ? 0xFF8C194F : (isGrav ? 0xFF5B2D96 : (isSlime ? 0xFF1F6E3D : (isCloud ? 0xFF4F78A8 : (isEarth ? 0xFF7D5D2E : (isIce ? 0xFF285F82 : 0xFF6B4423))))));
+            int baseCdBorder = isRunes ? 0xFF1F755B : (isGolem ? 0xFF82562A : (isStars ? 0xFF3E63AD : (isVoid ? 0xFF8C194F : (isGrav ? 0xFF5B2D96 : (isSlime ? 0xFF1F6E3D : (isCloud ? 0xFF4F78A8 : (isEarth ? 0xFF7D5D2E : (isIce ? 0xFF285F82 : 0xFF6B4423))))))));
             int cdBorder = cdFail > 0.1f ? ArcaneUiUtils.lerpColor(baseCdBorder, 0xFFFFAA33, cdFail) : baseCdBorder;
             gg.renderOutline(cdX, cdY, cdW, cdH, cdBorder);
 
@@ -172,7 +174,13 @@ public class SpellHudOverlay {
             int cdFillW = Math.max(0, Math.min(cdInnerW, Math.round(cdInnerW * readyFrac)));
             if (cdFillW > 0) {
                 int barTop, barBot;
-                if (isStars) {
+                if (isRunes) {
+                    barTop = cdFrac > 0.005f ? 0xFF20AD7E : 0xFF70FFD0;
+                    barBot = cdFrac > 0.005f ? 0xFF0C523D : 0xFF1EC48C;
+                } else if (isGolem) {
+                    barTop = cdFrac > 0.005f ? 0xFFC27A34 : 0xFFFFC870;
+                    barBot = cdFrac > 0.005f ? 0xFF693B14 : 0xFFD17A28;
+                } else if (isStars) {
                     barTop = cdFrac > 0.005f ? 0xFF4F8CE8 : 0xFFFFEB94;
                     barBot = cdFrac > 0.005f ? 0xFF1F428A : 0xFFD99F2B;
                 } else if (isVoid) {
@@ -286,7 +294,7 @@ public class SpellHudOverlay {
     }
 
     private static void renderSpellDock(GuiGraphics gg, Minecraft mc, Player player, List<Spell> unlocked,
-                                        Spell active, int x, int y, int totalW, boolean isIce, boolean isSlime, boolean isGrav, boolean isCloud, boolean isEarth, boolean isVoid, boolean isStars,
+                                        Spell active, int x, int y, int totalW, boolean isIce, boolean isSlime, boolean isGrav, boolean isCloud, boolean isEarth, boolean isVoid, boolean isStars, boolean isRunes, boolean isGolem,
                                         int borderMain, int cornerCol, float timeSec) {
         int count = unlocked.size();
         int slotW = 19;
@@ -312,7 +320,7 @@ public class SpellHudOverlay {
             }
 
             int bgTop = isSel
-                    ? (isStars ? 0xEE18326B : (isVoid ? 0xEE4A082C : (isGrav ? 0xEE3C186E : (isSlime ? 0xEE124A26 : (isCloud ? 0xEE2B4873 : (isEarth ? 0xEE473419 : (isIce ? 0xEE183F5C : 0xEE4A2412)))))))
+                    ? (isRunes ? 0xEE104D3D : (isGolem ? 0xEE4D2E14 : (isStars ? 0xEE18326B : (isVoid ? 0xEE4A082C : (isGrav ? 0xEE3C186E : (isSlime ? 0xEE124A26 : (isCloud ? 0xEE2B4873 : (isEarth ? 0xEE473419 : (isIce ? 0xEE183F5C : 0xEE4A2412)))))))))
                     : 0xCC110B1A;
             gg.fillGradient(sx, sy, sx + slotW, sy + slotH, bgTop, 0xDD0A0712);
 
@@ -330,7 +338,7 @@ public class SpellHudOverlay {
                 gg.drawCenteredString(mc.font, tStr, sx + slotW / 2, sy + 5, 0xFFFFB266);
             } else {
                 String num = String.valueOf(i + 1);
-                int col = isSel ? 0xFFFFFFFF : (lowMp ? 0xFF6B8FB8 : (isStars ? 0xFFFFE47A : (isVoid ? 0xFFFF66B0 : (isGrav ? 0xFFD9A6FF : (isSlime ? 0xFF7BFF98 : (isCloud ? 0xFFE3F4FF : (isEarth ? 0xFFF2C46D : (isIce ? 0xFF7CE8FF : 0xFFFFC966))))))));
+                int col = isSel ? 0xFFFFFFFF : (lowMp ? 0xFF6B8FB8 : (isRunes ? 0xFF6BFFCE : (isGolem ? 0xFFFFC478 : (isStars ? 0xFFFFE47A : (isVoid ? 0xFFFF66B0 : (isGrav ? 0xFFD9A6FF : (isSlime ? 0xFF7BFF98 : (isCloud ? 0xFFE3F4FF : (isEarth ? 0xFFF2C46D : (isIce ? 0xFF7CE8FF : 0xFFFFC966))))))))));
                 gg.drawCenteredString(mc.font, num, sx + slotW / 2, sy + 5, col);
             }
         }

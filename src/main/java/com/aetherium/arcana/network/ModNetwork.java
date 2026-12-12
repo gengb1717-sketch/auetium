@@ -5,7 +5,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ModNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("14");
+        PayloadRegistrar registrar = event.registrar("15");
         registrar.playToServer(AltarActionPayload.TYPE, AltarActionPayload.STREAM_CODEC, AltarActionPayload::handle);
         registrar.playToServer(SelectSpellPayload.TYPE, SelectSpellPayload.STREAM_CODEC, SelectSpellPayload::handle);
         registrar.playToServer(ForgeCraftPayload.TYPE, ForgeCraftPayload.STREAM_CODEC, ForgeCraftPayload::handle);
@@ -21,5 +21,7 @@ public class ModNetwork {
         registrar.playToClient(EarthStatusSyncPayload.TYPE, EarthStatusSyncPayload.STREAM_CODEC, EarthStatusSyncPayload::handle);
         registrar.playToClient(VoidStatusSyncPayload.TYPE, VoidStatusSyncPayload.STREAM_CODEC, VoidStatusSyncPayload::handle);
         registrar.playToClient(StarStatusSyncPayload.TYPE, StarStatusSyncPayload.STREAM_CODEC, StarStatusSyncPayload::handle);
+        registrar.playToClient(RuneStatusSyncPayload.TYPE, RuneStatusSyncPayload.STREAM_CODEC, RuneStatusSyncPayload::handle);
+        registrar.playToClient(GolemStatusSyncPayload.TYPE, GolemStatusSyncPayload.STREAM_CODEC, GolemStatusSyncPayload::handle);
     }
 }
