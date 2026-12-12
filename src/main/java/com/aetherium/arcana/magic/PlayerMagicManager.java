@@ -77,6 +77,22 @@ public class PlayerMagicManager {
         sync(player);
     }
 
+    public static boolean consumeRawMana(ServerPlayer player, float cost) {
+        if (player.isCreative()) return true;
+        RuntimeState st = getState(player);
+        if (st.mana < cost) return false;
+        st.mana = Math.max(0.0f, st.mana - cost);
+        st.regenPauseTicks = 18;
+        sync(player);
+        return true;
+    }
+
+    public static void resetAllCooldowns(ServerPlayer player) {
+        RuntimeState st = getState(player);
+        st.cooldowns.clear();
+        sync(player);
+    }
+
     public static float computeComboXpMultiplier(ServerPlayer player, String spellId) {
         RuntimeState st = getState(player);
         if (!spellId.equals(st.lastCombatSpellId)) {
@@ -150,10 +166,11 @@ public class PlayerMagicManager {
             }
 
             if (!st.cooldowns.isEmpty()) {
+                int step = (ArcaneEquipmentHelper.hasChronoCube(player) && (player.tickCount % 5 == 0)) ? 2 : 1;
                 Iterator<Map.Entry<String, Integer>> it = st.cooldowns.entrySet().iterator();
                 while (it.hasNext()) {
                     Map.Entry<String, Integer> entry = it.next();
-                    int left = entry.getValue() - 1;
+                    int left = entry.getValue() - step;
                     if (left <= 0) {
                         it.remove();
                     } else {

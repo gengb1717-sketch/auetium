@@ -4,6 +4,7 @@ import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.item.GrimoireItem;
 import com.aetherium.arcana.magic.ArcaneEquipmentHelper;
 import com.aetherium.arcana.magic.GrimoireData;
+import com.aetherium.arcana.network.ArtifactActionPayload;
 import com.aetherium.arcana.network.SelectSpellPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -26,6 +27,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class ClientInputHandler {
 
+    private static boolean wasJumpDown = false;
+    private static boolean airJumpAvailable = false;
+
     public static ItemStack findHeldGrimoire(Player player) {
         if (player == null) return ItemStack.EMPTY;
         ItemStack main = player.getMainHandItem();
@@ -44,7 +48,22 @@ public class ClientInputHandler {
             ClientMagicState.clientTick(ArcaneEquipmentHelper.getEffectiveManaRegen(mc.player, ClientWizardState.get()));
         }
 
-        if (mc.screen != null) return;
+        if (mc.screen != null) {
+            wasJumpDown = false;
+            return;
+        }
+
+        // Двойной прыжок в воздухе в Сапогах Небесного Зефира!
+        boolean jumpNow = mc.options.keyJump.isDown();
+        if (mc.player.onGround()) {
+            airJumpAvailable = true;
+        } else if (jumpNow && !wasJumpDown && airJumpAvailable
+                && !mc.player.getAbilities().flying
+                && ArcaneEquipmentHelper.hasZephyrBoots(mc.player)) {
+            airJumpAvailable = false;
+            PacketDistributor.sendToServer(new ArtifactActionPayload(ArtifactActionPayload.ACTION_ZEPHYR_DOUBLE_JUMP));
+        }
+        wasJumpDown = jumpNow;
 
         ItemStack grimoire = findHeldGrimoire(mc.player);
         if (grimoire.isEmpty()) {

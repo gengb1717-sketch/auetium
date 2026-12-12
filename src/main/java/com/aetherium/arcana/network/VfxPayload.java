@@ -148,6 +148,16 @@ public record VfxPayload(
     public static final int TYPE_STAR_PULSAR = 113;
     public static final int TYPE_QUASAR_BEAM = 114;
 
+    // Arcane Forge & 8 3D Artifacts VFX
+    public static final int TYPE_FORGE_CRAFT = 115;
+    public static final int TYPE_ASTRAL_SLASH = 116;
+    public static final int TYPE_CHRONO_DOME = 117;
+    public static final int TYPE_CRIMSON_SIPHON = 118;
+    public static final int TYPE_ZEPHYR_JUMP = 119;
+    public static final int TYPE_PRISMATIC_ARC = 120;
+    public static final int TYPE_SOUL_WISP_FLIGHT = 121;
+    public static final int TYPE_ELIXIR_HEAL = 122;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

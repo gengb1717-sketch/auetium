@@ -1,0 +1,15 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "aetherium:item/3d/ring_of_aether_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "aetherium:item/2d/ring_of_aether_2d"
+    },
+    "fixed": {
+      "parent": "aetherium:item/2d/ring_of_aether_2d"
+    }
+  }
+}

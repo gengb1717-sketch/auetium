@@ -18,10 +18,19 @@ public class ModCreativeTabs {
                     .icon(() -> ModItems.GRIMOIRE.get().getDefaultInstance())
                     .displayItems((params, output) -> {
                         output.accept(ModItems.ARCANE_ALTAR.get());
+                        output.accept(ModItems.ARCANE_FORGE.get());
                         output.accept(ModItems.GRIMOIRE.get());
                         output.accept(ModItems.WIZARD_HAT.get());
                         output.accept(ModItems.ARCHMAGE_CLOAK.get());
+                        output.accept(ModItems.ZEPHYR_BOOTS.get());
                         output.accept(ModItems.SUN_DEITY_AMULET.get());
+                        output.accept(ModItems.ASTRAL_GREATSWORD.get());
+                        output.accept(ModItems.CHRONO_CUBE.get());
+                        output.accept(ModItems.RING_OF_AETHER.get());
+                        output.accept(ModItems.CRIMSON_MOON_AMULET.get());
+                        output.accept(ModItems.ETERNAL_ELIXIR.get());
+                        output.accept(ModItems.PRISMATIC_STAFF.get());
+                        output.accept(ModItems.SOUL_LANTERN_RELIC.get());
                     })
                     .build());
 

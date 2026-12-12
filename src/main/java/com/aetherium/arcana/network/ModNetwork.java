@@ -5,9 +5,11 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ModNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("13");
+        PayloadRegistrar registrar = event.registrar("14");
         registrar.playToServer(AltarActionPayload.TYPE, AltarActionPayload.STREAM_CODEC, AltarActionPayload::handle);
         registrar.playToServer(SelectSpellPayload.TYPE, SelectSpellPayload.STREAM_CODEC, SelectSpellPayload::handle);
+        registrar.playToServer(ForgeCraftPayload.TYPE, ForgeCraftPayload.STREAM_CODEC, ForgeCraftPayload::handle);
+        registrar.playToServer(ArtifactActionPayload.TYPE, ArtifactActionPayload.STREAM_CODEC, ArtifactActionPayload::handle);
         registrar.playToClient(VfxPayload.TYPE, VfxPayload.STREAM_CODEC, VfxPayload::handle);
         registrar.playToClient(WizardSyncPayload.TYPE, WizardSyncPayload.STREAM_CODEC, WizardSyncPayload::handle);
         registrar.playToClient(FreezeSyncPayload.TYPE, FreezeSyncPayload.STREAM_CODEC, FreezeSyncPayload::handle);

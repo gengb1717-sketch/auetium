@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "aetherium:arcane_altar"
+    "aetherium:arcane_altar",
+    "aetherium:arcane_forge"
   ]
 }

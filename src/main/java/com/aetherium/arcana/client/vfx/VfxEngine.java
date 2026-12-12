@@ -189,6 +189,15 @@ public class VfxEngine {
             case VfxPayload.TYPE_STARFALL_CURSOR -> updateOrSpawnStarfallCursor((int) p.dx(), pos, (int) p.dy(), p.scale());
             case VfxPayload.TYPE_STAR_PULSAR -> EFFECTS.add(new StarPulsarEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_QUASAR_BEAM -> EFFECTS.add(new QuasarBeamEffect(pos, dir, p.scale()));
+            // Arcane Forge & 8 3D Artifacts VFX
+            case VfxPayload.TYPE_FORGE_CRAFT -> EFFECTS.add(new ForgeCraftEffect(pos, p.scale()));
+            case VfxPayload.TYPE_ASTRAL_SLASH -> EFFECTS.add(new AstralSlashEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_CHRONO_DOME -> EFFECTS.add(new ChronoDomeEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_CRIMSON_SIPHON -> EFFECTS.add(new CrimsonSiphonEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_ZEPHYR_JUMP -> EFFECTS.add(new ZephyrJumpEffect(pos, p.scale()));
+            case VfxPayload.TYPE_PRISMATIC_ARC -> EFFECTS.add(new PrismaticArcEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_SOUL_WISP_FLIGHT -> EFFECTS.add(new SoulWispFlightEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_ELIXIR_HEAL -> EFFECTS.add(new ElixirHealEffect(pos, p.dx() > 0.5, p.scale()));
         }
     }
 
@@ -234,7 +243,18 @@ public class VfxEngine {
 
                 boolean hasHat = ArcaneEquipmentHelper.hasWizardHat(pl);
                 boolean hasCloak = ArcaneEquipmentHelper.hasArchmageCloak(pl);
-                if (!hasHat && !hasCloak) continue;
+                boolean hasZephyr = ArcaneEquipmentHelper.hasZephyrBoots(pl);
+                if (!hasHat && !hasCloak && !hasZephyr) continue;
+
+                if (hasZephyr) {
+                    double hSpd = Math.hypot(pl.getX() - pl.xo, pl.getZ() - pl.zo);
+                    if (hSpd > 0.08 || !pl.onGround()) {
+                        Vec3 zp = pl.position().add((RNG.nextDouble() - 0.5) * 0.5, 0.14, (RNG.nextDouble() - 0.5) * 0.5);
+                        boolean gold = RNG.nextBoolean();
+                        spawnEmber(zp, new Vec3(0, 0.03, 0), 0.085f, 16,
+                                gold ? 1.00f : 0.44f, gold ? 0.88f : 0.90f, gold ? 0.42f : 1.00f);
+                    }
+                }
 
                 // Адаптивный цвет под активную школу Гримуара в руке (или королевский фиолетово-золотой по умолчанию)
                 ItemStack grim = ClientInputHandler.findHeldGrimoire(pl);
@@ -5428,7 +5448,9 @@ public class VfxEngine {
 
             boolean hasHat = ArcaneEquipmentHelper.hasWizardHat(pl);
             boolean hasFullSet = ArcaneEquipmentHelper.hasFullArchmageSet(pl);
-            if (!hasHat && !hasFullSet) continue;
+            boolean hasLantern = ArcaneEquipmentHelper.hasSoulLantern(pl);
+            boolean holdingCube = ArcaneEquipmentHelper.hasInHands(pl, com.aetherium.arcana.registry.ModItems.CHRONO_CUBE.get());
+            if (!hasHat && !hasFullSet && !hasLantern && !holdingCube) continue;
 
             double x = pl.xo + (pl.getX() - pl.xo) * partialTick;
             double y = pl.yo + (pl.getY() - pl.yo) * partialTick;
@@ -5448,6 +5470,26 @@ public class VfxEngine {
                         1.08f * pulse, timeSec * 0.9f, r, g, b, 0.42f);
                 VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.07, z), new Vec3(0, 1, 0),
                         0.72f, -timeSec * 1.4f, 1.00f, 0.88f, 0.48f, 0.34f);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 1B. Фонарь Блуждающих Душ: 2 живых парящих 3D-огонька-хранителя вокруг владельца!
+            if (hasLantern) {
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                for (int wIdx = 0; wIdx < 2; wIdx++) {
+                    double ang = timeSec * 1.65 + wIdx * Math.PI + pl.getId();
+                    Vec3 wp = new Vec3(x + Math.cos(ang) * 1.25, y + 1.35 + Math.sin(timeSec * 2.8 + wIdx * 2.2) * 0.28, z + Math.sin(ang) * 1.25);
+                    VfxMeshBuilder.drawPlasmaSphere(poseStack, wp, 0.16f, 8, 10, timeSec * 2.5f, 0.28f, 0.96f, 0.92f, 0.92f);
+                    VfxMeshBuilder.drawStar3D(poseStack, wp, 0.28f, timeSec * 3.0f + wIdx, 0.65f, 1.00f, 0.98f, 0.90f);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 1C. Хроно-Куб в руке: миниатюрное золотисто-бирюзовое хроно-кольцо вокруг мага!
+            if (holdingCube && !(pl == mc.player && firstPerson)) {
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                VfxMeshBuilder.drawArmillarySphere(poseStack, new Vec3(x, y + 1.15, z), 1.18f, timeSec * 1.35f,
+                        1.00f, 0.88f, 0.42f, 0.44f);
                 VfxMeshBuilder.endAdditive();
             }
 
@@ -6547,5 +6589,366 @@ public class VfxEngine {
     }
     private static class StarSupernovaEffect extends ConstellationBindEffect {
         StarSupernovaEffect(Vec3 c, int m, float r) { super(c, m, r); }
+    }
+
+    // =========================================================================
+    // ARCANE FORGE & 8 ARTIFACTS 3D VFX (v0.15.0)
+    // =========================================================================
+
+    // ARTIFACT VFX 1: Ритуал ковки в Арканной Кузне (золотой столп + ударная волна + звёздная вспышка!)
+    private static class ForgeCraftEffect implements VfxEffect {
+        final Vec3 center;
+        final float scale;
+        int age = 0;
+
+        ForgeCraftEffect(Vec3 center, float scale) {
+            this.center = center;
+            this.scale = scale;
+            for (int i = 0; i < 42; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.10 + RNG.nextDouble() * 0.24;
+                boolean violet = (i % 3 == 0);
+                spawnEmber(center, new Vec3(Math.cos(a) * sp, 0.14 + RNG.nextDouble() * 0.26, Math.sin(a) * sp),
+                        0.13f, 24 + RNG.nextInt(14),
+                        violet ? 0.72f : 1.00f, violet ? 0.42f : 0.84f, violet ? 1.00f : 0.34f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 38; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 38f;
+            float alpha = (float) Math.sin(t * Math.PI);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.15 + t * 2.2, 0), new Vec3(0, 1, 0),
+                    (1.0f + 1.8f * t) * scale, timeSec * 3.8f, 1.00f, 0.82f, 0.32f, alpha);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0),
+                    (0.7f + 2.4f * t) * scale, -timeSec * 4.6f, 0.74f, 0.46f, 1.00f, alpha * 0.88f);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawPlasmaPillar(poseStack, center.add(0, -0.3, 0), 3.8f * scale, 0.55f * alpha * scale,
+                    timeSec * 2.4f, 1.00f, 0.84f, 0.36f, alpha * 0.85f);
+            VfxMeshBuilder.drawStar3D(poseStack, center.add(0, 0.45, 0), (0.55f + 0.75f * alpha) * scale,
+                    timeSec * 4.0f, 1.00f, 0.94f, 0.58f, alpha);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ARTIFACT VFX 2: Клинок Звёздного Рассвета — летящая 3D-дуга звёздной плазмы!
+    private static class AstralSlashEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel, dir;
+        final float scale;
+        int age = 0;
+
+        AstralSlashEffect(Vec3 origin, Vec3 vel, float scale) {
+            this.pos = origin;
+            this.prevPos = origin;
+            this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+            this.scale = scale;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            pos = pos.add(vel);
+            for (int i = 0; i < 3; i++) {
+                boolean blue = (i == 0);
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 1.4, (RNG.nextDouble() - 0.5) * 0.4, (RNG.nextDouble() - 0.5) * 1.4),
+                        vel.scale(-0.08), 0.12f, 14, blue ? 0.38f : 1.00f, blue ? 0.86f : 0.90f, blue ? 1.00f : 0.46f);
+            }
+            return age < 12;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float fade = Math.max(0f, 1f - (age + partialTick) / 12f);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawCrescentBlade(poseStack, cur, dir, 3.4f * scale, 0.52f * scale,
+                    0.42f, 0.86f, 1.00f, 0.95f * fade);
+            VfxMeshBuilder.drawCrescentBlade(poseStack, cur.add(dir.scale(0.18)), dir, 2.8f * scale, 0.24f * scale,
+                    1.00f, 0.92f, 0.56f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ARTIFACT VFX 3: Хроно-Куб Эфира — 6.5-бл. золотисто-бирюзовый купол Замедления Времени с 3D-стрелками часов!
+    private static class ChronoDomeEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        ChronoDomeEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age % 2 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                boolean gold = (age % 4 == 0);
+                spawnEmber(center.add(Math.cos(a) * r, 0.3 + RNG.nextDouble() * 4.0, Math.sin(a) * r),
+                        new Vec3(0, 0.015, 0), 0.11f, 26,
+                        gold ? 1.00f : 0.38f, gold ? 0.88f : 0.90f, gold ? 0.42f : 1.00f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
+            float rNow = radius * env;
+
+            // Циферблат времени на земле + две вращающиеся стрелки часов!
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    rNow, timeSec * 0.35f, 1.00f, 0.86f, 0.38f, 0.90f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.15, 0), new Vec3(0, 1, 0),
+                    rNow * 0.68f, -timeSec * 0.85f, 0.38f, 0.90f, 1.00f, 0.82f * env);
+            VfxMeshBuilder.endAdditive();
+
+            // Вращающиеся 3D-стрелки часов на циферблате (минутная и часовая, крутятся назад во времени!)
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            double minAng = -timeSec * 2.2;
+            double hrAng = -timeSec * 0.45;
+            Vec3 cFloor = center.add(0, 0.18, 0);
+            VfxMeshBuilder.drawConstellationLine(poseStack, cFloor, cFloor.add(Math.cos(minAng) * rNow * 0.86, 0, Math.sin(minAng) * rNow * 0.86),
+                    camPos, 0.18f, 1.00f, 0.92f, 0.50f, 0.95f * env);
+            VfxMeshBuilder.drawConstellationLine(poseStack, cFloor, cFloor.add(Math.cos(hrAng) * rNow * 0.56, 0, Math.sin(hrAng) * rNow * 0.56),
+                    camPos, 0.24f, 0.42f, 0.92f, 1.00f, 0.95f * env);
+            VfxMeshBuilder.endAdditive();
+
+            // Полупрозрачный хроно-купол + парящая армиллярная сфера над центром
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawShockwaveDome(poseStack, center, rNow, 0.82f, -timeSec * 0.35f,
+                    0.38f, 0.86f, 1.00f, 0.30f * env);
+            VfxMeshBuilder.drawArmillarySphere(poseStack, center.add(0, 4.2, 0), 1.65f * env, -timeSec * 1.4f,
+                    1.00f, 0.88f, 0.42f, 0.85f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ARTIFACT VFX 4: Амулет Кровавой Луны — багровая волна (scale >= 2) или поток высасывания жизни (scale < 2)!
+    private static class CrimsonSiphonEffect implements VfxEffect {
+        final Vec3 a, b;
+        final float scale;
+        final boolean isWave;
+        int age = 0;
+
+        CrimsonSiphonEffect(Vec3 a, Vec3 b, float scale) {
+            this.a = a;
+            this.b = b;
+            this.scale = scale;
+            this.isWave = scale >= 2.0f;
+            if (isWave) {
+                for (int i = 0; i < 32; i++) {
+                    double ang = RNG.nextDouble() * Math.PI * 2.0, sp = 0.14 + RNG.nextDouble() * 0.25;
+                    spawnEmber(a, new Vec3(Math.cos(ang) * sp, 0.08 + RNG.nextDouble() * 0.14, Math.sin(ang) * sp),
+                            0.14f, 20, 1.00f, 0.16f, 0.34f);
+                }
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 20; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 20f;
+            float fade = Math.max(0f, 1f - t * t);
+
+            if (isWave) {
+                float rNow = 0.8f + scale * (1f - (1f - t) * (1f - t));
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, a.add(0, -0.75, 0), new Vec3(0, 1, 0),
+                        rNow, timeSec * 2.8f, 1.00f, 0.16f, 0.36f, fade);
+                VfxMeshBuilder.drawMagicRing(poseStack, a.add(0, -0.65, 0), new Vec3(0, 1, 0),
+                        rNow * 0.72f, -timeSec * 3.6f, 1.00f, 0.42f, 0.56f, fade * 0.82f);
+                VfxMeshBuilder.endAdditive();
+            } else {
+                VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+                VfxMeshBuilder.drawConstellationLine(poseStack, a, b, camPos, 0.22f * fade, 1.00f, 0.18f, 0.38f, fade);
+                VfxMeshBuilder.endAdditive();
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                VfxMeshBuilder.drawPlasmaSphere(poseStack, a.lerp(b, Math.min(1f, t * 1.4f)), 0.24f * fade, 8, 10,
+                        timeSec * 3f, 1.00f, 0.22f, 0.42f, fade);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // ARTIFACT VFX 5: Сапоги Небесного Зефира — двойное воздушное кольцо Двойного Прыжка!
+    private static class ZephyrJumpEffect implements VfxEffect {
+        final Vec3 center;
+        final float scale;
+        int age = 0;
+
+        ZephyrJumpEffect(Vec3 center, float scale) {
+            this.center = center;
+            this.scale = scale;
+            for (int i = 0; i < 20; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.10 + RNG.nextDouble() * 0.18;
+                boolean gold = (i % 2 == 0);
+                spawnEmber(center, new Vec3(Math.cos(a) * sp, -0.04, Math.sin(a) * sp),
+                        0.12f, 16, gold ? 1.00f : 0.46f, gold ? 0.90f : 0.92f, gold ? 0.44f : 1.00f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 16; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 16f;
+            float fade = Math.max(0f, 1f - t * t);
+            float expand = 1f - (1f - t) * (1f - t);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.65f + 2.0f * expand) * scale,
+                    timeSec * 5.0f, 0.52f, 0.94f, 1.00f, fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.18 * t, 0), new Vec3(0, 1, 0), (0.45f + 1.45f * expand) * scale,
+                    -timeSec * 6.0f, 1.00f, 0.90f, 0.46f, fade * 0.88f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ARTIFACT VFX 6: Посох Призматического Грома — радужно-бирюзовая ветвящаяся цепная молния!
+    private static class PrismaticArcEffect implements VfxEffect {
+        final Vec3 start, end;
+        final float scale;
+        final long seed;
+        int age = 0;
+
+        PrismaticArcEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start;
+            this.end = end;
+            this.scale = scale;
+            this.seed = RNG.nextLong();
+            for (int i = 0; i < 14; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.12 + RNG.nextDouble() * 0.22;
+                boolean violet = (i % 2 == 0);
+                spawnEmber(end, new Vec3(Math.cos(a) * sp, 0.12 + RNG.nextDouble() * 0.20, Math.sin(a) * sp),
+                        0.12f, 14, violet ? 0.82f : 0.36f, violet ? 0.48f : 0.94f, 1.00f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 13; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 13f;
+            float fade = Math.max(0f, 1f - t * t);
+            long jitter = seed + (age / 2) * 29L;
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STORM_BOLT);
+            VfxMeshBuilder.drawLightningBolt(poseStack, start, end, camPos, 0.28f * scale * fade, 10, jitter,
+                    0.78f, 0.44f, 1.00f, fade * 0.94f);
+            VfxMeshBuilder.drawLightningBolt(poseStack, start, end, camPos, 0.12f * scale * fade, 10, jitter,
+                    0.56f, 0.98f, 1.00f, fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawStar3D(poseStack, end, 0.55f * scale * fade, timeSec * 7.0f, 0.72f, 0.94f, 1.00f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ARTIFACT VFX 7: Фонарь Блуждающих Душ — бирюзовый 3D-огонёк души, летящий по дуге к цели!
+    private static class SoulWispFlightEffect implements VfxEffect {
+        final Vec3 start, end, arcMid;
+        final float scale;
+        final List<Vec3> trail = new ArrayList<>();
+        int age = 0;
+        static final int MAX_AGE = 16;
+
+        SoulWispFlightEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start;
+            this.end = end;
+            this.scale = scale;
+            Vec3 mid = start.lerp(end, 0.5);
+            this.arcMid = mid.add((RNG.nextDouble() - 0.5) * 2.2, 1.4 + RNG.nextDouble() * 1.2, (RNG.nextDouble() - 0.5) * 2.2);
+            trail.add(start);
+        }
+
+        private Vec3 bezier(float t) {
+            float mt = 1f - t;
+            return start.scale(mt * mt).add(arcMid.scale(2f * mt * t)).add(end.scale(t * t));
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            float f = Math.min(1f, (float) age / 10f);
+            Vec3 p = bezier(f);
+            trail.add(p);
+            if (trail.size() > 10) trail.remove(0);
+            if (age <= 10) {
+                spawnEmber(p, new Vec3(0, 0.04, 0), 0.11f, 14, 0.30f, 0.98f, 0.92f);
+            }
+            return age < MAX_AGE;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float f = Math.min(1f, cur / 10f);
+            float fade = cur <= 10f ? 1f : Math.max(0f, 1f - (cur - 10f) / (MAX_AGE - 10f));
+            Vec3 head = bezier(f);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, head, 0.24f * scale * fade, 8, 10, timeSec * 4.0f,
+                    0.26f, 0.98f, 0.92f, 0.96f * fade);
+            VfxMeshBuilder.drawStar3D(poseStack, head, 0.42f * scale * fade, timeSec * 6.0f,
+                    0.76f, 1.00f, 0.98f, fade);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.18f * scale * fade, 0.28f, 0.96f, 0.90f, 0.85f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ARTIFACT VFX 8: Вечный Эликсир Арканы / Прилив Эфира — восходящий вихрь исцеления и маны!
+    private static class ElixirHealEffect implements VfxEffect {
+        final Vec3 center;
+        final boolean manaSurge;
+        final float scale;
+        int age = 0;
+
+        ElixirHealEffect(Vec3 center, boolean manaSurge, float scale) {
+            this.center = center;
+            this.manaSurge = manaSurge;
+            this.scale = scale;
+            for (int i = 0; i < 28; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = 0.4 + RNG.nextDouble() * 1.1;
+                spawnEmber(center.add(Math.cos(a) * r, -0.5 + RNG.nextDouble() * 1.2, Math.sin(a) * r),
+                        new Vec3(0, 0.08 + RNG.nextDouble() * 0.06, 0), 0.12f, 20,
+                        manaSurge ? 0.36f : 0.42f, manaSurge ? 0.88f : 1.00f, manaSurge ? 1.00f : 0.72f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 24; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 24f;
+            float fade = Math.max(0f, 1f - t * t);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.75 + t * 2.0, 0), new Vec3(0, 1, 0),
+                    (0.95f + 0.85f * t) * scale, timeSec * 4.2f,
+                    manaSurge ? 0.36f : 0.36f, manaSurge ? 0.88f : 1.00f, manaSurge ? 1.00f : 0.70f, fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.70, 0), new Vec3(0, 1, 0),
+                    (1.1f + 1.2f * t) * scale, -timeSec * 3.2f, 1.00f, 0.88f, 0.44f, fade * 0.85f);
+            VfxMeshBuilder.endAdditive();
+        }
     }
 }

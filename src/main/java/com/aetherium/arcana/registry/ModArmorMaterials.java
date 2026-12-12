@@ -36,6 +36,23 @@ public class ModArmorMaterials {
                     0.0f
             ));
 
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> ZEPHYR_BOOTS =
+            ARMOR_MATERIALS.register("zephyr_boots", () -> new ArmorMaterial(
+                    Util.make(new EnumMap<>(ArmorItem.Type.class), map -> {
+                        map.put(ArmorItem.Type.BOOTS, 3);
+                        map.put(ArmorItem.Type.LEGGINGS, 5);
+                        map.put(ArmorItem.Type.CHESTPLATE, 6);
+                        map.put(ArmorItem.Type.HELMET, 3);
+                        map.put(ArmorItem.Type.BODY, 5);
+                    }),
+                    24,
+                    SoundEvents.ARMOR_EQUIP_GOLD,
+                    () -> Ingredient.of(Items.FEATHER),
+                    List.of(new ArmorMaterial.Layer(AetheriumMod.id("zephyr_boots"))),
+                    2.0f,
+                    0.0f
+            ));
+
     public static void register(IEventBus eventBus) {
         ARMOR_MATERIALS.register(eventBus);
     }

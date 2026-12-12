@@ -2,6 +2,7 @@ package com.aetherium.arcana.client;
 
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.client.model.ArcaneRobesArmorModel;
+import com.aetherium.arcana.client.model.ZephyrBootsArmorModel;
 import com.aetherium.arcana.registry.ModBlockEntities;
 import com.aetherium.arcana.registry.ModItems;
 import com.aetherium.arcana.registry.ModMenus;
@@ -25,16 +26,19 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.ARCANE_ALTAR.get(), ArcaneAltarScreen::new);
+        event.register(ModMenus.ARCANE_FORGE.get(), ArcaneForgeScreen::new);
     }
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.ARCANE_ALTAR.get(), ArcaneAltarRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.ARCANE_FORGE.get(), ArcaneForgeRenderer::new);
     }
 
     @SubscribeEvent
     public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(ArcaneRobesArmorModel.LAYER_LOCATION, ArcaneRobesArmorModel::createBodyLayer);
+        event.registerLayerDefinition(ZephyrBootsArmorModel.LAYER_LOCATION, ZephyrBootsArmorModel::createBodyLayer);
     }
 
     @SubscribeEvent
@@ -54,6 +58,22 @@ public class ClientModEvents {
             }
         };
         event.registerItem(arcaneArmorExt, ModItems.WIZARD_HAT.get(), ModItems.ARCHMAGE_CLOAK.get());
+
+        IClientItemExtensions zephyrBootsExt = new IClientItemExtensions() {
+            private ZephyrBootsArmorModel<?> model;
+
+            @Override
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack,
+                                                          EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
+                if (model == null) {
+                    model = new ZephyrBootsArmorModel<>(
+                            Minecraft.getInstance().getEntityModels().bakeLayer(ZephyrBootsArmorModel.LAYER_LOCATION));
+                }
+                model.animateWings(livingEntity);
+                return model;
+            }
+        };
+        event.registerItem(zephyrBootsExt, ModItems.ZEPHYR_BOOTS.get());
     }
 
     @SubscribeEvent
