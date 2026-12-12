@@ -19,6 +19,12 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import com.aetherium.arcana.client.ClientInputHandler;
+import com.aetherium.arcana.item.GrimoireItem;
+import com.aetherium.arcana.magic.ArcaneEquipmentHelper;
+import com.aetherium.arcana.magic.MagicSchool;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -197,6 +203,50 @@ public class VfxEngine {
             }
         }
 
+        if (clientTickCounter % 3 == 0) {
+            boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+            for (Player pl : mc.level.players()) {
+                if (!pl.isAlive() || pl.isInvisible()) continue;
+                if (mc.player != null && pl.distanceToSqr(mc.player) > 2304.0) continue;
+                boolean isLocalFirst = (pl == mc.player && firstPerson);
+
+                boolean hasHat = ArcaneEquipmentHelper.hasWizardHat(pl);
+                boolean hasCloak = ArcaneEquipmentHelper.hasArchmageCloak(pl);
+                if (!hasHat && !hasCloak) continue;
+
+                // Адаптивный цвет под активную школу Гримуара в руке (или королевский фиолетово-золотой по умолчанию)
+                ItemStack grim = ClientInputHandler.findHeldGrimoire(pl);
+                MagicSchool sch = !grim.isEmpty() ? GrimoireItem.getData(grim).getSchool() : MagicSchool.NONE;
+                float ar = sch != MagicSchool.NONE ? sch.getR() : 0.72f;
+                float ag = sch != MagicSchool.NONE ? sch.getG() : 0.44f;
+                float ab = sch != MagicSchool.NONE ? sch.getB() : 1.00f;
+
+                if (hasHat && !isLocalFirst && clientTickCounter % 6 == 0) {
+                    double ang = RNG.nextDouble() * Math.PI * 2.0;
+                    double rad = 0.35 + RNG.nextDouble() * 0.42;
+                    Vec3 hp = pl.position().add(Math.cos(ang) * rad, pl.getBbHeight() + 0.38 + RNG.nextDouble() * 0.45, Math.sin(ang) * rad);
+                    boolean gold = RNG.nextBoolean();
+                    spawnEmber(hp, new Vec3(0, 0.028, 0), 0.085f, 22,
+                            gold ? 1.00f : ar, gold ? 0.90f : ag, gold ? 0.48f : ab);
+                }
+
+                if (hasCloak) {
+                    double hSpd = Math.hypot(pl.getX() - pl.xo, pl.getZ() - pl.zo);
+                    if (hSpd > 0.06 || !pl.onGround() || (clientTickCounter % 9 == 0 && !isLocalFirst)) {
+                        double yaw = Math.toRadians(pl.yBodyRot);
+                        double backX = Math.sin(yaw);
+                        double backZ = -Math.cos(yaw);
+                        double side = (RNG.nextDouble() - 0.5) * 0.75;
+                        Vec3 cp = pl.position().add(backX * 0.48 - backZ * side, 0.25 + RNG.nextDouble() * 0.95, backZ * 0.48 + backX * side);
+                        boolean cyan = RNG.nextInt(3) == 0;
+                        spawnEmber(cp, new Vec3(backX * 0.02, 0.025 + RNG.nextDouble() * 0.02, backZ * 0.02),
+                                0.09f, 20,
+                                cyan ? 0.52f : ar, cyan ? 0.94f : ag, cyan ? 1.00f : ab);
+                    }
+                }
+            }
+        }
+
         if (clientTickCounter % 4 == 0) {
             for (ClientFreezeManager.ClientFrozenEntity fe : ClientFreezeManager.getFrozenEntities()) {
                 Entity ent = mc.level.getEntity(fe.entityId);
@@ -263,6 +313,7 @@ public class VfxEngine {
         renderCloudStatuses(poseStack, partialTick, timeSec);
         renderEarthStatuses(poseStack, partialTick, timeSec);
         renderVoidStatuses(poseStack, partialTick, timeSec);
+        renderArchmageEquipmentAuras(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
         for (VfxEffect effect : EFFECTS) {
@@ -5295,6 +5346,62 @@ public class VfxEngine {
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
                     4.2f * env, timeSec * 2.8f, 1.00f, 0.20f, 0.62f, 0.92f * close);
             VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    /**
+     * Живая шейдерная аура экипированного одеяния Архимага (Шляпа + Плащ):
+     * - При полном комплекте: у ног вращается изящная полупрозрачная руническая печать (в цвете активного Гримуара),
+     *   а у кончика шляпы (в 3-м лице / на других игроках) мерцает маленькая 3D-звёздочка!
+     */
+    private static void renderArchmageEquipmentAuras(PoseStack poseStack, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+
+        for (Player pl : mc.level.players()) {
+            if (!pl.isAlive() || pl.isInvisible()) continue;
+            if (mc.player != null && pl.distanceToSqr(mc.player) > 2304.0) continue;
+
+            boolean hasHat = ArcaneEquipmentHelper.hasWizardHat(pl);
+            boolean hasFullSet = ArcaneEquipmentHelper.hasFullArchmageSet(pl);
+            if (!hasHat && !hasFullSet) continue;
+
+            double x = pl.xo + (pl.getX() - pl.xo) * partialTick;
+            double y = pl.yo + (pl.getY() - pl.yo) * partialTick;
+            double z = pl.zo + (pl.getZ() - pl.zo) * partialTick;
+
+            ItemStack grim = ClientInputHandler.findHeldGrimoire(pl);
+            MagicSchool sch = !grim.isEmpty() ? GrimoireItem.getData(grim).getSchool() : MagicSchool.NONE;
+            float r = sch != MagicSchool.NONE ? sch.getR() : 0.72f;
+            float g = sch != MagicSchool.NONE ? sch.getG() : 0.44f;
+            float b = sch != MagicSchool.NONE ? sch.getB() : 1.00f;
+
+            // 1. Полный комплект (Шляпа + Плащ): изящное руническое кольцо Архимага у ног
+            if (hasFullSet) {
+                float pulse = 0.85f + 0.15f * (float) Math.sin(timeSec * 3.0f + pl.getId());
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.05, z), new Vec3(0, 1, 0),
+                        1.08f * pulse, timeSec * 0.9f, r, g, b, 0.42f);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.07, z), new Vec3(0, 1, 0),
+                        0.72f, -timeSec * 1.4f, 1.00f, 0.88f, 0.48f, 0.34f);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 2. В 3-м лице или на других игроках — мягкая мерцающая золотая 3D-звёздочка у полумесяца на шляпе!
+            boolean isLocalFirst = (pl == mc.player && firstPerson);
+            if (hasHat && !isLocalFirst) {
+                double headYaw = Math.toRadians(pl.yHeadRotO + (pl.yHeadRot - pl.yHeadRotO) * partialTick);
+                double backX = Math.sin(headYaw) * 0.38;
+                double backZ = -Math.cos(headYaw) * 0.38;
+                double sideX = -Math.cos(headYaw) * 0.28;
+                double sideZ = -Math.sin(headYaw) * 0.28;
+                Vec3 starPos = new Vec3(x + backX + sideX, y + pl.getBbHeight() + 0.62 + Math.sin(timeSec * 3.2) * 0.06, z + backZ + sideZ);
+                float starSz = 0.11f + 0.03f * (float) Math.sin(timeSec * 5.0f);
+                VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+                VfxMeshBuilder.drawStar3D(poseStack, starPos, starSz, timeSec * 2.2f, 1.00f, 0.92f, 0.54f, 0.85f);
+                VfxMeshBuilder.endAdditive();
+            }
         }
     }
 }
