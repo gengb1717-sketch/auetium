@@ -56,6 +56,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case CLOUD -> VfxPayload.TYPE_ALTAR_RITUAL_CLOUD;
             case EARTH -> VfxPayload.TYPE_ALTAR_RITUAL_EARTH;
             case VOID -> VfxPayload.TYPE_ALTAR_RITUAL_VOID;
+            case STARS -> VfxPayload.TYPE_ALTAR_RITUAL_STARS;
             default -> VfxPayload.TYPE_ALTAR_RITUAL;
         };
     }
@@ -69,6 +70,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case CLOUD -> ChatFormatting.WHITE;
             case EARTH -> ChatFormatting.GOLD;
             case VOID -> ChatFormatting.DARK_PURPLE;
+            case STARS -> ChatFormatting.YELLOW;
             default -> ChatFormatting.YELLOW;
         };
     }
@@ -150,6 +152,9 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     } else if (rolled == MagicSchool.GRAVITY) {
                         level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.7f, 1.35f);
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.15f);
+                    } else if (rolled == MagicSchool.STARS) {
+                        level.playSound(null, msg.pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.3f, 1.55f);
+                        level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 0.95f, 1.45f);
                     } else if (rolled == MagicSchool.SLIME) {
                         level.playSound(null, msg.pos, SoundEvents.SLIME_SQUISH, SoundSource.BLOCKS, 1.2f, 1.0f);
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 0.9f, 1.35f);
@@ -228,6 +233,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         case CLOUD -> VfxPayload.TYPE_CLOUD_IMPACT;
                         case EARTH -> VfxPayload.TYPE_EARTH_SEISMIC_BURST;
                         case VOID -> VfxPayload.TYPE_VOID_BURST;
+                        case STARS -> VfxPayload.TYPE_STAR_BURST;
                         default -> VfxPayload.TYPE_ALTAR_RITUAL;
                     };
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,

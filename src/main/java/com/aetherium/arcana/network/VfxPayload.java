@@ -126,6 +126,20 @@ public record VfxPayload(
     public static final int TYPE_VOID_TENTACLE_GRAB = 93;
     public static final int TYPE_VOID_EJECT_PORTAL = 94;
 
+    // Epic Star School VFX
+    public static final int TYPE_CAST_SIGIL_STARS = 95;
+    public static final int TYPE_ALTAR_RITUAL_STARS = 96;
+    public static final int TYPE_STAR_BURST = 97;
+    public static final int TYPE_STAR_DART = 98;
+    public static final int TYPE_STAR_LINK_PULSE = 99;
+    public static final int TYPE_CONSTELLATION_BIND = 100;
+    public static final int TYPE_POLARIS_BEACON = 101;
+    public static final int TYPE_ASTRAL_SHIFT = 102;
+    public static final int TYPE_ZODIAC_PILLAR = 103;
+    public static final int TYPE_CELESTIAL_ORRERY = 104;
+    public static final int TYPE_STAR_LANCE_DROP = 105;
+    public static final int TYPE_STAR_SUPERNOVA = 106;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

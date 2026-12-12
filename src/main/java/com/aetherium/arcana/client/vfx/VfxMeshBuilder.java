@@ -1410,4 +1410,106 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    // =========================================================================
+    // STAR SCHOOL & FROST UPGRADE 3D GEOMETRY (v0.14.0)
+    // =========================================================================
+
+    /**
+     * Светящаяся линия Созвездия между двумя 3D-точками (billboard-лента с UV вдоль длины для aether_constellation).
+     */
+    public static void drawConstellationLine(PoseStack poseStack, Vec3 start, Vec3 end, Vec3 camPos,
+                                             float halfWidth, float r, float g, float b, float a) {
+        Vec3 dir = end.subtract(start);
+        double len = dir.length();
+        if (len < 0.05) return;
+
+        Vec3 mid = start.add(end).scale(0.5);
+        Vec3 toCam = camPos.subtract(mid);
+        Vec3 side = dir.cross(toCam);
+        if (side.lengthSqr() < 1e-6) side = dir.cross(new Vec3(0, 1, 0));
+        if (side.lengthSqr() < 1e-6) side = new Vec3(1, 0, 0);
+        side = side.normalize().scale(halfWidth);
+
+        float vLen = (float) Math.max(1.0, len * 0.45);
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        Vec3 a0 = start.subtract(side);
+        Vec3 b0 = start.add(side);
+        Vec3 b1 = end.add(side);
+        Vec3 a1 = end.subtract(side);
+
+        bb.addVertex(mat, (float) a0.x, (float) a0.y, (float) a0.z).setUv(0f, 0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(1f, 0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, vLen).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) a1.x, (float) a1.y, (float) a1.z).setUv(0f, vLen).setColor(r, g, b, a);
+        flush(bb);
+    }
+
+    /**
+     * Трёхкольцевая золотая 3D-астролябия / Армиллярная сфера, вращающаяся по 3 осям!
+     */
+    public static void drawArmillarySphere(PoseStack poseStack, Vec3 center, float radius, float timeSec,
+                                           float r, float g, float b, float a) {
+        Vec3 n1 = new Vec3(Math.sin(timeSec * 0.7) * 0.42, 1.0, Math.cos(timeSec * 0.7) * 0.42).normalize();
+        Vec3 n2 = new Vec3(Math.cos(timeSec * 0.9), 0.38, Math.sin(timeSec * 0.9)).normalize();
+        Vec3 n3 = new Vec3(-Math.sin(timeSec * 1.1) * 0.85, 0.55, Math.cos(timeSec * 1.1) * 0.85).normalize();
+
+        drawAccretionDisk(poseStack, center, n1, radius * 0.88f, radius, timeSec * 1.4f, 28, r, g, b, a);
+        drawAccretionDisk(poseStack, center, n2, radius * 0.74f, radius * 0.85f, -timeSec * 1.9f, 24, 0.36f, 0.78f, 1.00f, a * 0.88f);
+        drawAccretionDisk(poseStack, center, n3, radius * 0.58f, radius * 0.68f, timeSec * 2.4f, 22, r, g, b, a * 0.82f);
+    }
+
+    /**
+     * Изящная 6-лучевая хрустальная 3D-снежинка с разветвлёнными кристаллическими лепестками (для апгрейда Школы Льда!).
+     */
+    public static void drawFrostSnowflake(PoseStack poseStack, Vec3 center, Vec3 normal,
+                                          float radius, float rollRad,
+                                          float r, float g, float b, float a) {
+        Vec3 n = normal.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : normal.normalize();
+        Vec3 ref = Math.abs(n.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = n.cross(ref).normalize();
+        Vec3 fwd = right.cross(n).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < 6; i++) {
+            float ang = rollRad + (float) (i * Math.PI / 3.0);
+            Vec3 ray = right.scale(Math.cos(ang)).add(fwd.scale(Math.sin(ang)));
+            Vec3 perp = right.scale(-Math.sin(ang)).add(fwd.scale(Math.cos(ang)));
+
+            // Главный заострённый хрустальный луч
+            Vec3 base = center.add(ray.scale(radius * 0.14));
+            Vec3 mid = center.add(ray.scale(radius * 0.62));
+            Vec3 tip = center.add(ray.scale(radius));
+            float wBase = radius * 0.085f;
+
+            addSnowDiamond(bb, mat, base, mid, tip, perp, wBase, r, g, b, a);
+
+            // Два боковых кристаллических ответвления на луче снежинки (под ±45°)
+            for (int sideSign = -1; sideSign <= 1; sideSign += 2) {
+                float bAng = ang + sideSign * 0.82f;
+                Vec3 bDir = right.scale(Math.cos(bAng)).add(fwd.scale(Math.sin(bAng)));
+                Vec3 bPerp = right.scale(-Math.sin(bAng)).add(fwd.scale(Math.cos(bAng)));
+                Vec3 bRoot = center.add(ray.scale(radius * 0.56));
+                Vec3 bMid = bRoot.add(bDir.scale(radius * 0.22));
+                Vec3 bTip = bRoot.add(bDir.scale(radius * 0.38));
+                addSnowDiamond(bb, mat, bRoot, bMid, bTip, bPerp, radius * 0.052f,
+                        Math.min(1f, r + 0.18f), Math.min(1f, g + 0.06f), 1.0f, a * 0.92f);
+            }
+        }
+        flush(bb);
+    }
+
+    private static void addSnowDiamond(BufferBuilder bb, Matrix4f mat, Vec3 base, Vec3 mid, Vec3 tip,
+                                       Vec3 perp, float halfW, float r, float g, float b, float a) {
+        Vec3 mL = mid.subtract(perp.scale(halfW));
+        Vec3 mR = mid.add(perp.scale(halfW));
+        bb.addVertex(mat, (float) base.x, (float) base.y, (float) base.z).setUv(0.5f, 1.0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) mR.x,   (float) mR.y,   (float) mR.z).setUv(1.0f, 0.45f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) tip.x,  (float) tip.y,  (float) tip.z).setUv(0.5f, 0.0f).setColor(1f, 1f, 1f, a);
+        bb.addVertex(mat, (float) mL.x,   (float) mL.y,   (float) mL.z).setUv(0.0f, 0.45f).setColor(r, g, b, a);
+    }
 }

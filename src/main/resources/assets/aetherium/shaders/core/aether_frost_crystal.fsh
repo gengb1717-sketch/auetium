@@ -14,7 +14,7 @@ float hash(vec2 p) {
     return fract(p.x * p.y);
 }
 
-// Процедурный кристаллический Voronoi для граней льда и морозных прожилок
+// Двухслойный кристаллический Voronoi для острых алмазных фасеток и внутренних трещин льда
 float voronoiEdge(vec2 x) {
     vec2 n = floor(x);
     vec2 f = fract(x);
@@ -41,28 +41,47 @@ void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    // Кристаллические фасетки + скользящий ледяной блеск
-    float cellDist = voronoiEdge(uv * vec2(5.5, 6.5) + vec2(0.0, -t * 0.45));
-    float frostVein = smoothstep(0.18, 0.0, cellDist);
-    float shimmer = 0.5 + 0.5 * sin(uv.x * 16.0 + uv.y * 12.0 - t * 3.8);
-    float sparkle = pow(shimmer, 6.0) * smoothstep(0.30, 0.0, cellDist);
+    // Крупные и мелкие кристаллические фасетки с тонким преломлением
+    float cellBig  = voronoiEdge(uv * vec2(5.2, 6.2) + vec2(0.0, -t * 0.36));
+    float cellFine = voronoiEdge(uv * vec2(11.5, 13.0) + vec2(t * 0.14, -t * 0.52));
+    float frostVein = smoothstep(0.16, 0.0, cellBig) * 0.85 + smoothstep(0.11, 0.0, cellFine) * 0.35;
 
-    // Острая подсветка граней кристалла
-    float edgeHighlight = smoothstep(0.14, 0.0, min(uv.x, 1.0 - uv.x)) * 0.65;
-    float energy = clamp(0.32 + frostVein * 0.68 + edgeHighlight + sparkle * 0.55, 0.0, 1.4);
+    // Скользящий блик по граням + нежный перелив полярного сияния (циан -> мята -> морозный лавандовый)
+    float sheen = 0.5 + 0.5 * sin(uv.x * 14.0 + uv.y * 11.0 - t * 3.4);
+    float auroraWave = 0.5 + 0.5 * sin(uv.x * 6.5 - uv.y * 5.0 + t * 1.9);
+    float facetGlint = pow(sheen, 5.0) * smoothstep(0.32, 0.0, cellBig);
 
-    // Ледяная палитра: глубокий сапфир -> ледниковый циан -> морозный голубой -> бриллиантовый белый
-    vec3 colDeepIce  = vec3(0.06, 0.28, 0.68);
-    vec3 colGlacier  = vec3(0.18, 0.76, 0.98);
-    vec3 colFrost    = vec3(0.68, 0.95, 1.00);
-    vec3 colDiamond  = vec3(0.96, 0.99, 1.00);
+    // Бриллиантовые искры-звёздочки инея прямо на гранях льда!
+    vec2 glintUv = uv * vec2(16.0, 16.0) + vec2(0.0, -t * 0.20);
+    vec2 gCell = floor(glintUv);
+    vec2 gLoc = fract(glintUv) - 0.5;
+    float gSeed = hash(gCell + vec2(9.1, 23.7));
+    float gMask = step(0.87, gSeed);
+    float gTwinkle = pow(max(0.0, sin(t * 5.8 + gSeed * 62.83)), 2.0);
+    float gCross = exp(-abs(gLoc.x) * 28.0) * exp(-abs(gLoc.y) * 8.0)
+                 + exp(-abs(gLoc.y) * 28.0) * exp(-abs(gLoc.x) * 8.0);
+    float diamondGlint = gMask * gTwinkle * clamp(gCross * 0.95 + exp(-dot(gLoc, gLoc) * 60.0), 0.0, 1.5);
 
-    vec3 rgb = mix(colDeepIce, colGlacier, smoothstep(0.20, 0.58, energy));
-    rgb = mix(rgb, colFrost, smoothstep(0.55, 0.88, energy));
-    rgb = mix(rgb, colDiamond, smoothstep(0.86, 1.20, energy));
+    // Острая ледяная подсветка кромки
+    float edgeHighlight = smoothstep(0.15, 0.0, min(uv.x, 1.0 - uv.x)) * 0.72;
+    float energy = clamp(0.30 + frostVein * 0.62 + edgeHighlight + facetGlint * 0.65, 0.0, 1.45);
 
-    vec3 finalRgb = mix(rgb, rgb * vertexColor.rgb * 1.35, 0.38);
-    float alpha = clamp((0.36 + frostVein * 0.46 + edgeHighlight * 0.45 + sparkle * 0.35) * vertexColor.a, 0.0, 1.0);
+    // Богатая сапфирово-бриллиантовая палитра + деликатный отблеск северного сияния
+    vec3 colDeepSapphire = vec3(0.05, 0.24, 0.68);
+    vec3 colGlacierCyan  = vec3(0.16, 0.78, 1.00);
+    vec3 colAuroraMint   = vec3(0.38, 0.96, 0.94);
+    vec3 colAuroraLilac  = vec3(0.68, 0.78, 1.00);
+    vec3 colFrostWhite   = vec3(0.80, 0.97, 1.00);
+    vec3 colDiamond      = vec3(0.98, 1.00, 1.00);
+
+    vec3 auroraTint = mix(colAuroraMint, colAuroraLilac, auroraWave);
+    vec3 rgb = mix(colDeepSapphire, colGlacierCyan, smoothstep(0.18, 0.55, energy));
+    rgb = mix(rgb, mix(colFrostWhite, auroraTint, 0.34), smoothstep(0.52, 0.88, energy));
+    rgb = mix(rgb, colDiamond, smoothstep(0.86, 1.24, energy));
+    rgb += colDiamond * diamondGlint * 1.15;
+
+    vec3 finalRgb = mix(rgb, rgb * vertexColor.rgb * 1.28, 0.32);
+    float alpha = clamp((0.38 + frostVein * 0.44 + edgeHighlight * 0.48 + facetGlint * 0.35 + diamondGlint * 0.55) * vertexColor.a, 0.0, 1.0);
 
     if (alpha < 0.01) discard;
     fragColor = vec4(finalRgb, alpha) * ColorModulator;

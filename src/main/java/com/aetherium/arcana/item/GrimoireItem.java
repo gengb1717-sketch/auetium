@@ -93,7 +93,7 @@ public class GrimoireItem extends Item {
                     ClientMagicState.triggerSwitchAnim(1);
                 } else if (selected != null) {
                     int effCost = ArcaneEquipmentHelper.getEffectiveManaCost(player, selected);
-                    ChatFormatting col = data.getSchool() == MagicSchool.VOID ? ChatFormatting.DARK_PURPLE : (data.getSchool() == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (data.getSchool() == MagicSchool.SLIME ? ChatFormatting.GREEN : (data.getSchool() == MagicSchool.CLOUD ? ChatFormatting.WHITE : (data.getSchool() == MagicSchool.EARTH ? ChatFormatting.GOLD : (data.getSchool() == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD)))));
+                    ChatFormatting col = data.getSchool() == MagicSchool.VOID ? ChatFormatting.DARK_PURPLE : (data.getSchool() == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (data.getSchool() == MagicSchool.STARS ? ChatFormatting.YELLOW : (data.getSchool() == MagicSchool.SLIME ? ChatFormatting.GREEN : (data.getSchool() == MagicSchool.CLOUD ? ChatFormatting.WHITE : (data.getSchool() == MagicSchool.EARTH ? ChatFormatting.GOLD : (data.getSchool() == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD))))));
                     player.displayClientMessage(Component.literal("✦ " + selected.getDisplayName()
                             + " (" + effCost + " Маны)").withStyle(col), true);
                     level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
@@ -175,7 +175,7 @@ public class GrimoireItem extends Item {
                         .withStyle(ChatFormatting.DARK_PURPLE));
             }
         } else {
-            ChatFormatting schoolCol = school == MagicSchool.VOID ? ChatFormatting.DARK_PURPLE : (school == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (school == MagicSchool.SLIME ? ChatFormatting.GREEN : (school == MagicSchool.CLOUD ? ChatFormatting.WHITE : (school == MagicSchool.EARTH ? ChatFormatting.GOLD : (school == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD)))));
+            ChatFormatting schoolCol = school == MagicSchool.VOID ? ChatFormatting.DARK_PURPLE : (school == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (school == MagicSchool.STARS ? ChatFormatting.YELLOW : (school == MagicSchool.SLIME ? ChatFormatting.GREEN : (school == MagicSchool.CLOUD ? ChatFormatting.WHITE : (school == MagicSchool.EARTH ? ChatFormatting.GOLD : (school == MagicSchool.ICE ? ChatFormatting.AQUA : ChatFormatting.GOLD))))));
             tooltip.add(Component.literal("Школа: " + school.getDisplayName() + " [" + school.getRarity().getLabel() + "]").withStyle(schoolCol));
             tooltip.add(Component.literal("Очки магии: " + data.points()).withStyle(ChatFormatting.AQUA));
             Spell active = data.getSelectedSpell();

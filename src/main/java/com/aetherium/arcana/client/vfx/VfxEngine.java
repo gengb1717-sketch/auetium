@@ -6,6 +6,7 @@ import com.aetherium.arcana.client.ClientAshStatusManager;
 import com.aetherium.arcana.client.ClientCloudStatusManager;
 import com.aetherium.arcana.client.ClientEarthStatusManager;
 import com.aetherium.arcana.client.ClientVoidStatusManager;
+import com.aetherium.arcana.client.ClientStarStatusManager;
 import com.aetherium.arcana.client.ClientGravityManager;
 import com.aetherium.arcana.client.ClientSlimeStatusManager;
 import com.aetherium.arcana.client.ModShaders;
@@ -167,6 +168,19 @@ public class VfxEngine {
             case VfxPayload.TYPE_VOID_ERUPTION -> EFFECTS.add(new VoidEruptionEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_VOID_TENTACLE_GRAB -> EFFECTS.add(new VoidTentacleGrabEffect(pos, (int) p.dx(), (int) p.dy()));
             case VfxPayload.TYPE_VOID_EJECT_PORTAL -> EFFECTS.add(new VoidEjectPortalEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy()));
+            // Epic Star School VFX
+            case VfxPayload.TYPE_CAST_SIGIL_STARS -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 8));
+            case VfxPayload.TYPE_ALTAR_RITUAL_STARS -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 8));
+            case VfxPayload.TYPE_STAR_BURST -> EFFECTS.add(new StarBurstEffect(pos, p.dx() > 0.5, p.scale()));
+            case VfxPayload.TYPE_STAR_DART -> EFFECTS.add(new StarDartEffect(pos, dir));
+            case VfxPayload.TYPE_STAR_LINK_PULSE -> EFFECTS.add(new StarLinkPulseEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_CONSTELLATION_BIND -> EFFECTS.add(new ConstellationBindEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_POLARIS_BEACON -> EFFECTS.add(new PolarisBeaconEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_ASTRAL_SHIFT -> EFFECTS.add(new AstralShiftEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_ZODIAC_PILLAR -> EFFECTS.add(new ZodiacPillarEffect(pos, p.scale()));
+            case VfxPayload.TYPE_CELESTIAL_ORRERY -> EFFECTS.add(new CelestialOrreryEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_STAR_LANCE_DROP -> EFFECTS.add(new StarLanceDropEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_STAR_SUPERNOVA -> EFFECTS.add(new StarSupernovaEffect(pos, (int) p.dy(), p.scale()));
         }
     }
 
@@ -268,6 +282,7 @@ public class VfxEngine {
                 || ModShaders.CLOUD_FLUFF == null || ModShaders.STORM_BOLT == null || ModShaders.SUN_RAYS == null
                 || ModShaders.EARTH_STONE == null || ModShaders.SEISMIC_CRACK == null
                 || ModShaders.VOID_RIFT == null || ModShaders.VOID_TEAR == null || ModShaders.VOID_DIMENSION == null || ModShaders.VOID_FLOOR == null
+                || ModShaders.STAR_LIGHT == null || ModShaders.CONSTELLATION == null
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             return;
@@ -313,6 +328,7 @@ public class VfxEngine {
         renderCloudStatuses(poseStack, partialTick, timeSec);
         renderEarthStatuses(poseStack, partialTick, timeSec);
         renderVoidStatuses(poseStack, partialTick, timeSec);
+        renderStarStatuses(poseStack, camPos, partialTick, timeSec);
         renderArchmageEquipmentAuras(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
@@ -345,38 +361,53 @@ public class VfxEngine {
         var frozenList = ClientFreezeManager.getFrozenEntities();
         if (frozenList.isEmpty()) return;
 
+        // 1. Вращающиеся морозные рунические кольца + резные 6-лучевые снежинки под замороженными!
         VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
         for (ClientFreezeManager.ClientFrozenEntity fe : frozenList) {
             Entity ent = mc.level.getEntity(fe.entityId);
             if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
             Vec3 base = living.getPosition(partialTick).add(0, 0.06, 0);
-            float r = Math.max(0.75f, living.getBbWidth() * 1.15f);
+            float r = Math.max(0.85f, living.getBbWidth() * 1.28f);
             float fadeOut = Math.min(1.0f, fe.remainingTicks / 8.0f);
             VfxMeshBuilder.drawMagicRing(poseStack, base, new Vec3(0, 1, 0), r,
-                    timeSec * 0.9f, 0.35f, 0.88f, 1.0f, 0.78f * fadeOut);
+                    timeSec * 0.85f, 0.32f, 0.90f, 1.0f, 0.82f * fadeOut);
         }
         VfxMeshBuilder.endAdditive();
 
+        VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+        for (ClientFreezeManager.ClientFrozenEntity fe : frozenList) {
+            Entity ent = mc.level.getEntity(fe.entityId);
+            if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
+            Vec3 base = living.getPosition(partialTick).add(0, 0.08, 0);
+            float r = Math.max(0.95f, living.getBbWidth() * 1.40f);
+            float fadeOut = Math.min(1.0f, fe.remainingTicks / 8.0f);
+            VfxMeshBuilder.drawFrostSnowflake(poseStack, base, new Vec3(0, 1, 0), r,
+                    -timeSec * 0.55f + fe.entityId, 0.62f, 0.96f, 1.0f, 0.85f * fadeOut);
+        }
+        VfxMeshBuilder.endAdditive();
+
+        // 2. Скульптурный гранёный сапфировый ледяной кристалл + венец из 5 наклонных шипов инея!
         VfxMeshBuilder.beginTranslucent(ModShaders.FROST_CRYSTAL);
         for (ClientFreezeManager.ClientFrozenEntity fe : frozenList) {
             Entity ent = mc.level.getEntity(fe.entityId);
             if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
             Vec3 base = living.getPosition(partialTick);
             float w = Math.max(0.58f, living.getBbWidth() * 0.78f);
-            float h = Math.max(1.25f, living.getBbHeight() * 1.22f);
+            float h = Math.max(1.30f, living.getBbHeight() * 1.26f);
             float fadeOut = Math.min(1.0f, fe.remainingTicks / 8.0f);
             float yawSeed = (fe.entityId * 1.13f) % 6.28f;
 
-            VfxMeshBuilder.drawCrystalPrism(poseStack, base.add(0, -0.05, 0), w * 1.08f, w * 0.92f, h,
-                    6, yawSeed, 0.02f, -0.02f, 0.55f, 0.92f, 1.0f, 0.76f * fadeOut);
+            VfxMeshBuilder.drawCrystalPrism(poseStack, base.add(0, -0.05, 0), w * 1.08f, w * 0.90f, h,
+                    6, yawSeed, 0.02f, -0.02f, 0.52f, 0.92f, 1.0f, 0.74f * fadeOut);
 
-            for (int k = 0; k < 3; k++) {
-                float ang = yawSeed + (float) (k * 2.094395);
-                float ox = (float) Math.cos(ang) * w * 0.48f;
-                float oz = (float) Math.sin(ang) * w * 0.48f;
-                VfxMeshBuilder.drawCrystalPrism(poseStack, base.add(ox, -0.05, oz), w * 0.42f, w * 0.34f, h * 0.58f,
-                        5, ang, (float) Math.cos(ang) * 0.22f, (float) Math.sin(ang) * 0.22f,
-                        0.72f, 0.96f, 1.0f, 0.70f * fadeOut);
+            for (int k = 0; k < 5; k++) {
+                float ang = yawSeed + (float) (k * (Math.PI * 2.0 / 5.0));
+                float ox = (float) Math.cos(ang) * w * 0.54f;
+                float oz = (float) Math.sin(ang) * w * 0.54f;
+                float subH = h * (k % 2 == 0 ? 0.64f : 0.46f);
+                VfxMeshBuilder.drawCrystalPrism(poseStack, base.add(ox, -0.05, oz), w * 0.36f, w * 0.28f, subH,
+                        5, ang, (float) Math.cos(ang) * 0.28f, (float) Math.sin(ang) * 0.28f,
+                        0.76f, 0.97f, 1.0f, 0.72f * fadeOut);
             }
         }
         VfxMeshBuilder.endAdditive();
@@ -461,6 +492,9 @@ public class VfxEngine {
             } else if (schoolMode == 7) {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 3.2f, 1.00f, 0.16f, 0.54f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.66f, -t * 5.2f, 0.34f, 0.96f, 1.00f, alpha * 0.92f);
+            } else if (schoolMode == 8) {
+                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.8f, 1.00f, 0.86f, 0.36f, alpha);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.68f, -t * 4.6f, 0.36f, 0.78f, 1.00f, alpha * 0.92f);
             } else {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 1.0f, 0.55f, 0.12f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 1.0f, 0.9f, 0.45f, alpha * 0.85f);
@@ -479,9 +513,9 @@ public class VfxEngine {
             this.center = center;
             this.scale = scale;
             this.schoolMode = schoolMode;
-            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : 1.0f))))));
-            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : 0.72f))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : 0.20f))))));
+            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : 1.0f)))))));
+            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : 0.72f)))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : 0.20f)))))));
             for (int i = 0; i < 36; i++) {
                 double ang = RNG.nextDouble() * Math.PI * 2.0, spd = 0.08 + RNG.nextDouble() * 0.16;
                 spawnEmber(center.add(Math.cos(ang) * 0.4, 0, Math.sin(ang) * 0.4),
@@ -495,9 +529,9 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 44f, alpha = (float) Math.sin(t * Math.PI);
-            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : 1.0f))))));
-            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : 0.65f))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : 0.15f))))));
+            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : 1.0f)))))));
+            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : 0.65f)))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : 0.15f)))))));
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.2 + t * 2.4, 0), new Vec3(0, 1, 0),
@@ -506,7 +540,7 @@ public class VfxEngine {
                     (0.8f + 2.4f * t) * scale, -timeSec * 4.5f, Math.min(1f, r + 0.4f), Math.min(1f, g + 0.1f), Math.min(1f, b + 0.3f), alpha * 0.85f);
             VfxMeshBuilder.endAdditive();
 
-            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : ModShaders.FIRE_PLASMA))))));
+            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : (schoolMode == 8 ? ModShaders.STAR_LIGHT : ModShaders.FIRE_PLASMA)))))));
             VfxMeshBuilder.beginAdditive(shader);
             VfxMeshBuilder.drawVortexFunnel(poseStack, center.add(0, -0.35, 0), 3.6f * scale,
                     0.35f * scale, 1.15f * scale, timeSec * 1.5f, r, g, b, alpha * 0.75f);
@@ -1084,12 +1118,14 @@ public class VfxEngine {
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 24f, ease = 1f - (float) Math.pow(1f - t, 3.0), alpha = Math.max(0f, 1f - t * t);
             VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-            VfxMeshBuilder.drawPlasmaSphere(poseStack, center, (0.4f + 2.2f * ease) * scale, 10, 16, timeSec * 2.0f, 0.45f, 0.90f, 1.0f, alpha * 0.82f);
-            for (int i = 0; i < 6; i++) {
-                double ang = (Math.PI * 2.0 * i) / 6.0 + 0.3;
-                Vec3 dir = new Vec3(Math.cos(ang), 0.35, Math.sin(ang)).normalize();
-                Vec3 shardPos = center.add(dir.scale((0.4f + 2.5f * ease) * scale));
-                VfxMeshBuilder.drawIceLance(poseStack, shardPos, dir, 0.9f * scale, 0.18f * scale, timeSec * 8f + i, 0.78f, 0.97f, 1.0f, alpha);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, center, (0.4f + 2.2f * ease) * scale, 10, 16, timeSec * 2.0f, 0.45f, 0.92f, 1.0f, alpha * 0.76f);
+            VfxMeshBuilder.drawFrostSnowflake(poseStack, center, new Vec3(0, 1, 0), (0.9f + 2.6f * ease) * scale,
+                    timeSec * 2.6f, 0.74f, 0.98f, 1.0f, alpha * 0.95f);
+            for (int i = 0; i < 8; i++) {
+                double ang = (Math.PI * 2.0 * i) / 8.0 + 0.25;
+                Vec3 dir = new Vec3(Math.cos(ang), (i % 2 == 0 ? 0.38 : 0.12), Math.sin(ang)).normalize();
+                Vec3 shardPos = center.add(dir.scale((0.4f + 2.7f * ease) * scale));
+                VfxMeshBuilder.drawIceLance(poseStack, shardPos, dir, 0.95f * scale, 0.17f * scale, timeSec * 8f + i, 0.80f, 0.98f, 1.0f, alpha);
             }
             VfxMeshBuilder.endAdditive();
 
@@ -1552,8 +1588,14 @@ public class VfxEngine {
             VfxMeshBuilder.drawShockwaveDome(poseStack, center, rNow, 0.92f, timeSec * 0.25f, 0.35f, 0.88f, 1.0f, env * 0.44f);
             VfxMeshBuilder.endAdditive();
 
-            // Ленты северного сияния, плавно кружащие под сводом купола
+            // Величественная гигантская 3D-снежинка на полу и на своде купола + 6 парящих ледяных обелисков по кругу!
             VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+            VfxMeshBuilder.drawFrostSnowflake(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                    rNow * 0.92f, timeSec * 0.35f, 0.68f, 0.97f, 1.0f, env * 0.82f);
+            VfxMeshBuilder.drawFrostSnowflake(poseStack, center.add(0, rNow * 0.86f, 0), new Vec3(0, 1, 0),
+                    rNow * 0.56f, -timeSec * 0.75f, 0.84f, 0.98f, 1.0f, env * 0.88f);
+
+            // Ленты полярного сияния (циан -> арктическая мята -> ледяная лаванда)
             for (int band = 0; band < 4; band++) {
                 List<Vec3> pts = new ArrayList<>(24);
                 double basePhase = timeSec * 0.9 + (Math.PI * 2.0 * band) / 4.0;
@@ -1564,8 +1606,21 @@ public class VfxEngine {
                     double h = 1.6 + 4.4 * Math.sin(f * Math.PI) + Math.sin(timeSec * 2.4 + f * 6.0 + band) * 0.45;
                     pts.add(center.add(Math.cos(ang) * rad, h * rise, Math.sin(ang) * rad));
                 }
-                boolean cyan = (band % 2 == 0);
-                VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.48f, cyan ? 0.35f : 0.65f, cyan ? 0.98f : 0.82f, 1.0f, env * 0.62f);
+                float br = band == 0 ? 0.28f : (band == 1 ? 0.36f : (band == 2 ? 0.68f : 0.82f));
+                float bg = band == 0 ? 0.94f : (band == 1 ? 1.00f : (band == 2 ? 0.80f : 0.97f));
+                float bb = band == 1 ? 0.88f : 1.00f;
+                VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.56f, br, bg, bb, env * 0.72f);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 6 гранёных кристаллов льда по границе Царства Зимы
+            VfxMeshBuilder.beginTranslucent(ModShaders.FROST_CRYSTAL);
+            for (int k = 0; k < 6; k++) {
+                double ang = k * (Math.PI / 3.0) + 0.25;
+                Vec3 p = center.add(Math.cos(ang) * rNow * 0.94, 0.0, Math.sin(ang) * rNow * 0.94);
+                VfxMeshBuilder.drawCrystalPrism(poseStack, p, 0.58f * env, 0.44f * env, 3.2f * env,
+                        6, (float) ang, (float) (-Math.cos(ang) * 0.14), (float) (-Math.sin(ang) * 0.14),
+                        0.66f, 0.96f, 1.0f, 0.78f * env);
             }
             VfxMeshBuilder.endAdditive();
         }
@@ -5400,6 +5455,626 @@ public class VfxEngine {
                 float starSz = 0.11f + 0.03f * (float) Math.sin(timeSec * 5.0f);
                 VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
                 VfxMeshBuilder.drawStar3D(poseStack, starPos, starSz, timeSec * 2.2f, 1.00f, 0.92f, 0.54f, 0.85f);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // =========================================================================
+    // EPIC STAR SCHOOL VFX: ЗВЁЗДНЫЕ МЕТКИ, ЖИВЫЕ ЛИНИИ СОЗВЕЗДИЙ И СВЕРХНОВАЯ
+    // =========================================================================
+
+    private static void renderStarStatuses(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var list = ClientStarStatusManager.getAll();
+        if (list.isEmpty()) return;
+
+        List<Vec3> markedCenters = new ArrayList<>();
+
+        for (ClientStarStatusManager.StarClientEntry se : list) {
+            Entity ent = mc.level.getEntity(se.entityId);
+            if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
+
+            double x = living.xo + (living.getX() - living.xo) * partialTick;
+            double y = living.yo + (living.getY() - living.yo) * partialTick;
+            double z = living.zo + (living.getZ() - living.zo) * partialTick;
+            float h = living.getBbHeight();
+            float w = Math.max(0.65f, living.getBbWidth());
+
+            // 1. Звёздная Метка: золотая 3D-звезда над головой + астральное кольцо под ногами!
+            if (se.markTicks > 0) {
+                float fade = Math.min(1f, se.markTicks / 10f);
+                Vec3 mid = new Vec3(x, y + h * 0.55, z);
+                markedCenters.add(mid);
+
+                Vec3 crown = new Vec3(x, y + h + 0.58 + Math.sin(timeSec * 3.0 + se.entityId) * 0.10, z);
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                VfxMeshBuilder.drawStar3D(poseStack, crown, 0.30f * fade, timeSec * 1.8f + se.entityId,
+                        1.00f, 0.88f, 0.42f, 0.96f * fade);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.08, z), new Vec3(0, 1, 0),
+                        w * 1.10f * fade, timeSec * 1.4f, 1.00f, 0.86f, 0.38f, 0.72f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 2. Узел Созвездия (контроль/привязка): треугольник-ловушка из звёздных нитей вокруг врага!
+            if (se.bindTicks > 0) {
+                float fade = Math.min(1f, se.bindTicks / 8f);
+                double rad = w * 1.22 + 0.35;
+                Vec3[] corners = new Vec3[3];
+                for (int k = 0; k < 3; k++) {
+                    double ang = timeSec * 1.2 + k * (Math.PI * 2.0 / 3.0) + se.entityId;
+                    corners[k] = new Vec3(x + Math.cos(ang) * rad, y + h * 0.50, z + Math.sin(ang) * rad);
+                }
+                VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+                for (int k = 0; k < 3; k++) {
+                    VfxMeshBuilder.drawConstellationLine(poseStack, corners[k], corners[(k + 1) % 3], camPos,
+                            0.12f * fade, 1.00f, 0.88f, 0.42f, 0.95f * fade);
+                    VfxMeshBuilder.drawConstellationLine(poseStack, new Vec3(corners[k].x, y + 0.08, corners[k].z),
+                            new Vec3(corners[k].x, y + h + 0.35, corners[k].z), camPos,
+                            0.09f * fade, 0.36f, 0.80f, 1.00f, 0.88f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 3. Венец Звёзд: 3D золотая армиллярная сфера-астролябия + 5 орбитальных 3D-звёзд вокруг мага!
+            if (se.aegisTicks > 0) {
+                float fade = Math.min(1f, se.aegisTicks / 12f);
+                Vec3 center = new Vec3(x, y + h * 0.56, z);
+
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                VfxMeshBuilder.drawArmillarySphere(poseStack, center, w * 1.30f + 0.55f, timeSec,
+                        1.00f, 0.86f, 0.38f, 0.68f * fade);
+                for (int i = 0; i < 5; i++) {
+                    double ang = timeSec * 1.85 + i * (Math.PI * 2.0 / 5.0);
+                    double rad = w * 1.38 + 0.62;
+                    Vec3 sPos = center.add(Math.cos(ang) * rad, Math.sin(timeSec * 2.6 + i * 1.3) * 0.34, Math.sin(ang) * rad);
+                    VfxMeshBuilder.drawStar3D(poseStack, sPos, 0.22f * fade, timeSec * 2.4f + i,
+                            i % 2 == 0 ? 1.00f : 0.48f, i % 2 == 0 ? 0.90f : 0.86f, i % 2 == 0 ? 0.46f : 1.00f,
+                            0.96f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+
+        // ЖИВЫЕ ЛИНИИ СОЗВЕЗДИЯ: автоматически соединяем всех меченых врагов в радиусе 12 бл. золотыми звёздными нитями!
+        if (markedCenters.size() >= 2) {
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            int drawn = 0;
+            for (int i = 0; i < markedCenters.size() && drawn < 18; i++) {
+                Vec3 a = markedCenters.get(i);
+                for (int j = i + 1; j < markedCenters.size() && drawn < 18; j++) {
+                    Vec3 b = markedCenters.get(j);
+                    double distSq = a.distanceToSqr(b);
+                    if (distSq <= 144.0 && distSq > 0.25) {
+                        VfxMeshBuilder.drawConstellationLine(poseStack, a, b, camPos, 0.11f,
+                                1.00f, 0.86f, 0.42f, 0.78f);
+                        drawn++;
+                    }
+                }
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 1: Звёздная Вспышка / Взрыв Сверхновой
+    private static class StarBurstEffect implements VfxEffect {
+        final Vec3 center;
+        final boolean megaNova;
+        final float scale;
+        int age = 0;
+
+        StarBurstEffect(Vec3 center, boolean megaNova, float scale) {
+            this.center = center;
+            this.megaNova = megaNova;
+            this.scale = scale;
+            int cnt = Math.min(64, (int) (24 * scale));
+            for (int i = 0; i < cnt; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                double sp = (0.14 + RNG.nextDouble() * 0.30) * Math.min(2.2, scale);
+                boolean blue = (i % 3 == 0);
+                spawnEmber(center, new Vec3(Math.cos(a) * sp, (RNG.nextDouble() - 0.3) * 0.34, Math.sin(a) * sp),
+                        0.15f, 22 + RNG.nextInt(12),
+                        blue ? 0.38f : 1.00f, blue ? 0.80f : 0.88f, blue ? 1.00f : 0.40f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 28; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 28f;
+            float expand = 1f - (1f - t) * (1f - t);
+            float fade = Math.max(0f, 1f - t * t);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawStar3D(poseStack, center, (0.65f + 1.65f * expand) * scale, timeSec * 3.2f,
+                    1.00f, 0.90f, 0.48f, fade);
+            if (megaNova) {
+                VfxMeshBuilder.drawPlasmaSphere(poseStack, center, (0.8f + 2.4f * expand) * scale, 12, 16, timeSec * 2.0f,
+                        0.45f, 0.82f, 1.00f, fade * 0.65f);
+                VfxMeshBuilder.drawArmillarySphere(poseStack, center, (1.1f + 2.8f * expand) * scale, timeSec * 1.8f,
+                        1.00f, 0.88f, 0.42f, fade * 0.88f);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0),
+                    (0.8f + 3.0f * expand) * scale, t * 3.6f, 1.00f, 0.86f, 0.38f, fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0),
+                    (0.5f + 2.4f * expand) * scale, -t * 4.4f, 0.38f, 0.80f, 1.00f, fade * 0.82f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 2: Звёздная Стрела (летящая 3D-звезда-комета со светящимся сапфирово-золотым хвостом!)
+    private static class StarDartEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel, dir;
+        final List<Vec3> trail = new ArrayList<>();
+        int age = 0;
+
+        StarDartEffect(Vec3 origin, Vec3 vel) {
+            this.pos = origin;
+            this.prevPos = origin;
+            this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+            trail.add(origin);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            pos = pos.add(vel);
+            trail.add(pos);
+            if (trail.size() > 16) trail.remove(0);
+
+            for (int i = 0; i < 2; i++) {
+                boolean blue = (i == 0);
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 0.35, (RNG.nextDouble() - 0.5) * 0.35, (RNG.nextDouble() - 0.5) * 0.35),
+                        vel.scale(-0.08), 0.12f, 14,
+                        blue ? 0.38f : 1.00f, blue ? 0.82f : 0.90f, blue ? 1.00f : 0.44f);
+            }
+            return age < 22;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float fade = Math.max(0f, 1f - (age + partialTick) / 22f);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawStar3D(poseStack, cur, 0.42f * fade, timeSec * 5.0f, 1.00f, 0.92f, 0.52f, fade);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.32f * fade, 0.42f, 0.82f, 1.00f, 0.82f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, cur.subtract(dir.scale(0.35)), dir, 0.62f * fade,
+                    timeSec * 6.0f, 1.00f, 0.86f, 0.38f, 0.88f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 3: Импульс по линии Созвездия (мгновенная золотая дуга света от A к B!)
+    private static class StarLinkPulseEffect implements VfxEffect {
+        final Vec3 start, end;
+        final float scale;
+        int age = 0;
+
+        StarLinkPulseEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start;
+            this.end = end;
+            this.scale = scale;
+        }
+
+        @Override public boolean tick() { return ++age < 15; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 15f;
+            float fade = Math.max(0f, 1f - t * t);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            VfxMeshBuilder.drawConstellationLine(poseStack, start, end, camPos, 0.24f * scale * fade,
+                    1.00f, 0.88f, 0.42f, fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            Vec3 pulsePos = start.lerp(end, Math.min(1f, t * 1.4f));
+            VfxMeshBuilder.drawStar3D(poseStack, pulsePos, 0.30f * scale * fade, timeSec * 6.0f,
+                    1.00f, 0.95f, 0.65f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 4: Узел Созвездия (парящая 3D-звезда-якорь + 6-конечная звёздная сеть контроля!)
+    private static class ConstellationBindEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        ConstellationBindEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age % 3 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * radius;
+                spawnEmber(center.add(Math.cos(a) * r, 0.25, Math.sin(a) * r), new Vec3(0, 0.06, 0),
+                        0.11f, 18, 1.00f, 0.88f, 0.42f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 10f)));
+
+            Vec3 anchor = center.add(0, 1.8, 0);
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawStar3D(poseStack, anchor, 0.62f * env, timeSec * 2.0f, 1.00f, 0.90f, 0.46f, env);
+            VfxMeshBuilder.endAdditive();
+
+            // 6-конечная звёздная геометрия на земле
+            Vec3[] pts = new Vec3[6];
+            for (int i = 0; i < 6; i++) {
+                double a = i * (Math.PI / 3.0) + timeSec * 0.35;
+                pts[i] = center.add(Math.cos(a) * radius * env, 0.14, Math.sin(a) * radius * env);
+            }
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            for (int i = 0; i < 6; i++) {
+                VfxMeshBuilder.drawConstellationLine(poseStack, pts[i], pts[(i + 2) % 6], camPos, 0.14f,
+                        1.00f, 0.86f, 0.40f, 0.88f * env);
+                VfxMeshBuilder.drawConstellationLine(poseStack, anchor, pts[i], camPos, 0.09f,
+                        0.38f, 0.80f, 1.00f, 0.68f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.09, 0), new Vec3(0, 1, 0),
+                    radius * env, -timeSec * 0.7f, 0.38f, 0.78f, 1.00f, 0.78f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 5: Полярная Звезда (парящая Путеводная Звезда внутри вращающейся 3D-астролябии!)
+    private static class PolarisBeaconEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        PolarisBeaconEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age % 2 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                boolean blue = (age % 4 == 0);
+                spawnEmber(center.add(Math.cos(a) * r, 0.25, Math.sin(a) * r), new Vec3(0, 0.07, 0),
+                        0.12f, 22, blue ? 0.38f : 1.00f, blue ? 0.82f : 0.88f, blue ? 1.00f : 0.42f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 12f)));
+            Vec3 starPos = center.add(0, 3.2 + Math.sin(timeSec * 2.2) * 0.18, 0);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawStar3D(poseStack, starPos, 0.95f * env, timeSec * 1.6f, 1.00f, 0.92f, 0.52f, env);
+            VfxMeshBuilder.drawArmillarySphere(poseStack, starPos, 1.55f * env, timeSec * 1.1f,
+                    1.00f, 0.86f, 0.38f, 0.88f * env);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            VfxMeshBuilder.drawConstellationLine(poseStack, center.add(0, 0.1, 0), starPos, camPos, 0.14f * env,
+                    0.42f, 0.84f, 1.00f, 0.72f * env);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    radius * env, timeSec * 0.55f, 0.36f, 0.78f, 1.00f, 0.72f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                    radius * 0.52f * env, -timeSec * 1.1f, 1.00f, 0.88f, 0.40f, 0.65f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 6: Сдвиг Созвездия (схлопывающаяся золотая звезда в точке стяжки врагов!)
+    private static class AstralShiftEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        AstralShiftEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+            for (int i = 0; i < 28; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = 0.5 + RNG.nextDouble() * radius;
+                spawnEmber(center.add(Math.cos(a) * r, 0.5 + RNG.nextDouble() * 1.5, Math.sin(a) * r),
+                        new Vec3(-Math.cos(a) * 0.22, 0.05, -Math.sin(a) * 0.22),
+                        0.13f, 16, 1.00f, 0.88f, 0.42f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / maxAge;
+            float fade = Math.max(0f, 1f - t * t);
+            float shrink = 1.0f - t * 0.65f;
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawStar3D(poseStack, center.add(0, 1.2, 0), 1.35f * fade, timeSec * 4.5f,
+                    1.00f, 0.90f, 0.48f, fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                    radius * shrink, timeSec * 3.8f, 1.00f, 0.86f, 0.38f, fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                    radius * (0.4f + 0.9f * t), -timeSec * 4.2f, 0.38f, 0.80f, 1.00f, fade * 0.85f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 7: Столб детонации «Парада Планет» (небесный луч звёздного света сверху до земли!)
+    private static class ZodiacPillarEffect implements VfxEffect {
+        final Vec3 base;
+        final float scale;
+        int age = 0;
+
+        ZodiacPillarEffect(Vec3 base, float scale) {
+            this.base = base;
+            this.scale = scale;
+            for (int i = 0; i < 24; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.12 + RNG.nextDouble() * 0.24;
+                boolean blue = (i % 3 == 0);
+                spawnEmber(base.add(0, 0.4, 0), new Vec3(Math.cos(a) * sp, 0.25 + RNG.nextDouble() * 0.30, Math.sin(a) * sp),
+                        0.14f, 20, blue ? 0.38f : 1.00f, blue ? 0.82f : 0.88f, blue ? 1.00f : 0.42f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 26; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 26f;
+            float fade = Math.max(0f, 1f - t * t);
+            float h = 11.5f * scale;
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawPlasmaPillar(poseStack, base, h, 0.85f * scale * (1f - t * 0.35f), timeSec * 2.5f,
+                    0.38f, 0.80f, 1.00f, fade * 0.78f);
+            VfxMeshBuilder.drawBeam(poseStack, base.add(0, h, 0), base, 0.32f * scale * fade,
+                    1.00f, 0.92f, 0.56f, fade);
+            VfxMeshBuilder.drawStar3D(poseStack, base.add(0, 1.2, 0), (0.85f + 0.75f * t) * scale, timeSec * 4.5f,
+                    1.00f, 0.90f, 0.48f, fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    (1.0f + 2.2f * t) * scale, t * 4.0f, 1.00f, 0.88f, 0.40f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 8: Ульта «Астральный Планетарий» (гигантская 10-бл. карта 7-звёздного созвездия в небе + золотая астролябия!)
+    private static class CelestialOrreryEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        int age = 0;
+
+        CelestialOrreryEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < maxAge - 8) {
+                for (int i = 0; i < 6; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                    boolean blue = (i % 2 == 0);
+                    spawnEmber(center.add(Math.cos(a) * r, 0.3 + RNG.nextDouble() * 6.5, Math.sin(a) * r),
+                            new Vec3(0, 0.05, 0), 0.13f, 24,
+                            blue ? 0.38f : 1.00f, blue ? 0.82f : 0.90f, blue ? 1.00f : 0.44f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 12f), Math.min(1f, (maxAge - cur) / 14f)));
+
+            // 1. 7 небесных узлов созвездия (7-конечная звёздная карта в небе!)
+            Vec3[] skyNodes = new Vec3[7];
+            for (int i = 0; i < 7; i++) {
+                double ang = i * (Math.PI * 2.0 / 7.0) + cur * 0.03;
+                skyNodes[i] = center.add(Math.cos(ang) * (radius * 0.65) * env, 8.8, Math.sin(ang) * (radius * 0.65) * env);
+            }
+
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            for (int i = 0; i < 7; i++) {
+                // Внешний контур созвездия + внутренняя 7-лучевая звезда!
+                VfxMeshBuilder.drawConstellationLine(poseStack, skyNodes[i], skyNodes[(i + 1) % 7], camPos, 0.16f,
+                        0.38f, 0.80f, 1.00f, 0.82f * env);
+                VfxMeshBuilder.drawConstellationLine(poseStack, skyNodes[i], skyNodes[(i + 2) % 7], camPos, 0.18f,
+                        1.00f, 0.88f, 0.42f, 0.90f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            // Сами 7 сияющих 3D-звёзд в узлах небосвода + центральная армиллярная сфера
+            for (int i = 0; i < 7; i++) {
+                VfxMeshBuilder.drawStar3D(poseStack, skyNodes[i], 0.68f * env, timeSec * 1.8f + i,
+                        1.00f, 0.92f, 0.52f, env);
+            }
+            VfxMeshBuilder.drawArmillarySphere(poseStack, center.add(0, 8.8, 0), radius * 0.36f * env, timeSec * 0.9f,
+                    1.00f, 0.86f, 0.38f, 0.86f * env);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. Проекция звёздной карты на землю
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    radius * env, timeSec * 0.45f, 1.00f, 0.86f, 0.38f, 0.88f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                    radius * 0.65f * env, -timeSec * 0.85f, 0.38f, 0.80f, 1.00f, 0.80f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 8.6, 0), new Vec3(0, 1, 0),
+                    radius * 0.88f * env, timeSec * 0.65f, 1.00f, 0.88f, 0.42f, 0.82f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // STAR VFX 9: Падающее Звёздное Копьё из узла Планетария
+    private static class StarLanceDropEffect implements VfxEffect {
+        final Vec3 start, impact;
+        final float scale;
+        int age = 0;
+        static final int MAX_AGE = 14;
+
+        StarLanceDropEffect(Vec3 start, Vec3 impact, float scale) {
+            this.start = start;
+            this.impact = impact;
+            this.scale = scale;
+            for (int i = 0; i < 14; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.10 + RNG.nextDouble() * 0.22;
+                spawnEmber(impact.add(0, 0.2, 0), new Vec3(Math.cos(a) * sp, 0.14 + RNG.nextDouble() * 0.22, Math.sin(a) * sp),
+                        0.12f, 16, 1.00f, 0.88f, 0.42f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < MAX_AGE; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / MAX_AGE;
+            float fade = Math.max(0f, 1f - t * t);
+            float drop = Math.min(1f, t * 2.8f);
+            Vec3 head = start.lerp(impact, drop);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            VfxMeshBuilder.drawConstellationLine(poseStack, start, head, camPos, 0.24f * scale * fade,
+                    1.00f, 0.88f, 0.44f, fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawStar3D(poseStack, head, 0.55f * scale * fade, timeSec * 6f, 1.00f, 0.94f, 0.58f, fade);
+            VfxMeshBuilder.endAdditive();
+
+            if (drop >= 0.95f) {
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, impact.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                        (0.6f + 2.2f * t) * scale, timeSec * 4.0f, 0.40f, 0.82f, 1.00f, fade);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // STAR VFX 10: Ульта «Рождение Сверхновой» (растущий голубо-золотой пульсар в 3D-астролябии -> коллапс -> взрыв!)
+    private static class StarSupernovaEffect implements VfxEffect {
+        final Vec3 center;
+        final int maxAge;
+        final float radius;
+        static final int DETONATE_TICK = 64;
+        int age = 0;
+
+        StarSupernovaEffect(Vec3 center, int duration, float radius) {
+            this.center = center;
+            this.maxAge = duration;
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 core = center.add(0, 5.2, 0);
+            if (age < DETONATE_TICK) {
+                for (int i = 0; i < 8; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0;
+                    double r = 3.0 + RNG.nextDouble() * (radius - 2.5);
+                    Vec3 sp = center.add(Math.cos(a) * r, 0.5 + RNG.nextDouble() * 5.0, Math.sin(a) * r);
+                    Vec3 vel = core.subtract(sp).normalize().scale(0.32);
+                    boolean blue = (i % 2 == 0);
+                    spawnEmber(sp, vel, 0.14f, 18,
+                            blue ? 0.38f : 1.00f, blue ? 0.82f : 0.88f, blue ? 1.00f : 0.42f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            Vec3 core = center.add(0, 5.2, 0);
+
+            if (cur < DETONATE_TICK) {
+                float p = cur / DETONATE_TICK;
+                float env = Math.min(1f, cur / 10f);
+                // Перед взрывом (тики 54..64) звезда сжимается в сверхплотную точку перед Сверхновой!
+                float compress = cur < 54f ? (0.85f + p * 1.45f) : Math.max(0.25f, 2.3f * (1f - (cur - 54f) / 10f));
+
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                VfxMeshBuilder.drawPlasmaSphere(poseStack, core, 1.15f * compress * env, 12, 16, timeSec * 2.2f,
+                        1.00f, 0.92f, 0.52f, 0.94f * env);
+                VfxMeshBuilder.drawStar3D(poseStack, core, 2.25f * compress * env, timeSec * 1.8f,
+                        0.46f, 0.86f, 1.00f, 0.92f * env);
+                VfxMeshBuilder.drawArmillarySphere(poseStack, core, (2.2f + 1.4f * p) * env, timeSec * (1.2f + p * 2.5f),
+                        1.00f, 0.86f, 0.38f, 0.90f * env);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                        radius * env, timeSec * 0.9f, 1.00f, 0.86f, 0.38f, 0.88f * env);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.20, 0), new Vec3(0, 1, 0),
+                        radius * (1.0f - p * 0.65f) * env, -timeSec * 1.8f, 0.38f, 0.80f, 1.00f, 0.82f * env);
+                VfxMeshBuilder.endAdditive();
+            } else {
+                // Пост-взрыв (64..94): колоссальная ударная волна Сверхновой!
+                float pt = (cur - DETONATE_TICK) / (maxAge - DETONATE_TICK);
+                float fade = Math.max(0f, 1f - pt * pt);
+                float waveR = 1.8f + radius * 1.45f * pt;
+
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                VfxMeshBuilder.drawShockwaveDome(poseStack, center, waveR, 0.72f, timeSec * 2.4f,
+                        1.00f, 0.88f, 0.44f, fade * 0.82f);
+                VfxMeshBuilder.drawStar3D(poseStack, core, (2.4f + 6.0f * pt) * fade, timeSec * 3.0f,
+                        1.00f, 0.96f, 0.72f, fade);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                        waveR, timeSec * 3.0f, 1.00f, 0.88f, 0.40f, fade);
+                VfxMeshBuilder.drawMagicRing(poseStack, core, new Vec3(0, 1, 0),
+                        waveR * 0.92f, -timeSec * 3.8f, 0.38f, 0.82f, 1.00f, fade * 0.90f);
                 VfxMeshBuilder.endAdditive();
             }
         }

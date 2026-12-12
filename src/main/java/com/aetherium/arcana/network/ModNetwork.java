@@ -5,7 +5,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ModNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("11");
+        PayloadRegistrar registrar = event.registrar("12");
         registrar.playToServer(AltarActionPayload.TYPE, AltarActionPayload.STREAM_CODEC, AltarActionPayload::handle);
         registrar.playToServer(SelectSpellPayload.TYPE, SelectSpellPayload.STREAM_CODEC, SelectSpellPayload::handle);
         registrar.playToClient(VfxPayload.TYPE, VfxPayload.STREAM_CODEC, VfxPayload::handle);
@@ -18,5 +18,6 @@ public class ModNetwork {
         registrar.playToClient(CloudStatusSyncPayload.TYPE, CloudStatusSyncPayload.STREAM_CODEC, CloudStatusSyncPayload::handle);
         registrar.playToClient(EarthStatusSyncPayload.TYPE, EarthStatusSyncPayload.STREAM_CODEC, EarthStatusSyncPayload::handle);
         registrar.playToClient(VoidStatusSyncPayload.TYPE, VoidStatusSyncPayload.STREAM_CODEC, VoidStatusSyncPayload::handle);
+        registrar.playToClient(StarStatusSyncPayload.TYPE, StarStatusSyncPayload.STREAM_CODEC, StarStatusSyncPayload::handle);
     }
 }
