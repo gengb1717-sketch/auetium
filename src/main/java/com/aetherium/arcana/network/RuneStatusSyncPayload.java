@@ -8,15 +8,18 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record RuneStatusSyncPayload(int entityId, int brandTicks, int silenceTicks, int overchargeTicks) implements CustomPacketPayload {
+public record RuneStatusSyncPayload(
+        int entityId, int brandTicks, int petrifyTicks, int deathTicks, int madnessTicks
+) implements CustomPacketPayload {
 
     public static final Type<RuneStatusSyncPayload> TYPE = new Type<>(AetheriumMod.id("rune_status_sync"));
 
     public static final StreamCodec<ByteBuf, RuneStatusSyncPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, RuneStatusSyncPayload::entityId,
             ByteBufCodecs.VAR_INT, RuneStatusSyncPayload::brandTicks,
-            ByteBufCodecs.VAR_INT, RuneStatusSyncPayload::silenceTicks,
-            ByteBufCodecs.VAR_INT, RuneStatusSyncPayload::overchargeTicks,
+            ByteBufCodecs.VAR_INT, RuneStatusSyncPayload::petrifyTicks,
+            ByteBufCodecs.VAR_INT, RuneStatusSyncPayload::deathTicks,
+            ByteBufCodecs.VAR_INT, RuneStatusSyncPayload::madnessTicks,
             RuneStatusSyncPayload::new
     );
 

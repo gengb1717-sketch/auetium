@@ -17,5 +17,6 @@
   "key.categories.aetherium": "Aetherium Arcana",
   "key.aetherium.spell_wheel": "Spell Radial Wheel",
   "key.aetherium.next_spell": "Next Spell",
-  "key.aetherium.prev_spell": "Previous Spell"
+  "key.aetherium.prev_spell": "Previous Spell",
+  "entity.aetherium.arcane_golem": "Arcane Golem"
 }

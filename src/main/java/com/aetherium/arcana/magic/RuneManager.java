@@ -10,17 +10,19 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -28,20 +30,21 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Управляет уникальными механиками Тайной Школы Рун:
- * 1. Руническая Печать (Runic Brand): враги получают +25% входящего урона и могут быть массово
- *    взорваны заклинанием «Резонанс Глифов».
- * 2. Печать Безмолвия (Silence): срывает взрыв криперов, ослабляет и замедляет врагов.
- * 3. Алтарная Руна Силы (Overcharge): +35% урона магии и ускоренный реген Маны, пока маг в руне.
- * 4. Активные Руны-Мины и Руна Возврата (управляемые на земле для Резонанса и телепорта!).
+ * Уникальные тактические механики Тайной Школы Рун (v0.16.1):
+ * 1. Руна Оцепенения (Petrify Chains): намертво сковывает врага 3D-руническими цепями (отключает ИИ/движение).
+ * 2. Руна Смерти (Rune of Death): тикает 2.8 сек., накапливая 50% всего полученного целью урона,
+ *    затем обрушивает 3D Руническую Гильотину (20 истинного урона + накопленный урон + казнь <22% ХП!).
+ * 3. Руна Раздора (Rune of Madness): заставляет врагов яростно атаковать друг друга с руническими вспышками!
+ * 4. Руническое Клеймо (Brand): +25% входящего урона.
+ * 5. Руна Возврата (Waypoint): запоминает позицию и ХП для мгновенного возврата с хилом.
  */
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class RuneManager {
 
     private static final Map<UUID, TimedEntry> BRANDS = new HashMap<>();
-    private static final Map<UUID, TimedEntry> SILENCED = new HashMap<>();
-    private static final Map<UUID, TimedEntry> OVERCHARGE = new HashMap<>();
-    private static final List<FloorRuneMine> MINES = new ArrayList<>();
+    private static final Map<UUID, PetrifyEntry> PETRIFIED = new HashMap<>();
+    private static final Map<UUID, DeathMarkEntry> DEATH_MARKS = new HashMap<>();
+    private static final Map<UUID, MadnessEntry> MADNESS = new HashMap<>();
     private static final Map<UUID, WaypointEntry> WAYPOINTS = new HashMap<>();
     private static int nextRuneId = 1;
 
@@ -57,21 +60,50 @@ public class RuneManager {
         }
     }
 
-    public static class FloorRuneMine {
-        public final int id;
-        public final ServerLevel level;
-        public final UUID casterId;
-        public final Vec3 pos;
-        public int ticksLeft;
-        public boolean overcharged;
+    private static class PetrifyEntry {
+        final ServerLevel level;
+        final LivingEntity entity;
+        final double anchorX, anchorY, anchorZ;
+        final boolean prevNoAi;
+        int ticksLeft;
 
-        FloorRuneMine(int id, ServerLevel level, UUID casterId, Vec3 pos, int ticksLeft, boolean overcharged) {
-            this.id = id;
+        PetrifyEntry(ServerLevel level, LivingEntity entity, int ticksLeft) {
             this.level = level;
-            this.casterId = casterId;
-            this.pos = pos;
+            this.entity = entity;
+            this.anchorX = entity.getX();
+            this.anchorY = entity.getY();
+            this.anchorZ = entity.getZ();
+            this.prevNoAi = (entity instanceof Mob mob) && mob.isNoAi();
             this.ticksLeft = ticksLeft;
-            this.overcharged = overcharged;
+        }
+    }
+
+    private static class DeathMarkEntry {
+        final ServerLevel level;
+        final LivingEntity entity;
+        final UUID casterId;
+        int ticksLeft;
+        float storedDamage = 0.0f;
+
+        DeathMarkEntry(ServerLevel level, LivingEntity entity, UUID casterId, int ticksLeft) {
+            this.level = level;
+            this.entity = entity;
+            this.casterId = casterId;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+
+    private static class MadnessEntry {
+        final ServerLevel level;
+        final LivingEntity entity;
+        final UUID casterId;
+        int ticksLeft;
+
+        MadnessEntry(ServerLevel level, LivingEntity entity, UUID casterId, int ticksLeft) {
+            this.level = level;
+            this.entity = entity;
+            this.casterId = casterId;
+            this.ticksLeft = ticksLeft;
         }
     }
 
@@ -96,7 +128,7 @@ public class RuneManager {
     }
 
     public static boolean isOvercharged(UUID playerId) {
-        return OVERCHARGE.containsKey(playerId);
+        return false; // Legacy compatibility hook for ArcaneEquipmentHelper
     }
 
     public static void applyBrand(ServerLevel level, LivingEntity entity, int durationTicks) {
@@ -116,68 +148,55 @@ public class RuneManager {
         return false;
     }
 
-    public static void applySilence(ServerLevel level, LivingEntity entity, int durationTicks) {
+    public static void applyPetrifyChains(ServerLevel level, LivingEntity entity, int durationTicks) {
         if (!entity.isAlive() || durationTicks <= 0) return;
-        TimedEntry cur = SILENCED.get(entity.getUUID());
-        if (cur != null) cur.ticksLeft = Math.max(cur.ticksLeft, durationTicks);
-        else SILENCED.put(entity.getUUID(), new TimedEntry(level, entity, durationTicks));
-        entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, durationTicks, 2, false, false));
-        entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, durationTicks, 2, false, false));
+        PetrifyEntry existing = PETRIFIED.get(entity.getUUID());
+        if (existing != null) {
+            existing.ticksLeft = Math.max(existing.ticksLeft, durationTicks);
+            sync(level, entity);
+            return;
+        }
+        PetrifyEntry entry = new PetrifyEntry(level, entity, durationTicks);
+        if (entity instanceof Mob mob) {
+            mob.setNoAi(true);
+            mob.setTarget(null);
+            mob.getNavigation().stop();
+        } else {
+            entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, durationTicks, 5, false, false));
+            entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, durationTicks, 2, false, false));
+        }
+        entity.setDeltaMovement(Vec3.ZERO);
+        entity.hurtMarked = true;
+        PETRIFIED.put(entity.getUUID(), entry);
         applyBrand(level, entity, Math.max(durationTicks + 60, 140));
         sync(level, entity);
     }
 
-    public static void applyOvercharge(ServerLevel level, LivingEntity entity, int durationTicks) {
+    public static void applyRuneOfDeath(ServerLevel level, LivingEntity entity, UUID casterId, int durationTicks) {
         if (!entity.isAlive() || durationTicks <= 0) return;
-        TimedEntry cur = OVERCHARGE.get(entity.getUUID());
-        if (cur != null) cur.ticksLeft = Math.max(cur.ticksLeft, durationTicks);
-        else OVERCHARGE.put(entity.getUUID(), new TimedEntry(level, entity, durationTicks));
+        DeathMarkEntry cur = DEATH_MARKS.get(entity.getUUID());
+        if (cur == null) {
+            DEATH_MARKS.put(entity.getUUID(), new DeathMarkEntry(level, entity, casterId, durationTicks));
+        } else {
+            cur.ticksLeft = Math.min(cur.ticksLeft, durationTicks);
+        }
+        applyBrand(level, entity, durationTicks + 40);
         sync(level, entity);
     }
 
-    public static int placeMine(ServerLevel level, ServerPlayer caster, Vec3 pos) {
-        // Максимум 4 активных Руны-Мины на игрока (старая убирается)
-        int owned = 0;
-        FloorRuneMine oldest = null;
-        for (FloorRuneMine m : MINES) {
-            if (m.casterId.equals(caster.getUUID())) {
-                owned++;
-                if (oldest == null) oldest = m;
-            }
-        }
-        if (owned >= 4 && oldest != null) {
-            MINES.remove(oldest);
-        }
-        int id = nextRuneId++;
-        boolean oc = isOvercharged(caster.getUUID());
-        MINES.add(new FloorRuneMine(id, level, caster.getUUID(), pos, 320, oc));
-        return id;
+    public static boolean forceDetonateDeathMark(ServerLevel level, LivingEntity entity) {
+        DeathMarkEntry entry = DEATH_MARKS.remove(entity.getUUID());
+        if (entry == null) return false;
+        sync(level, entity);
+        executeDeathGuillotine(entry);
+        return true;
     }
 
-    public static void overchargeNearbyMines(UUID casterId, Vec3 center, double radius) {
-        for (FloorRuneMine m : MINES) {
-            if (m.casterId.equals(casterId) && m.pos.distanceTo(center) <= radius) {
-                m.overcharged = true;
-                m.ticksLeft = Math.max(m.ticksLeft, 240);
-            }
-        }
-    }
-
-    public static List<FloorRuneMine> popAllMinesInRadius(UUID casterId, ServerLevel level, Vec3 center, double radius) {
-        List<FloorRuneMine> popped = new ArrayList<>();
-        Iterator<FloorRuneMine> it = MINES.iterator();
-        while (it.hasNext()) {
-            FloorRuneMine m = it.next();
-            if (m.casterId.equals(casterId) && m.level == level && m.pos.distanceTo(center) <= radius) {
-                popped.add(m);
-                it.remove();
-            }
-        }
-        return popped;
-    }
-
-    public static WaypointEntry getWaypoint(UUID playerId) {
-        return WAYPOINTS.get(playerId);
+    public static void applyRuneOfMadness(ServerLevel level, LivingEntity entity, UUID casterId, int durationTicks) {
+        if (!entity.isAlive() || durationTicks <= 0) return;
+        MADNESS.put(entity.getUUID(), new MadnessEntry(level, entity, casterId, durationTicks));
+        applyBrand(level, entity, durationTicks + 40);
+        sync(level, entity);
     }
 
     public static WaypointEntry consumeWaypoint(UUID playerId) {
@@ -186,47 +205,57 @@ public class RuneManager {
 
     public static int setWaypoint(ServerLevel level, ServerPlayer player, Vec3 pos) {
         int id = nextRuneId++;
-        WAYPOINTS.put(player.getUUID(), new WaypointEntry(id, level, pos, player.getHealth(), 240));
+        WAYPOINTS.put(player.getUUID(), new WaypointEntry(id, level, pos, player.getHealth(), 280));
         return id;
     }
 
-    public static void detonateMine(FloorRuneMine mine, float bonusMult) {
-        Vec3 c = mine.pos;
-        ServerLevel level = mine.level;
-        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(mine.casterId);
-        float mult = (caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f)
-                * (mine.overcharged ? 1.50f : 1.0f) * bonusMult;
+    private static void executeDeathGuillotine(DeathMarkEntry dm) {
+        LivingEntity target = dm.entity;
+        if (!target.isAlive() || target.isRemoved()) return;
 
-        level.playSound(null, c.x, c.y + 0.5, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.15f, 1.15f);
-        level.playSound(null, c.x, c.y + 0.5, c.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.25f, 1.35f);
-        PacketDistributor.sendToPlayersNear(level, null, c.x, c.y + 0.4, c.z, 112.0,
-                new VfxPayload(VfxPayload.TYPE_RUNE_BURST, c.x, c.y + 0.4, c.z, 1, 1, 0, mine.overcharged ? 2.6f : 1.95f));
+        Vec3 pos = target.position();
+        ServerLevel level = dm.level;
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(dm.casterId);
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
 
-        double rad = mine.overcharged ? 4.4 : 3.4;
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(rad, 3.5, rad),
-                ent -> ent.isAlive() && !ent.getUUID().equals(mine.casterId))) {
-            if (e.position().distanceTo(c) <= rad + 0.3) {
-                boolean wasAlive = e.isAlive();
-                e.hurt(caster != null ? level.damageSources().indirectMagic(caster, caster) : level.damageSources().magic(), 9.2f * mult);
-                applyBrand(level, e, 160);
-                e.setDeltaMovement(e.getDeltaMovement().x * 0.4, 0.52, e.getDeltaMovement().z * 0.4);
-                e.hurtMarked = true;
-                if (caster != null) {
-                    WizardProgressionManager.grantCombatXp(caster, "rune_mine", e, wasAlive && !e.isAlive(), 2);
-                }
-            }
+        level.playSound(null, pos.x, pos.y + 1.0, pos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.75f, 1.45f);
+        level.playSound(null, pos.x, pos.y + 1.0, pos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.45f, 0.65f);
+        level.playSound(null, pos.x, pos.y + 1.0, pos.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.1f, 0.55f);
+
+        PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, 128.0,
+                new VfxPayload(VfxPayload.TYPE_RUNE_DEATH_STRIKE, pos.x, pos.y, pos.z, 0, 1, 0, 1.65f));
+
+        float totalDmg = (20.0f * mult) + Math.min(45.0f, dm.storedDamage * 0.50f);
+        // Мгновенная казнь при <22% ХП (для не-сверхбоссов <= 160 ХП)!
+        if (target.getMaxHealth() <= 160.0f && (target.getHealth() / target.getMaxHealth()) < 0.22f) {
+            totalDmg = Math.max(totalDmg, target.getHealth() + 25.0f);
         }
+
+        boolean wasAlive = target.isAlive();
+        target.hurt(level.damageSources().magic(), totalDmg);
+        if (caster != null) {
+            WizardProgressionManager.grantCombatXp(caster, "rune_overcharge", target, wasAlive && !target.isAlive(), 6);
+        }
+    }
+
+    private static void releasePetrify(PetrifyEntry entry) {
+        if (entry.entity instanceof Mob mob) {
+            mob.setNoAi(entry.prevNoAi);
+        }
+        sync(entry.level, entry.entity);
     }
 
     private static void sync(ServerLevel level, LivingEntity entity) {
         TimedEntry b = BRANDS.get(entity.getUUID());
-        TimedEntry s = SILENCED.get(entity.getUUID());
-        TimedEntry o = OVERCHARGE.get(entity.getUUID());
+        PetrifyEntry p = PETRIFIED.get(entity.getUUID());
+        DeathMarkEntry d = DEATH_MARKS.get(entity.getUUID());
+        MadnessEntry m = MADNESS.get(entity.getUUID());
         PacketDistributor.sendToPlayersNear(level, null, entity.getX(), entity.getY(), entity.getZ(), 96.0,
                 new RuneStatusSyncPayload(entity.getId(),
                         b != null ? b.ticksLeft : 0,
-                        s != null ? s.ticksLeft : 0,
-                        o != null ? o.ticksLeft : 0));
+                        p != null ? p.ticksLeft : 0,
+                        d != null ? d.ticksLeft : 0,
+                        m != null ? m.ticksLeft : 0));
     }
 
     @SubscribeEvent
@@ -237,96 +266,143 @@ public class RuneManager {
     }
 
     @SubscribeEvent
+    public static void onDamagePost(LivingDamageEvent.Post event) {
+        LivingEntity victim = event.getEntity();
+        // 1. Руна Смерти запоминает весь входящий урон!
+        DeathMarkEntry dm = DEATH_MARKS.get(victim.getUUID());
+        if (dm != null && event.getNewDamage() > 0.2f) {
+            dm.storedDamage += event.getNewDamage();
+        }
+
+        // 2. Руна Раздора: когда безумный моб бьёт другого моба -> вспышка руны!
+        if (event.getSource().getEntity() instanceof LivingEntity attacker && MADNESS.containsKey(attacker.getUUID())) {
+            if (victim.level() instanceof ServerLevel sl) {
+                Vec3 p = victim.position().add(0, victim.getBbHeight() * 0.55, 0);
+                PacketDistributor.sendToPlayersNear(sl, null, p.x, p.y, p.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_BURST, p.x, p.y, p.z, 0, 1, 0, 1.35f));
+                applyBrand(sl, victim, 120);
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         LivingEntity e = event.getEntity();
         TimedEntry b = BRANDS.remove(e.getUUID());
-        TimedEntry s = SILENCED.remove(e.getUUID());
-        TimedEntry o = OVERCHARGE.remove(e.getUUID());
-        ServerLevel lvl = b != null ? b.level : (s != null ? s.level : (o != null ? o.level : null));
+        PetrifyEntry p = PETRIFIED.remove(e.getUUID());
+        DeathMarkEntry d = DEATH_MARKS.remove(e.getUUID());
+        MadnessEntry m = MADNESS.remove(e.getUUID());
+        if (p != null) releasePetrify(p);
+        ServerLevel lvl = b != null ? b.level : (p != null ? p.level : (d != null ? d.level : (m != null ? m.level : null)));
         if (lvl != null) sync(lvl, e);
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        tickTimedMap(BRANDS);
-        tickTimedMap(OVERCHARGE);
-
-        if (!SILENCED.isEmpty()) {
-            Iterator<Map.Entry<UUID, TimedEntry>> it = SILENCED.entrySet().iterator();
+        // 1. Бренды
+        if (!BRANDS.isEmpty()) {
+            Iterator<Map.Entry<UUID, TimedEntry>> it = BRANDS.entrySet().iterator();
             while (it.hasNext()) {
                 TimedEntry t = it.next().getValue();
-                if (!t.entity.isAlive() || t.entity.isRemoved()) {
-                    it.remove();
-                    continue;
-                }
-                if (t.entity instanceof Creeper creeper) {
-                    creeper.setSwellDir(-1);
-                }
+                if (!t.entity.isAlive() || t.entity.isRemoved()) { it.remove(); continue; }
                 t.ticksLeft--;
-                if (t.ticksLeft <= 0) {
-                    it.remove();
-                    sync(t.level, t.entity);
-                } else if (t.ticksLeft % 20 == 0) {
-                    sync(t.level, t.entity);
-                }
+                if (t.ticksLeft <= 0) { it.remove(); sync(t.level, t.entity); }
+                else if (t.ticksLeft % 20 == 0) sync(t.level, t.entity);
             }
         }
 
-        // Тик Руны Возврата
+        // 2. Руна Оцепенения (жёсткая фиксация в цепях)
+        if (!PETRIFIED.isEmpty()) {
+            Iterator<Map.Entry<UUID, PetrifyEntry>> it = PETRIFIED.entrySet().iterator();
+            while (it.hasNext()) {
+                PetrifyEntry p = it.next().getValue();
+                LivingEntity ent = p.entity;
+                if (!ent.isAlive() || ent.isRemoved()) {
+                    it.remove();
+                    releasePetrify(p);
+                    continue;
+                }
+                p.ticksLeft--;
+                if (p.ticksLeft <= 0) {
+                    it.remove();
+                    releasePetrify(p);
+                    continue;
+                }
+                ent.setDeltaMovement(Vec3.ZERO);
+                ent.fallDistance = 0.0f;
+                if (ent.distanceToSqr(p.anchorX, p.anchorY, p.anchorZ) > 0.02) {
+                    ent.setPos(p.anchorX, p.anchorY, p.anchorZ);
+                }
+                ent.hurtMarked = true;
+                if (p.ticksLeft % 15 == 0) sync(p.level, ent);
+            }
+        }
+
+        // 3. Руна Смерти (CME-безопасный тик + казнь гильотиной в финале!)
+        if (!DEATH_MARKS.isEmpty()) {
+            List<DeathMarkEntry> readyToExecute = null;
+            Iterator<Map.Entry<UUID, DeathMarkEntry>> it = DEATH_MARKS.entrySet().iterator();
+            while (it.hasNext()) {
+                DeathMarkEntry dm = it.next().getValue();
+                if (!dm.entity.isAlive() || dm.entity.isRemoved()) { it.remove(); continue; }
+                dm.ticksLeft--;
+                if (dm.ticksLeft == 38 || dm.ticksLeft == 18) {
+                    dm.level.playSound(null, dm.entity.getX(), dm.entity.getY() + 1.0, dm.entity.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, dm.ticksLeft == 18 ? 0.65f : 0.85f);
+                }
+                if (dm.ticksLeft <= 0) {
+                    it.remove();
+                    sync(dm.level, dm.entity);
+                    if (readyToExecute == null) readyToExecute = new ArrayList<>();
+                    readyToExecute.add(dm);
+                } else if (dm.ticksLeft % 15 == 0) {
+                    sync(dm.level, dm.entity);
+                }
+            }
+            if (readyToExecute != null) {
+                for (DeathMarkEntry dm : readyToExecute) executeDeathGuillotine(dm);
+            }
+        }
+
+        // 4. Руна Раздора (заставляем безумных мобов атаковать ближайшего другого моба!)
+        if (!MADNESS.isEmpty()) {
+            Iterator<Map.Entry<UUID, MadnessEntry>> it = MADNESS.entrySet().iterator();
+            while (it.hasNext()) {
+                MadnessEntry m = it.next().getValue();
+                if (!m.entity.isAlive() || m.entity.isRemoved()) { it.remove(); continue; }
+                m.ticksLeft--;
+                if (m.ticksLeft <= 0) {
+                    it.remove();
+                    sync(m.level, m.entity);
+                    continue;
+                }
+                if (m.entity instanceof Mob mob && m.ticksLeft % 6 == 0) {
+                    LivingEntity rival = m.level.getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(10.0, 4.0, 10.0),
+                                    e -> e.isAlive() && e != mob && !e.getUUID().equals(m.casterId))
+                            .stream()
+                            .min(Comparator.comparingDouble(mob::distanceToSqr))
+                            .orElse(null);
+                    if (rival != null) {
+                        mob.setTarget(rival);
+                        mob.setLastHurtByMob(rival);
+                        mob.getNavigation().moveTo(rival, 1.25);
+                        if (mob.distanceTo(rival) <= 2.3 && m.ticksLeft % 18 == 0) {
+                            mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                            rival.hurt(m.level.damageSources().mobAttack(mob), 5.5f);
+                        }
+                    }
+                }
+                if (m.ticksLeft % 18 == 0) sync(m.level, m.entity);
+            }
+        }
+
+        // 5. Руны Возврата
         if (!WAYPOINTS.isEmpty()) {
             Iterator<Map.Entry<UUID, WaypointEntry>> wit = WAYPOINTS.entrySet().iterator();
             while (wit.hasNext()) {
                 WaypointEntry w = wit.next().getValue();
                 w.ticksLeft--;
                 if (w.ticksLeft <= 0) wit.remove();
-            }
-        }
-
-        // Тик активных Рун-Мин (взрыв при приближении любого врага ближе 2.4 бл.!)
-        if (!MINES.isEmpty()) {
-            List<FloorRuneMine> triggered = null;
-            Iterator<FloorRuneMine> mit = MINES.iterator();
-            while (mit.hasNext()) {
-                FloorRuneMine m = mit.next();
-                m.ticksLeft--;
-                if (m.ticksLeft <= 0) {
-                    mit.remove();
-                    continue;
-                }
-                if (m.ticksLeft < 312 && m.ticksLeft % 3 == 0) {
-                    List<LivingEntity> near = m.level.getEntitiesOfClass(LivingEntity.class,
-                            new AABB(m.pos, m.pos).inflate(2.4, 2.4, 2.4),
-                            e -> e.isAlive() && !e.getUUID().equals(m.casterId) && e.position().distanceTo(m.pos) <= 2.4);
-                    if (!near.isEmpty()) {
-                        mit.remove();
-                        if (triggered == null) triggered = new ArrayList<>();
-                        triggered.add(m);
-                    }
-                }
-            }
-            if (triggered != null) {
-                for (FloorRuneMine m : triggered) {
-                    detonateMine(m, 1.0f);
-                }
-            }
-        }
-    }
-
-    private static void tickTimedMap(Map<UUID, TimedEntry> map) {
-        if (map.isEmpty()) return;
-        Iterator<Map.Entry<UUID, TimedEntry>> it = map.entrySet().iterator();
-        while (it.hasNext()) {
-            TimedEntry t = it.next().getValue();
-            if (!t.entity.isAlive() || t.entity.isRemoved()) {
-                it.remove();
-                continue;
-            }
-            t.ticksLeft--;
-            if (t.ticksLeft <= 0) {
-                it.remove();
-                sync(t.level, t.entity);
-            } else if (t.ticksLeft % 20 == 0) {
-                sync(t.level, t.entity);
             }
         }
     }

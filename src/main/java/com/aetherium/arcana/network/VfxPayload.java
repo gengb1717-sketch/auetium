@@ -180,6 +180,10 @@ public record VfxPayload(
     public static final int TYPE_GOLEM_TITAN_PUNCH = 139;
     public static final int TYPE_GOLEM_FACTORY = 140;
     public static final int TYPE_GOLEM_STOMP = 141;
+    public static final int TYPE_RUNE_SPEAR = 142;
+    public static final int TYPE_RUNE_CHAINS = 143;
+    public static final int TYPE_RUNE_DEATH_STRIKE = 144;
+    public static final int TYPE_RUNE_MIRROR_FOLLOW = 145;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

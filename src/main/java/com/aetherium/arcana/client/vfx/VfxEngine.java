@@ -221,6 +221,10 @@ public class VfxEngine {
             case VfxPayload.TYPE_GOLEM_TITAN_PUNCH -> EFFECTS.add(new GolemTitanPunchEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_GOLEM_FACTORY -> EFFECTS.add(new GolemFactoryEffect(pos, (int) p.dy()));
             case VfxPayload.TYPE_GOLEM_STOMP -> EFFECTS.add(new GolemStompEffect(pos, p.scale()));
+            case VfxPayload.TYPE_RUNE_SPEAR -> EFFECTS.add(new RuneSpearEffect(pos, dir));
+            case VfxPayload.TYPE_RUNE_CHAINS -> EFFECTS.add(new RuneChainsBurstEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_RUNE_DEATH_STRIKE -> EFFECTS.add(new RuneDeathGuillotineEffect(pos, p.scale()));
+            case VfxPayload.TYPE_RUNE_MIRROR_FOLLOW -> EFFECTS.add(new RuneMirrorFollowEffect((int) p.dx(), (int) p.dy()));
         }
     }
 
@@ -381,7 +385,7 @@ public class VfxEngine {
         renderEarthStatuses(poseStack, partialTick, timeSec);
         renderVoidStatuses(poseStack, partialTick, timeSec);
         renderStarStatuses(poseStack, camPos, partialTick, timeSec);
-        renderRuneAndGolemStatuses(poseStack, partialTick, timeSec);
+        renderRuneAndGolemStatuses(poseStack, camPos, partialTick, timeSec);
         renderArchmageEquipmentAuras(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
@@ -6984,35 +6988,23 @@ public class VfxEngine {
     }
 
     // =========================================================================
-    // SECRET RUNE & GOLEMANCY SCHOOLS 3D VFX (v0.16.0)
+    // SECRET RUNE & GOLEMANCY SCHOOLS 3D VFX (v0.16.1 OVERHAUL!)
+    // - 3D Рунические Цепи Оцепенения, Багровая Руна Смерти + 3D-Гильотина,
+    //   Руническое Копьё, Зеркальный Щит за взглядом, Безумие, Клятва Крови!
+    // - Големы теперь НАСТОЯЩИЕ 3D-мобы ArcaneGolemEntity (здесь только их спецэффекты и Экзо-Броня!).
     // =========================================================================
 
     private static void updateOrSpawnGolemConstruct(int id, int packedFlags, Vec3 pos, float yaw, int remTicks) {
-        int kind = packedFlags & 0xF;
-        boolean overdriven = (packedFlags & 16) != 0;
-        boolean attacking = (packedFlags & 32) != 0;
-
-        for (VfxEffect eff : EFFECTS) {
-            if (eff instanceof GolemConstructEffect gce && gce.constructId == id) {
-                gce.targetPos = pos;
-                gce.targetYaw = yaw;
-                gce.overdriven = overdriven;
-                if (attacking) gce.swingAnim = 1.0f;
-                if (remTicks <= 0) gce.forceEnd = true;
-                else gce.remTicks = Math.max(12, remTicks);
-                return;
-            }
-        }
-        if (remTicks > 0) {
-            EFFECTS.add(new GolemConstructEffect(id, kind, pos, yaw, remTicks + 8, overdriven));
-        }
+        // Legacy no-op: golems are now real 3D ArcaneGolemEntity mobs!
     }
 
-    private static void renderRuneAndGolemStatuses(PoseStack poseStack, float partialTick, float timeSec) {
+    private static void renderRuneAndGolemStatuses(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        // 1. Статусы Школы Рун (Руническая Печать + Безмолвие + Перегрузка)
+        List<Vec3> petrifiedCenters = new ArrayList<>();
+
+        // 1. Статусы Тайной Школы Рун (Оцепенение в 3D-цепях, Багровая Руна Смерти, Руна Раздора, Клеймо)
         for (ClientRuneStatusManager.RuneClientEntry re : ClientRuneStatusManager.getAll()) {
             Entity ent = mc.level.getEntity(re.entityId);
             if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
@@ -7022,30 +7014,84 @@ public class VfxEngine {
             float h = living.getBbHeight();
             float w = Math.max(0.65f, living.getBbWidth());
 
-            if (re.brandTicks > 0) {
+            // A. РУНА ОЦЕПЕНЕНИЯ: 4 перекрёстных 3D-рунических цепи от земли к телу врага + светящийся ошейник!
+            if (re.petrifyTicks > 0) {
+                float fade = Math.min(1f, re.petrifyTicks / 8f);
+                Vec3 mid = new Vec3(x, y + h * 0.52, z);
+                petrifiedCenters.add(mid);
+
+                VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+                for (int k = 0; k < 4; k++) {
+                    double ang = k * (Math.PI * 0.5) + 0.4 + re.entityId;
+                    Vec3 anchor = new Vec3(x + Math.cos(ang) * (w + 0.95), y + 0.08, z + Math.sin(ang) * (w + 0.95));
+                    Vec3 bindPt = new Vec3(x + Math.cos(ang + 0.6) * (w * 0.55), y + h * (0.35 + (k % 2) * 0.35), z + Math.sin(ang + 0.6) * (w * 0.55));
+                    VfxMeshBuilder.drawConstellationLine(poseStack, anchor, bindPt, camPos, 0.14f * fade,
+                            0.20f, 0.98f, 0.68f, 0.96f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.08, z), new Vec3(0, 1, 0),
+                        w * 1.45f * fade, timeSec * 1.2f, 0.20f, 0.98f, 0.68f, 0.92f * fade);
+                VfxMeshBuilder.drawMagicRing(poseStack, mid, new Vec3(0, 1, 0),
+                        w * 0.92f * fade, -timeSec * 2.2f, 1.00f, 0.88f, 0.38f, 0.88f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // B. БАГРОВАЯ РУНА СМЕРТИ: сжимающееся роковое кольцо и багровая 3D-скрижаль над головой цели!
+            if (re.deathTicks > 0) {
+                float frac = Math.min(1f, re.deathTicks / 56.0f);
+                Vec3 crown = new Vec3(x, y + h + 0.95, z);
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                // Сжимающееся роковое кольцо отсчёта
+                VfxMeshBuilder.drawMagicRing(poseStack, crown, new Vec3(0, 1, 0),
+                        0.45f + 1.45f * frac, timeSec * 4.5f, 1.00f, 0.12f, 0.24f, 0.98f);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.10, z), new Vec3(0, 1, 0),
+                        w * (0.85f + 0.9f * frac), -timeSec * 3.5f, 1.00f, 0.14f, 0.28f, 0.90f);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+                VfxMeshBuilder.drawRuneTablet(poseStack, crown.add(0, 0.25, 0),
+                        new Vec3(Math.cos(timeSec * 3.2), 0, Math.sin(timeSec * 3.2)),
+                        0.48f, 0.68f, 0.06f, 1.00f, 0.14f, 0.26f, 0.96f);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // C. РУНА РАЗДОРА (безумие): яростная пурпурная руна-корона над головой!
+            if (re.madnessTicks > 0) {
+                float fade = Math.min(1f, re.madnessTicks / 10f);
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.45, z), new Vec3(0, 1, 0),
+                        w * 0.95f * fade, timeSec * 5.2f, 0.98f, 0.20f, 0.92f, 0.92f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // D. Обычное Руническое Клеймо
+            if (re.brandTicks > 0 && re.deathTicks <= 0) {
                 float fade = Math.min(1f, re.brandTicks / 10f);
                 Vec3 top = new Vec3(x, y + h + 0.55 + Math.sin(timeSec * 3.0 + re.entityId) * 0.10, z);
                 VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
                 VfxMeshBuilder.drawRuneTablet(poseStack, top, new Vec3(Math.cos(timeSec * 1.8), 0, Math.sin(timeSec * 1.8)),
                         0.26f * fade, 0.34f * fade, 0.05f, 0.24f, 0.96f, 0.70f, 0.95f * fade);
                 VfxMeshBuilder.endAdditive();
-
-                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.09, z), new Vec3(0, 1, 0),
-                        w * 1.15f * fade, timeSec * 1.5f, 0.22f, 0.96f, 0.68f, 0.75f * fade);
-                VfxMeshBuilder.endAdditive();
-            }
-
-            if (re.overchargeTicks > 0) {
-                float fade = Math.min(1f, re.overchargeTicks / 10f);
-                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.12, z), new Vec3(0, 1, 0),
-                        1.55f * fade, timeSec * 2.2f, 1.00f, 0.88f, 0.38f, 0.82f * fade);
-                VfxMeshBuilder.endAdditive();
             }
         }
 
-        // 2. Статус Школы Големостроения: Экзо-Броня Голема (вращающиеся бронзовые 3D-шестерни за спиной мага!)
+        // Связываем всех скованных Руной Оцепенения между собой светящимися 3D-цепями!
+        if (petrifiedCenters.size() >= 2) {
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            for (int i = 0; i < petrifiedCenters.size(); i++) {
+                Vec3 a = petrifiedCenters.get(i);
+                Vec3 b = petrifiedCenters.get((i + 1) % petrifiedCenters.size());
+                if (a.distanceToSqr(b) <= 144.0) {
+                    VfxMeshBuilder.drawConstellationLine(poseStack, a, b, camPos, 0.12f, 1.00f, 0.88f, 0.38f, 0.85f);
+                }
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+
+        // 2. Экзо-Броня Голема (вращающиеся бронзовые 3D-шестерни за спиной мага!)
         for (ClientGolemStatusManager.GolemClientEntry ge : ClientGolemStatusManager.getAll()) {
             Entity ent = mc.level.getEntity(ge.entityId);
             if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
@@ -7067,7 +7113,146 @@ public class VfxEngine {
         }
     }
 
-    // --- RUNE SCHOOL VFX ---
+    // --- NEW RUNE SCHOOL 3D VFX ---
+
+    // RUNE VFX 1: Руна Копья (парящая 3D-Скрижаль старта + стремительное пронзающее Руническое Копьё!)
+    private static class RuneSpearEffect implements VfxEffect {
+        final Vec3 origin, vel, dir;
+        Vec3 pos, prevPos;
+        final List<Vec3> trail = new ArrayList<>();
+        int age = 0;
+
+        RuneSpearEffect(Vec3 origin, Vec3 vel) {
+            this.origin = origin;
+            this.pos = origin;
+            this.prevPos = origin;
+            this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+            trail.add(origin);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            pos = pos.add(vel);
+            trail.add(pos);
+            if (trail.size() > 10) trail.remove(0);
+            spawnEmber(pos, vel.scale(-0.08), 0.12f, 14, 0.22f, 0.98f, 0.68f);
+            return age < 14;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float fade = Math.max(0f, 1f - (age + partialTick) / 14f);
+
+            // Стартовая 3D-скрижаль, из которой вылетает копьё
+            if (age < 8) {
+                float sf = 1f - (age + partialTick) / 8f;
+                VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+                VfxMeshBuilder.drawRuneTablet(poseStack, origin, dir, 0.68f, 0.95f, 0.05f, 0.22f, 0.98f, 0.68f, sf * 0.92f);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // Само 3D Руническое Копьё + золотой шлейф!
+            VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+            VfxMeshBuilder.drawIceLance(poseStack, cur, dir, 2.6f, 0.24f, timeSec * 8f, 0.22f, 0.98f, 0.70f, fade);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.28f * fade, 1.00f, 0.88f, 0.38f, 0.82f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // RUNE VFX 2: Руна Оцепенения — гигантская нефритовая печать на земле с вылетающими вверх цепями!
+    private static class RuneChainsBurstEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+        RuneChainsBurstEffect(Vec3 center, int duration, float radius) { this.center = center; this.maxAge = duration; this.radius = radius; }
+        @Override public boolean tick() { return ++age < maxAge; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 6f), Math.min(1f, (maxAge - cur) / 10f)));
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0), radius * env,
+                    timeSec * 0.8f, 0.22f, 0.96f, 0.69f, 0.88f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0), radius * 0.58f * env,
+                    -timeSec * 1.4f, 1.00f, 0.88f, 0.38f, 0.76f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // RUNE VFX 3: РУНА СМЕРТИ — Падающая с небес гигантская багровая 3D Руническая Гильотина!
+    private static class RuneDeathGuillotineEffect implements VfxEffect {
+        final Vec3 base; final float scale; int age = 0;
+        static final int MAX_AGE = 26;
+
+        RuneDeathGuillotineEffect(Vec3 base, float scale) {
+            this.base = base; this.scale = scale;
+            for (int i = 0; i < 42; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.14 + RNG.nextDouble() * 0.30) * scale;
+                boolean gold = (i % 4 == 0);
+                spawnEmber(base.add(0, 0.6, 0), new Vec3(Math.cos(a) * sp, 0.18 + RNG.nextDouble() * 0.32, Math.sin(a) * sp),
+                        0.15f, 22, gold ? 1.00f : 1.00f, gold ? 0.86f : 0.12f, gold ? 0.36f : 0.26f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < MAX_AGE; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float drop = Math.min(1f, cur / 4.0f);
+            float fade = Math.max(0f, 1f - (cur / MAX_AGE) * (cur / MAX_AGE));
+            double bladeY = 10.0 * (1.0 - drop * drop) + 1.8 * (drop * drop);
+
+            // Огромный вертикальный багровый 3D-клинок-скрижаль гильотины!
+            VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+            VfxMeshBuilder.drawRuneTablet(poseStack, base.add(0, bladeY, 0), new Vec3(1, 0, 0),
+                    1.65f * scale, 2.8f * scale, 0.12f, 1.00f, 0.12f, 0.24f, fade);
+            VfxMeshBuilder.drawRuneTablet(poseStack, base.add(0, bladeY, 0), new Vec3(0, 0, 1),
+                    1.65f * scale, 2.8f * scale, 0.12f, 1.00f, 0.16f, 0.28f, fade);
+            VfxMeshBuilder.drawPlasmaPillar(poseStack, base, 14.0f, 0.95f * scale * fade, timeSec * 4f,
+                    1.00f, 0.12f, 0.24f, fade * 0.88f);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                    (1.2f + 3.0f * (cur / MAX_AGE)) * scale, timeSec * 4.5f, 1.00f, 0.14f, 0.26f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // RUNE VFX 4: Руна Зеркала — 3D-Скрижаль, плавно следующая ПЕРЕД взглядом игрока!
+    private static class RuneMirrorFollowEffect implements VfxEffect {
+        final int casterId, maxAge; int age = 0;
+        RuneMirrorFollowEffect(int casterId, int duration) { this.casterId = casterId; this.maxAge = duration; }
+        @Override public boolean tick() { return ++age < maxAge; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return;
+            Entity ent = mc.level.getEntity(casterId);
+            if (ent == null || !ent.isAlive()) return;
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 6f), Math.min(1f, (maxAge - cur) / 10f)));
+
+            Vec3 eye = ent.getEyePosition(partialTick);
+            Vec3 look = ent.getViewVector(partialTick).normalize();
+            Vec3 shieldPos = eye.add(look.scale(2.15)).add(0, -0.22, 0);
+            boolean firstP = (ent == mc.player && mc.options.getCameraType().isFirstPerson());
+
+            VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+            VfxMeshBuilder.drawRuneTablet(poseStack, shieldPos, look, 1.35f * env, 1.05f * env, 0.05f,
+                    0.24f, 0.96f, 0.72f, (firstP ? 0.34f : 0.78f) * env);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, shieldPos.add(look.scale(0.08)), look, 1.25f * env,
+                    timeSec * 2.2f, 1.00f, 0.88f, 0.38f, (firstP ? 0.45f : 0.88f) * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
     private static class RuneBurstEffect implements VfxEffect {
         final Vec3 center; final boolean major; final float scale; int age = 0;
         RuneBurstEffect(Vec3 center, boolean major, float scale) {
@@ -7101,46 +7286,16 @@ public class VfxEngine {
 
     private static class RuneMineEffect implements VfxEffect {
         final Vec3 pos; final int maxAge; final float radius; int age = 0;
-        RuneMineEffect(Vec3 pos, int duration, float radius) { this.pos = pos; this.maxAge = duration; this.radius = radius; }
-        @Override public boolean tick() {
-            age++;
-            if (age % 6 == 0) {
-                double a = RNG.nextDouble() * Math.PI * 2.0;
-                spawnEmber(pos.add(Math.cos(a) * radius * 0.6, 0.15, Math.sin(a) * radius * 0.6), new Vec3(0, 0.05, 0),
-                        0.10f, 16, 0.22f, 0.96f, 0.69f);
-            }
-            return age < maxAge;
-        }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 6f), Math.min(1f, (maxAge - cur) / 10f)));
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.08, 0), new Vec3(0, 1, 0), radius * env,
-                    timeSec * 1.4f, 0.22f, 0.96f, 0.69f, 0.88f * env);
-            VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.12, 0), new Vec3(0, 1, 0), radius * 0.56f * env,
-                    -timeSec * 2.2f, 1.00f, 0.88f, 0.38f, 0.80f * env);
-            VfxMeshBuilder.endAdditive();
-        }
+        RuneMineEffect(Vec3 pos, int duration, float radius) { this.pos = pos; this.maxAge = Math.min(40, duration); this.radius = radius; }
+        @Override public boolean tick() { return ++age < maxAge; }
+        @Override public void render(PoseStack ps, Vec3 cam, float pt, float ts) {}
     }
 
     private static class RuneWardEffect implements VfxEffect {
-        final Vec3 center, normal; final int maxAge; int age = 0;
-        RuneWardEffect(Vec3 center, Vec3 normal, int duration) {
-            this.center = center; this.normal = normal.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : normal.normalize(); this.maxAge = duration;
-        }
-        @Override public boolean tick() { return ++age < maxAge; }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 6f), Math.min(1f, (maxAge - cur) / 10f)));
-            VfxMeshBuilder.beginTranslucent(ModShaders.RUNE_GLYPH);
-            VfxMeshBuilder.drawRuneTablet(poseStack, center, normal, 1.75f * env, 1.35f * env, 0.08f,
-                    0.24f, 0.96f, 0.72f, 0.84f * env);
-            VfxMeshBuilder.endAdditive();
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(normal.scale(0.10)), normal, 1.55f * env,
-                    timeSec * 2.0f, 1.00f, 0.88f, 0.38f, 0.85f * env);
-            VfxMeshBuilder.endAdditive();
-        }
+        final Vec3 c, n; final int m; int a = 0;
+        RuneWardEffect(Vec3 c, Vec3 n, int m) { this.c = c; this.n = n; this.m = Math.min(40, m); }
+        @Override public boolean tick() { return ++a < m; }
+        @Override public void render(PoseStack ps, Vec3 cam, float pt, float ts) {}
     }
 
     private static class RuneSilenceEffect implements VfxEffect {
@@ -7152,9 +7307,9 @@ public class VfxEngine {
             float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0), radius * env,
-                    timeSec * 0.7f, 0.20f, 0.94f, 0.68f, 0.86f * env);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 2.2, 0), new Vec3(0, 1, 0), radius * 0.65f * env,
-                    -timeSec * 1.1f, 1.00f, 0.88f, 0.38f, 0.68f * env);
+                    timeSec * 0.9f, 0.96f, 0.20f, 0.92f, 0.86f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 2.4, 0), new Vec3(0, 1, 0), radius * 0.58f * env,
+                    -timeSec * 1.4f, 0.22f, 0.96f, 0.69f, 0.72f * env);
             VfxMeshBuilder.endAdditive();
         }
     }
@@ -7176,7 +7331,7 @@ public class VfxEngine {
             float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
             VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
             VfxMeshBuilder.drawRuneTablet(poseStack, pos.add(0, 1.35 + Math.sin(timeSec * 2.4) * 0.16, 0),
-                    new Vec3(Math.cos(timeSec * 1.4), 0, Math.sin(timeSec * 1.4)), 0.45f * env, 0.72f * env, 0.07f,
+                    new Vec3(Math.cos(timeSec * 1.4), 0, Math.sin(timeSec * 1.4)), 0.45f * env, 0.78f * env, 0.07f,
                     0.24f, 0.96f, 0.72f, 0.92f * env);
             VfxMeshBuilder.endAdditive();
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
@@ -7187,27 +7342,10 @@ public class VfxEngine {
     }
 
     private static class RuneOverchargeEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius; int age = 0;
-        RuneOverchargeEffect(Vec3 center, int duration, float radius) { this.center = center; this.maxAge = duration; this.radius = radius; }
-        @Override public boolean tick() {
-            age++;
-            if (age % 2 == 0) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                spawnEmber(center.add(Math.cos(a) * r, 0.2, Math.sin(a) * r), new Vec3(0, 0.10, 0),
-                        0.12f, 18, age % 4 == 0 ? 1.00f : 0.24f, age % 4 == 0 ? 0.88f : 0.96f, age % 4 == 0 ? 0.38f : 0.70f);
-            }
-            return age < maxAge;
-        }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0), radius * env,
-                    timeSec * 1.2f, 1.00f, 0.88f, 0.38f, 0.92f * env);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0), radius * 0.65f * env,
-                    -timeSec * 2.0f, 0.22f, 0.96f, 0.69f, 0.86f * env);
-            VfxMeshBuilder.endAdditive();
-        }
+        final Vec3 c; final int m; final float r; int a = 0;
+        RuneOverchargeEffect(Vec3 c, int m, float r) { this.c = c; this.m = Math.min(40, m); this.r = r; }
+        @Override public boolean tick() { return ++a < m; }
+        @Override public void render(PoseStack ps, Vec3 cam, float pt, float ts) {}
     }
 
     private static class RuneBeamEffect implements VfxEffect {
@@ -7226,62 +7364,48 @@ public class VfxEngine {
         }
     }
 
+    // RUNE VFX 5: Руна Клятвы Крови (парящий над магом Древний Глиф, к которому тянутся золотые 3D-цепи от врагов!)
     private static class RuneSanctumEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius; int age = 0;
-        RuneSanctumEffect(Vec3 center, int duration, float radius) { this.center = center; this.maxAge = duration; this.radius = radius; }
-        @Override public boolean tick() {
-            age++;
-            if (age % 2 == 0) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                spawnEmber(center.add(Math.cos(a) * r, 0.3 + RNG.nextDouble() * 4.0, Math.sin(a) * r), new Vec3(0, 0.06, 0),
-                        0.13f, 22, age % 4 == 0 ? 1.00f : 0.24f, age % 4 == 0 ? 0.88f : 0.96f, age % 4 == 0 ? 0.38f : 0.70f);
-            }
-            return age < maxAge;
+        final int casterId; final int maxAge; final float radius; Vec3 lastPos; int age = 0;
+        RuneSanctumEffect(Vec3 startPos, int duration, float radius) {
+            this.lastPos = startPos; this.casterId = -1; this.maxAge = duration; this.radius = radius;
         }
+        @Override public boolean tick() { return ++age < maxAge; }
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 12f), Math.min(1f, (maxAge - cur) / 14f)));
-            // 6 гигантских парящих резных Рунических Скрижалей по периметру арены!
-            VfxMeshBuilder.beginTranslucent(ModShaders.RUNE_GLYPH);
-            for (int i = 0; i < 6; i++) {
-                double a = i * (Math.PI / 3.0) + timeSec * 0.45;
-                Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
-                Vec3 p = center.add(out.scale(radius * 0.86 * env)).add(0, 3.0 + Math.sin(timeSec * 2.2 + i) * 0.35, 0);
-                VfxMeshBuilder.drawRuneTablet(poseStack, p, out, 1.05f * env, 1.65f * env, 0.14f,
-                        0.24f, 0.96f, 0.72f, 0.92f * env);
-            }
-            VfxMeshBuilder.endAdditive();
+            Minecraft mc = Minecraft.getInstance();
+            Vec3 center = (mc.player != null) ? mc.player.getPosition(partialTick) : lastPos;
+            float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 12f)));
+            Vec3 top = center.add(0, 2.75, 0);
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0), radius * env,
-                    timeSec * 0.6f, 0.22f, 0.96f, 0.69f, 0.90f * env);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0), radius * 0.62f * env,
-                    -timeSec * 1.1f, 1.00f, 0.88f, 0.38f, 0.82f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, top, new Vec3(0, 1, 0), 1.65f * env, timeSec * 1.8f, 0.22f, 0.96f, 0.69f, 0.90f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, top.add(0, 0.15, 0), new Vec3(0, 1, 0), 1.05f * env, -timeSec * 2.8f, 1.00f, 0.88f, 0.38f, 0.86f * env);
             VfxMeshBuilder.endAdditive();
         }
     }
 
+    // RUNE VFX 6: Слово Сотворения — 3-тактная небесная симфония (Оковы -> Гром -> Обвал Небесной Скрижали!)
     private static class RuneWordOfPowerEffect implements VfxEffect {
         final Vec3 center; final int maxAge; final float radius; int age = 0;
-        static final int IMPACT_TICK = 24;
+        static final int SLAM_TICK = 38;
         RuneWordOfPowerEffect(Vec3 center, int duration, float radius) { this.center = center; this.maxAge = duration; this.radius = radius; }
         @Override public boolean tick() { return ++age < maxAge; }
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick;
-            if (cur < IMPACT_TICK) {
-                float p = cur / IMPACT_TICK;
-                // 3-ярусный Древний Глиф в небе опускается и заряжается!
+            if (cur < SLAM_TICK) {
+                float p = cur / SLAM_TICK;
                 VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 11.0 - p * 4.0, 0), new Vec3(0, 1, 0),
-                        radius * (0.4f + 0.6f * p), timeSec * 1.8f, 0.22f, 0.96f, 0.69f, 0.95f);
-                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 9.0 - p * 3.0, 0), new Vec3(0, 1, 0),
-                        radius * 0.72f * (0.4f + 0.6f * p), -timeSec * 2.6f, 1.00f, 0.88f, 0.38f, 0.92f);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 11.5 - p * 4.5, 0), new Vec3(0, 1, 0),
+                        radius * (0.4f + 0.6f * p), timeSec * 2.0f, 0.22f, 0.96f, 0.69f, 0.95f);
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 9.5 - p * 3.5, 0), new Vec3(0, 1, 0),
+                        radius * 0.72f * (0.4f + 0.6f * p), -timeSec * 2.8f, 1.00f, 0.88f, 0.38f, 0.92f);
                 VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
-                        radius * p, timeSec * 1.2f, 0.22f, 0.96f, 0.69f, 0.85f);
+                        radius * p, timeSec * 1.4f, 0.22f, 0.96f, 0.69f, 0.88f);
                 VfxMeshBuilder.endAdditive();
             } else {
-                float pt = Math.min(1f, (cur - IMPACT_TICK) / (maxAge - IMPACT_TICK));
+                float pt = Math.min(1f, (cur - SLAM_TICK) / (maxAge - SLAM_TICK));
                 float fade = Math.max(0f, 1f - pt * pt);
                 VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
                 VfxMeshBuilder.drawPlasmaPillar(poseStack, center, 16.0f, radius * 0.58f * (1f - pt * 0.3f),
@@ -7295,70 +7419,7 @@ public class VfxEngine {
         }
     }
 
-    // --- GOLEMANCY SCHOOL VFX ---
-    private static class GolemConstructEffect implements VfxEffect {
-        final int constructId, kind;
-        Vec3 pos, prevPos, targetPos;
-        float yaw, targetYaw;
-        int remTicks;
-        boolean overdriven;
-        boolean forceEnd = false;
-        float walkPhase = 0f;
-        float swingAnim = 0f;
-        int age = 0;
-
-        GolemConstructEffect(int constructId, int kind, Vec3 startPos, float startYaw, int remTicks, boolean overdriven) {
-            this.constructId = constructId;
-            this.kind = kind;
-            this.pos = startPos;
-            this.prevPos = startPos;
-            this.targetPos = startPos;
-            this.yaw = startYaw;
-            this.targetYaw = startYaw;
-            this.remTicks = remTicks;
-            this.overdriven = overdriven;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            remTicks--;
-            prevPos = pos;
-            pos = pos.lerp(targetPos, 0.38);
-            double moved = pos.distanceTo(prevPos);
-            if (moved > 0.02) walkPhase += (float) (moved * 3.2);
-            // Плавный поворот к targetYaw
-            float dy = targetYaw - yaw;
-            while (dy > Math.PI) dy -= (float) (Math.PI * 2.0);
-            while (dy < -Math.PI) dy += (float) (Math.PI * 2.0);
-            yaw += dy * 0.35f;
-
-            if (swingAnim > 0f) swingAnim = Math.max(0f, swingAnim - 0.16f);
-            if (overdriven && age % 3 == 0) {
-                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 1.2, 0.8 + RNG.nextDouble() * 1.4, (RNG.nextDouble() - 0.5) * 1.2),
-                        new Vec3(0, 0.06, 0), 0.11f, 14, 0.28f, 0.92f, 1.00f);
-            }
-            return !forceEnd && remTicks > 0;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            Vec3 cur = prevPos.lerp(pos, partialTick);
-            float env = Math.max(0f, Math.min(Math.min(1f, (age + partialTick) / 6f), Math.min(1f, remTicks / 8f)));
-
-            VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
-            VfxMeshBuilder.drawGolemConstruct(poseStack, cur, yaw, kind, walkPhase, swingAnim, overdriven, env);
-            VfxMeshBuilder.endAdditive();
-
-            // Руническая шестерня под ногами конструкта!
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            float r = kind == 4 ? 2.6f : (kind == 3 ? 0.75f : 1.15f);
-            VfxMeshBuilder.drawMagicRing(poseStack, cur.add(0, 0.07, 0), new Vec3(0, 1, 0), r * env,
-                    timeSec * (overdriven ? 3.5f : 1.2f), overdriven ? 0.28f : 0.92f, overdriven ? 0.94f : 0.62f, overdriven ? 1.00f : 0.28f, 0.75f * env);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
+    // --- GOLEMANCY SCHOOL 3D VFX (supporting the REAL 3D ArcaneGolemEntity mobs!) ---
     private static class GolemBurstEffect implements VfxEffect {
         final Vec3 center; final boolean major; final float scale; int age = 0;
         GolemBurstEffect(Vec3 center, boolean major, float scale) {

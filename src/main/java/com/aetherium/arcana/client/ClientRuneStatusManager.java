@@ -26,22 +26,24 @@ public class ClientRuneStatusManager {
     public static class RuneClientEntry {
         public final int entityId;
         public int brandTicks;
-        public int silenceTicks;
-        public int overchargeTicks;
+        public int petrifyTicks;
+        public int deathTicks;
+        public int madnessTicks;
 
-        RuneClientEntry(int entityId, int brandTicks, int silenceTicks, int overchargeTicks) {
+        RuneClientEntry(int entityId, int brandTicks, int petrifyTicks, int deathTicks, int madnessTicks) {
             this.entityId = entityId;
             this.brandTicks = brandTicks;
-            this.silenceTicks = silenceTicks;
-            this.overchargeTicks = overchargeTicks;
+            this.petrifyTicks = petrifyTicks;
+            this.deathTicks = deathTicks;
+            this.madnessTicks = madnessTicks;
         }
     }
 
     public static void handleSync(RuneStatusSyncPayload p) {
-        if (p.brandTicks() <= 0 && p.silenceTicks() <= 0 && p.overchargeTicks() <= 0) {
+        if (p.brandTicks() <= 0 && p.petrifyTicks() <= 0 && p.deathTicks() <= 0 && p.madnessTicks() <= 0) {
             ENTRIES.remove(p.entityId());
         } else {
-            ENTRIES.put(p.entityId(), new RuneClientEntry(p.entityId(), p.brandTicks(), p.silenceTicks(), p.overchargeTicks()));
+            ENTRIES.put(p.entityId(), new RuneClientEntry(p.entityId(), p.brandTicks(), p.petrifyTicks(), p.deathTicks(), p.madnessTicks()));
         }
     }
 
@@ -60,18 +62,27 @@ public class ClientRuneStatusManager {
         while (it.hasNext()) {
             RuneClientEntry e = it.next().getValue();
             if (e.brandTicks > 0) e.brandTicks--;
-            if (e.silenceTicks > 0) e.silenceTicks--;
-            if (e.overchargeTicks > 0) e.overchargeTicks--;
+            if (e.petrifyTicks > 0) e.petrifyTicks--;
+            if (e.deathTicks > 0) e.deathTicks--;
+            if (e.madnessTicks > 0) e.madnessTicks--;
             Entity ent = mc.level.getEntity(e.entityId);
-            if ((e.brandTicks <= 0 && e.silenceTicks <= 0 && e.overchargeTicks <= 0)
+            if ((e.brandTicks <= 0 && e.petrifyTicks <= 0 && e.deathTicks <= 0 && e.madnessTicks <= 0)
                     || !(ent instanceof LivingEntity living) || !living.isAlive()) {
                 it.remove();
                 continue;
             }
-            if (e.brandTicks > 0 && tickCounter % 5 == 0) {
-                double a = (tickCounter * 0.65 + e.entityId) % (Math.PI * 2.0);
-                Vec3 sp = living.position().add(Math.cos(a) * 0.6, living.getBbHeight() + 0.35, Math.sin(a) * 0.6);
-                VfxEngine.spawnEmber(sp, new Vec3(0, 0.04, 0), 0.10f, 16, 0.24f, 0.96f, 0.68f);
+            if (e.deathTicks > 0 && tickCounter % 3 == 0) {
+                double a = (tickCounter * 0.8 + e.entityId) % (Math.PI * 2.0);
+                Vec3 sp = living.position().add(Math.cos(a) * 0.65, living.getBbHeight() + 0.5, Math.sin(a) * 0.65);
+                VfxEngine.spawnEmber(sp, new Vec3(0, 0.05, 0), 0.12f, 16, 1.00f, 0.14f, 0.28f);
+            } else if (e.madnessTicks > 0 && tickCounter % 4 == 0) {
+                double a = (tickCounter * 0.9 + e.entityId) % (Math.PI * 2.0);
+                Vec3 sp = living.position().add(Math.cos(a) * 0.55, living.getBbHeight() + 0.3, Math.sin(a) * 0.55);
+                VfxEngine.spawnEmber(sp, new Vec3(0, 0.05, 0), 0.11f, 15, 0.96f, 0.22f, 0.92f);
+            } else if (e.petrifyTicks > 0 && tickCounter % 5 == 0) {
+                double a = (tickCounter * 0.5 + e.entityId) % (Math.PI * 2.0);
+                Vec3 sp = living.position().add(Math.cos(a) * 0.7, living.getBbHeight() * 0.5, Math.sin(a) * 0.7);
+                VfxEngine.spawnEmber(sp, new Vec3(0, 0.03, 0), 0.10f, 16, 0.22f, 0.96f, 0.68f);
             }
         }
     }

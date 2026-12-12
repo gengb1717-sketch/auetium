@@ -7,6 +7,7 @@ import com.aetherium.arcana.registry.ModBlockEntities;
 import com.aetherium.arcana.registry.ModBlocks;
 import com.aetherium.arcana.registry.ModCreativeTabs;
 import com.aetherium.arcana.registry.ModDataComponents;
+import com.aetherium.arcana.registry.ModEntities;
 import com.aetherium.arcana.registry.ModItems;
 import com.aetherium.arcana.registry.ModMenus;
 import net.minecraft.resources.ResourceLocation;
@@ -28,11 +29,12 @@ public class AetheriumMod {
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);
         ModBlockEntities.register(modEventBus);
+        ModEntities.register(modEventBus);
         ModMenus.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
 
         modEventBus.addListener(ModNetwork::register);
-        LOGGER.info("Aetherium Arcana v0.16.0 initialized.");
+        LOGGER.info("Aetherium Arcana v0.16.1 initialized.");
     }
 
     public static ResourceLocation id(String path) {
