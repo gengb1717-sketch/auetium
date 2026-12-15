@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -24,17 +25,19 @@ import java.util.UUID;
  * Серверная система полной статуйной заморозки существ во льду:
  * - Отключает ИИ мобов (setNoAi(true)) с сохранением исходного состояния
  * - Жёстко фиксирует координаты, скорость, повороты головы и тела каждый тик
- * - Синхронизирует точные углы и таймер клиентам для 3D-глыбы и блокировки клиентского рендера
+ * - Поддерживает управляемое смещение глыбы (Ледяной Пьедестал / Ледяной Боулинг)
+ * - Защита от урона от падения для мага после Пьедестала и Инеевого Моста
  */
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class FreezeManager {
 
     private static final Map<UUID, FrozenEntry> FROZEN = new HashMap<>();
+    private static final Map<UUID, Integer> ICE_FALL_SAFE = new HashMap<>();
 
     private static class FrozenEntry {
         final ServerLevel level;
         final LivingEntity entity;
-        final double x, y, z;
+        double x, y, z;
         final float yRot, xRot, yHeadRot, yBodyRot;
         final boolean prevNoAi;
         int remainingTicks;
@@ -56,6 +59,24 @@ public class FreezeManager {
 
     public static boolean isFrozen(LivingEntity entity) {
         return FROZEN.containsKey(entity.getUUID());
+    }
+
+    public static void grantFallProtection(LivingEntity entity, int ticks) {
+        if (ticks > 0) {
+            ICE_FALL_SAFE.merge(entity.getUUID(), ticks, Math::max);
+        }
+    }
+
+    public static void moveFrozenAnchor(LivingEntity entity, double nx, double ny, double nz) {
+        FrozenEntry entry = FROZEN.get(entity.getUUID());
+        if (entry != null) {
+            entry.x = nx;
+            entry.y = ny;
+            entry.z = nz;
+            entity.setPos(nx, ny, nz);
+            entity.fallDistance = 0.0f;
+            entity.hurtMarked = true;
+        }
     }
 
     public static void freezeEntity(ServerLevel level, LivingEntity entity, int durationTicks) {
@@ -112,7 +133,25 @@ public class FreezeManager {
     }
 
     @SubscribeEvent
+    public static void onLivingFall(LivingFallEvent event) {
+        if (ICE_FALL_SAFE.containsKey(event.getEntity().getUUID())) {
+            event.setDamageMultiplier(0.0f);
+            event.setDistance(0.0f);
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        if (!ICE_FALL_SAFE.isEmpty()) {
+            Iterator<Map.Entry<UUID, Integer>> fit = ICE_FALL_SAFE.entrySet().iterator();
+            while (fit.hasNext()) {
+                Map.Entry<UUID, Integer> e = fit.next();
+                int left = e.getValue() - 1;
+                if (left <= 0) fit.remove();
+                else e.setValue(left);
+            }
+        }
+
         if (FROZEN.isEmpty()) return;
         Iterator<Map.Entry<UUID, FrozenEntry>> it = FROZEN.entrySet().iterator();
         while (it.hasNext()) {
@@ -132,7 +171,6 @@ public class FreezeManager {
                 continue;
             }
 
-            // Жёстко блокируем позицию, импульс и абсолютно все углы тела и головы
             entity.setDeltaMovement(Vec3.ZERO);
             entity.fallDistance = 0.0f;
             if (entity.distanceToSqr(entry.x, entry.y, entry.z) > 1e-4) {
@@ -158,6 +196,7 @@ public class FreezeManager {
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         LivingEntity entity = event.getEntity();
+        ICE_FALL_SAFE.remove(entity.getUUID());
         if (FROZEN.containsKey(entity.getUUID())) {
             unfreezeEntity(entity, true);
         }

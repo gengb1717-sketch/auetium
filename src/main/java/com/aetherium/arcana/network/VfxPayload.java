@@ -185,6 +185,14 @@ public record VfxPayload(
     public static final int TYPE_RUNE_DEATH_STRIKE = 144;
     public static final int TYPE_RUNE_MIRROR_FOLLOW = 145;
 
+    // Ice School v0.17.0 Overhaul VFX
+    public static final int TYPE_ICE_BREATH = 146;
+    public static final int TYPE_ICE_BOWLING_START = 147;
+    public static final int TYPE_ICE_BOWLING_UPDATE = 148;
+    public static final int TYPE_ICE_DOMINO_VEIN = 149;
+    public static final int TYPE_ICE_BRIDGE = 150;
+    public static final int TYPE_ICE_HALBERD_SWEEP = 151;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

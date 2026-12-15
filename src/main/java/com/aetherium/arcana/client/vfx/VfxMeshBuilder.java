@@ -121,49 +121,417 @@ public final class VfxMeshBuilder {
     }
 
     /**
-     * Процедурный 3D гранёный ледяной кристалл / глыба / обелиск (с заострённой вершиной и фасетками).
+     * Скульптурный 3D гранёный кристалл льда (v0.17.0):
+     * - Двухслойный объём: плотное тёмно-сапфировое внутреннее ядро + внешняя асимметричная хрустальная оболочка
+     * - Природный неравномерный профиль граней + скошенная вершина (больше никаких «пластиковых конусов»!)
+     * - Резкий светотеневой контраст граней (0.44..1.05) для кристальной чёткости
      */
     public static void drawCrystalPrism(PoseStack poseStack, Vec3 base, float radiusBottom, float radiusMid,
                                         float height, int sides, float yawRad, float tiltX, float tiltZ,
                                         float r, float g, float b, float a) {
+        if (height <= 0.02f || a <= 0.01f) return;
+        int n = Math.max(5, sides);
         Matrix4f mat = poseStack.last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        float midH = height * 0.68f;
-        Vec3 apex = base.add(tiltX * height, height, tiltZ * height);
+        appendFacetedCrystal(bb, mat, base, radiusBottom * 0.56f, radiusMid * 0.52f, height * 0.80f,
+                n, yawRad + 0.35f, tiltX, tiltZ,
+                r * 0.22f, g * 0.44f, Math.min(1f, b * 0.85f), Math.min(1f, a * 0.96f), true);
+
+        appendFacetedCrystal(bb, mat, base, radiusBottom, radiusMid, height,
+                n, yawRad, tiltX, tiltZ, r, g, b, a, false);
+
+        flush(bb);
+    }
+
+    private static void appendFacetedCrystal(BufferBuilder bb, Matrix4f mat, Vec3 base,
+                                             float radiusBottom, float radiusMid, float height,
+                                             int sides, float yawRad, float tiltX, float tiltZ,
+                                             float r, float g, float b, float a, boolean isCore) {
+        float apexSkewX = (float) Math.cos(yawRad * 1.7f) * radiusMid * 0.22f;
+        float apexSkewZ = (float) Math.sin(yawRad * 1.7f) * radiusMid * 0.22f;
+        Vec3 apex = base.add(tiltX * height + apexSkewX, height, tiltZ * height + apexSkewZ);
+
+        float lightX = 0.62f;
+        float lightZ = 0.78f;
 
         for (int i = 0; i < sides; i++) {
             float a0 = yawRad + (float) (2.0 * Math.PI * i / sides);
             float a1 = yawRad + (float) (2.0 * Math.PI * (i + 1) / sides);
+            float midAng = (a0 + a1) * 0.5f;
 
-            // Лёгкий контраст граней для настоящего кристаллического объёма
-            float facetShade = 0.78f + 0.22f * ((i % 2 == 0) ? 1.0f : 0.35f);
+            float asym0 = 0.84f + 0.28f * (float) Math.sin(i * 2.35 + yawRad * 1.3);
+            float asym1 = 0.84f + 0.28f * (float) Math.sin(((i + 1) % sides) * 2.35 + yawRad * 1.3);
+            float shoulder0 = height * (0.58f + 0.14f * (float) Math.cos(i * 1.9 + yawRad));
+            float shoulder1 = height * (0.58f + 0.14f * (float) Math.cos(((i + 1) % sides) * 1.9 + yawRad));
+
+            float nDotL = (float) (Math.cos(midAng) * lightX + Math.sin(midAng) * lightZ);
+            float facetShade = isCore
+                    ? (0.58f + 0.28f * (0.5f + 0.5f * nDotL))
+                    : (0.44f + 0.62f * (0.5f + 0.5f * nDotL));
+            if (!isCore && (i % 2 == 0)) facetShade = Math.min(1.08f, facetShade * 1.09f);
+
             float fr = Math.min(1f, r * facetShade);
             float fg = Math.min(1f, g * facetShade);
-            float fb = Math.min(1f, b * facetShade);
+            float fb = Math.min(1f, b * Math.max(0.68f, facetShade));
 
-            Vec3 b0 = base.add(Math.cos(a0) * radiusBottom, 0, Math.sin(a0) * radiusBottom);
-            Vec3 b1 = base.add(Math.cos(a1) * radiusBottom, 0, Math.sin(a1) * radiusBottom);
-            Vec3 m0 = base.add(tiltX * midH + Math.cos(a0) * radiusMid, midH, tiltZ * midH + Math.sin(a0) * radiusMid);
-            Vec3 m1 = base.add(tiltX * midH + Math.cos(a1) * radiusMid, midH, tiltZ * midH + Math.sin(a1) * radiusMid);
+            float rB0 = radiusBottom * asym0;
+            float rB1 = radiusBottom * asym1;
+            float rM0 = radiusMid * asym0;
+            float rM1 = radiusMid * asym1;
 
-            // Нижняя секция кристалла
-            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(0f, 0f).setColor(fr, fg, fb, a);
-            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, 0f).setColor(fr, fg, fb, a);
-            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.7f).setColor(fr, fg, fb, a);
-            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.7f).setColor(fr, fg, fb, a);
+            Vec3 b0 = base.add(Math.cos(a0) * rB0, 0, Math.sin(a0) * rB0);
+            Vec3 b1 = base.add(Math.cos(a1) * rB1, 0, Math.sin(a1) * rB1);
+            Vec3 m0 = base.add(tiltX * shoulder0 + Math.cos(a0) * rM0, shoulder0, tiltZ * shoulder0 + Math.sin(a0) * rM0);
+            Vec3 m1 = base.add(tiltX * shoulder1 + Math.cos(a1) * rM1, shoulder1, tiltZ * shoulder1 + Math.sin(a1) * rM1);
 
-            // Верхний заострённый шпиль (схлопываем в острие как вырожденный квад)
-            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.7f).setColor(fr, fg, fb, a);
-            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.7f).setColor(fr, fg, fb, a);
-            bb.addVertex(mat, (float) apex.x, (float) apex.y, (float) apex.z).setUv(0.5f, 1.0f).setColor(1.0f, 1.0f, 1.0f, a);
-            bb.addVertex(mat, (float) apex.x, (float) apex.y, (float) apex.z).setUv(0.5f, 1.0f).setColor(1.0f, 1.0f, 1.0f, a);
+            float baseShade = isCore ? 0.72f : 0.62f;
+            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(0f, 0f).setColor(fr * baseShade, fg * baseShade, fb * 0.85f, a);
+            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, 0f).setColor(fr * baseShade, fg * baseShade, fb * 0.85f, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.66f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.66f).setColor(fr, fg, fb, a);
+
+            float tipR = isCore ? fr : Math.min(1f, fr * 0.45f + 0.58f);
+            float tipG = isCore ? fg : Math.min(1f, fg * 0.45f + 0.62f);
+            float tipB = isCore ? fb : 1.0f;
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.66f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.66f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) apex.x, (float) apex.y, (float) apex.z).setUv(0.5f, 1.0f).setColor(tipR, tipG, tipB, a);
+            bb.addVertex(mat, (float) apex.x, (float) apex.y, (float) apex.z).setUv(0.5f, 1.0f).setColor(tipR, tipG, tipB, a);
+        }
+    }
+
+    /**
+     * Природный асимметричный кластер из главного массивного кристалла + 2..5 побочных кристаллов
+     * разной высоты, толщины и наклона (18°..38°).
+     */
+    public static void drawIceCluster(PoseStack poseStack, Vec3 base, float scale, float heightScale,
+                                      float yawRad, float leanX, float leanZ, int subCount,
+                                      float r, float g, float b, float a) {
+        if (scale <= 0.02f || heightScale <= 0.02f || a <= 0.01f) return;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        float mainH = 2.65f * heightScale;
+        float mainRB = 0.56f * scale;
+        float mainRM = 0.44f * scale;
+        appendFacetedCrystal(bb, mat, base, mainRB * 0.55f, mainRM * 0.52f, mainH * 0.80f,
+                6, yawRad + 0.35f, leanX, leanZ, r * 0.22f, g * 0.45f, Math.min(1f, b * 0.85f), Math.min(1f, a * 0.96f), true);
+        appendFacetedCrystal(bb, mat, base, mainRB, mainRM, mainH,
+                6, yawRad, leanX, leanZ, r, g, b, a, false);
+
+        int subs = Math.max(2, Math.min(5, subCount));
+        for (int i = 0; i < subs; i++) {
+            float ang = yawRad + 0.45f + (float) (i * (Math.PI * 2.0 / subs)) + (i % 2 == 0 ? 0.24f : -0.18f);
+            float hFrac = 0.36f + 0.24f * ((i * 3 + 1) % 4) / 3.0f;
+            float rFrac = 0.44f + 0.16f * ((i + 1) % 3) / 2.0f;
+            float spread = 0.34f * scale;
+            float subTilt = 0.28f + 0.18f * (i % 3);
+
+            Vec3 subBase = base.add(Math.cos(ang) * spread, -0.04, Math.sin(ang) * spread);
+            float sx = leanX * 0.55f + (float) Math.cos(ang) * subTilt;
+            float sz = leanZ * 0.55f + (float) Math.sin(ang) * subTilt;
+            float sh = mainH * hFrac;
+            float srb = mainRB * rFrac;
+            float srm = mainRM * rFrac * 0.88f;
+
+            appendFacetedCrystal(bb, mat, subBase, srb * 0.55f, srm * 0.50f, sh * 0.78f,
+                    5, ang + 0.4f, sx, sz, r * 0.20f, g * 0.42f, Math.min(1f, b * 0.84f), Math.min(1f, a * 0.92f), true);
+            appendFacetedCrystal(bb, mat, subBase, srb, srm, sh,
+                    5, ang, sx, sz, Math.min(1f, r + 0.12f), Math.min(1f, g + 0.04f), b, a * 0.95f, false);
+        }
+
+        flush(bb);
+    }
+
+    /**
+     * Парящая 3D-шестигранная хрустальная плита с толстым скошенным бортом и кристальным килем снизу.
+     */
+    public static void drawHexIceTile(PoseStack poseStack, Vec3 center, float radius, float thickness,
+                                      float yawRad, float icicleLen, float r, float g, float b, float a) {
+        if (radius <= 0.05f || a <= 0.01f) return;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        int sides = 6;
+        float topY = (float) center.y;
+        float botY = topY - thickness;
+        float rBot = radius * 0.82f;
+
+        for (int i = 0; i < sides; i++) {
+            float a0 = yawRad + (float) (2.0 * Math.PI * i / sides);
+            float a1 = yawRad + (float) (2.0 * Math.PI * (i + 1) / sides);
+            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+            float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+
+            float t0x = (float) center.x + c0 * radius, t0z = (float) center.z + s0 * radius;
+            float t1x = (float) center.x + c1 * radius, t1z = (float) center.z + s1 * radius;
+            float b0x = (float) center.x + c0 * rBot,   b0z = (float) center.z + s0 * rBot;
+            float b1x = (float) center.x + c1 * rBot,   b1z = (float) center.z + s1 * rBot;
+
+            float topShade = 0.88f + 0.12f * (i % 2);
+            bb.addVertex(mat, (float) center.x, topY, (float) center.z).setUv(0.5f, 0.5f).setColor(Math.min(1f, r * 1.15f), Math.min(1f, g * 1.05f), 1.0f, a);
+            bb.addVertex(mat, t0x, topY, t0z).setUv(0f, 1f).setColor(r * topShade, g * topShade, b, a);
+            bb.addVertex(mat, t1x, topY, t1z).setUv(1f, 1f).setColor(r * topShade, g * topShade, b, a);
+            bb.addVertex(mat, (float) center.x, topY, (float) center.z).setUv(0.5f, 0.5f).setColor(Math.min(1f, r * 1.15f), Math.min(1f, g * 1.05f), 1.0f, a);
+
+            float sideShade = 0.52f + 0.42f * (0.5f + 0.5f * (c0 * 0.65f + s0 * 0.75f));
+            bb.addVertex(mat, b0x, botY, b0z).setUv(0f, 0f).setColor(r * sideShade * 0.55f, g * sideShade * 0.72f, b * 0.90f, a);
+            bb.addVertex(mat, b1x, botY, b1z).setUv(1f, 0f).setColor(r * sideShade * 0.55f, g * sideShade * 0.72f, b * 0.90f, a);
+            bb.addVertex(mat, t1x, topY, t1z).setUv(1f, 1f).setColor(r * sideShade, g * sideShade, b, a);
+            bb.addVertex(mat, t0x, topY, t0z).setUv(0f, 1f).setColor(r * sideShade, g * sideShade, b, a);
+
+            if (icicleLen > 0.05f) {
+                float tipY = botY - icicleLen;
+                bb.addVertex(mat, b0x, botY, b0z).setUv(0f, 0.35f).setColor(r * 0.40f, g * 0.62f, b * 0.92f, a * 0.92f);
+                bb.addVertex(mat, b1x, botY, b1z).setUv(1f, 0.35f).setColor(r * 0.40f, g * 0.62f, b * 0.92f, a * 0.92f);
+                bb.addVertex(mat, (float) center.x, tipY, (float) center.z).setUv(0.5f, 1.0f).setColor(0.82f, 0.97f, 1.0f, a);
+                bb.addVertex(mat, (float) center.x, tipY, (float) center.z).setUv(0.5f, 1.0f).setColor(0.82f, 0.97f, 1.0f, a);
+            }
         }
         flush(bb);
     }
 
     /**
-     * Вытянутое гранёное 3D ледяное копьё, ориентированное вдоль направления полёта.
+     * Скульптурная гигантская 3D-Ледяная Секира / Алебарда для размаха «Хрустальной Секиры» на 180°.
+     */
+    public static void drawFrostHalberd(PoseStack poseStack, Vec3 pivot, Vec3 handleDir, Vec3 bladeSideDir,
+                                        float length, float bladeScale, float r, float g, float b, float a) {
+        Vec3 fwd = handleDir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : handleDir.normalize();
+        Vec3 side = bladeSideDir.lengthSqr() < 1e-6 ? fwd.cross(new Vec3(0, 1, 0)).normalize() : bladeSideDir.normalize();
+        Vec3 up = side.cross(fwd).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        Vec3 shaftStart = pivot.add(fwd.scale(0.35));
+        Vec3 shaftEnd = pivot.add(fwd.scale(length));
+        float shR = 0.085f * bladeScale;
+        Vec3[] dirs = {side, up, side.scale(-1), up.scale(-1)};
+        for (int i = 0; i < 4; i++) {
+            Vec3 d0 = dirs[i].scale(shR);
+            Vec3 d1 = dirs[(i + 1) % 4].scale(shR);
+            float sh = (i % 2 == 0) ? 0.58f : 0.92f;
+            Vec3 s0 = shaftStart.add(d0), s1 = shaftStart.add(d1);
+            Vec3 e0 = shaftEnd.add(d0),   e1 = shaftEnd.add(d1);
+            bb.addVertex(mat, (float) s0.x, (float) s0.y, (float) s0.z).setUv(0f, 0f).setColor(r * sh * 0.5f, g * sh * 0.7f, b, a);
+            bb.addVertex(mat, (float) s1.x, (float) s1.y, (float) s1.z).setUv(1f, 0f).setColor(r * sh * 0.5f, g * sh * 0.7f, b, a);
+            bb.addVertex(mat, (float) e1.x, (float) e1.y, (float) e1.z).setUv(1f, 1f).setColor(r * sh, g * sh, b, a);
+            bb.addVertex(mat, (float) e0.x, (float) e0.y, (float) e0.z).setUv(0f, 1f).setColor(r * sh, g * sh, b, a);
+        }
+
+        Vec3 spearTip = shaftEnd.add(fwd.scale(1.15f * bladeScale));
+        for (int i = 0; i < 4; i++) {
+            Vec3 d0 = dirs[i].scale(shR * 1.65f);
+            Vec3 d1 = dirs[(i + 1) % 4].scale(shR * 1.65f);
+            Vec3 c0 = shaftEnd.add(d0), c1 = shaftEnd.add(d1);
+            float sh = (i % 2 == 0) ? 0.65f : 1.0f;
+            bb.addVertex(mat, (float) c0.x, (float) c0.y, (float) c0.z).setUv(0f, 0.3f).setColor(r * sh, g * sh, b, a);
+            bb.addVertex(mat, (float) c1.x, (float) c1.y, (float) c1.z).setUv(1f, 0.3f).setColor(r * sh, g * sh, b, a);
+            bb.addVertex(mat, (float) spearTip.x, (float) spearTip.y, (float) spearTip.z).setUv(0.5f, 1f).setColor(1f, 1f, 1f, a);
+            bb.addVertex(mat, (float) spearTip.x, (float) spearTip.y, (float) spearTip.z).setUv(0.5f, 1f).setColor(1f, 1f, 1f, a);
+        }
+
+        Vec3 bladeAnchor = pivot.add(fwd.scale(length - 0.55f * bladeScale));
+        int segs = 7;
+        float bladeThick = 0.14f * bladeScale;
+        for (int i = 0; i < segs; i++) {
+            float u0 = (float) i / segs;
+            float u1 = (float) (i + 1) / segs;
+            float ang0 = (u0 - 0.5f) * 2.1f;
+            float ang1 = (u1 - 0.5f) * 2.1f;
+
+            float reach0 = (0.75f + 0.92f * (float) Math.sin(u0 * Math.PI)) * bladeScale;
+            float reach1 = (0.75f + 0.92f * (float) Math.sin(u1 * Math.PI)) * bladeScale;
+            float fwd0 = (float) Math.sin(ang0) * 1.15f * bladeScale;
+            float fwd1 = (float) Math.sin(ang1) * 1.15f * bladeScale;
+
+            Vec3 spine0 = bladeAnchor.add(fwd.scale(fwd0 * 0.55)).add(side.scale(0.18 * bladeScale));
+            Vec3 spine1 = bladeAnchor.add(fwd.scale(fwd1 * 0.55)).add(side.scale(0.18 * bladeScale));
+            Vec3 edge0  = bladeAnchor.add(fwd.scale(fwd0)).add(side.scale(reach0));
+            Vec3 edge1  = bladeAnchor.add(fwd.scale(fwd1)).add(side.scale(reach1));
+
+            Vec3 sp0Top = spine0.add(up.scale(bladeThick));
+            Vec3 sp1Top = spine1.add(up.scale(bladeThick));
+            Vec3 sp0Bot = spine0.subtract(up.scale(bladeThick));
+            Vec3 sp1Bot = spine1.subtract(up.scale(bladeThick));
+
+            bb.addVertex(mat, (float) sp0Top.x, (float) sp0Top.y, (float) sp0Top.z).setUv(0f, u0).setColor(r * 0.42f, g * 0.72f, b, a);
+            bb.addVertex(mat, (float) edge0.x,  (float) edge0.y,  (float) edge0.z).setUv(1f, u0).setColor(0.92f, 0.99f, 1.0f, a);
+            bb.addVertex(mat, (float) edge1.x,  (float) edge1.y,  (float) edge1.z).setUv(1f, u1).setColor(0.92f, 0.99f, 1.0f, a);
+            bb.addVertex(mat, (float) sp1Top.x, (float) sp1Top.y, (float) sp1Top.z).setUv(0f, u1).setColor(r * 0.42f, g * 0.72f, b, a);
+
+            bb.addVertex(mat, (float) sp0Bot.x, (float) sp0Bot.y, (float) sp0Bot.z).setUv(0f, u0).setColor(r * 0.25f, g * 0.50f, b * 0.92f, a);
+            bb.addVertex(mat, (float) sp1Bot.x, (float) sp1Bot.y, (float) sp1Bot.z).setUv(0f, u1).setColor(r * 0.25f, g * 0.50f, b * 0.92f, a);
+            bb.addVertex(mat, (float) edge1.x,  (float) edge1.y,  (float) edge1.z).setUv(1f, u1).setColor(0.86f, 0.98f, 1.0f, a);
+            bb.addVertex(mat, (float) edge0.x,  (float) edge0.y,  (float) edge0.z).setUv(1f, u0).setColor(0.86f, 0.98f, 1.0f, a);
+        }
+
+        Vec3 backTip = bladeAnchor.subtract(side.scale(0.85f * bladeScale)).add(fwd.scale(0.18f * bladeScale));
+        Vec3 bTop = bladeAnchor.add(up.scale(bladeThick));
+        Vec3 bBot = bladeAnchor.subtract(up.scale(bladeThick));
+        Vec3 bFwd = bladeAnchor.add(fwd.scale(0.24f * bladeScale));
+        Vec3 bBack = bladeAnchor.subtract(fwd.scale(0.24f * bladeScale));
+        Vec3[] bRing = {bTop, bFwd, bBot, bBack};
+        for (int i = 0; i < 4; i++) {
+            Vec3 p0 = bRing[i], p1 = bRing[(i + 1) % 4];
+            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0.2f).setColor(r * 0.55f, g * 0.80f, b, a);
+            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.2f).setColor(r * 0.55f, g * 0.80f, b, a);
+            bb.addVertex(mat, (float) backTip.x, (float) backTip.y, (float) backTip.z).setUv(0.5f, 1f).setColor(1f, 1f, 1f, a);
+            bb.addVertex(mat, (float) backTip.x, (float) backTip.y, (float) backTip.z).setUv(0.5f, 1f).setColor(1f, 1f, 1f, a);
+        }
+
+        flush(bb);
+    }
+
+    /**
+     * Массивная гранёная 3D ледяная глыба-тюрьма для «Ледяного Боулинга».
+     */
+    public static void drawIceBoulderPrison(PoseStack poseStack, Vec3 center, float radius,
+                                            float rotY, float rotX, float r, float g, float b, float a) {
+        if (radius <= 0.05f || a <= 0.01f) return;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        float cosY = (float) Math.cos(rotY), sinY = (float) Math.sin(rotY);
+        float cosX = (float) Math.cos(rotX), sinX = (float) Math.sin(rotX);
+
+        int sides = 6;
+        for (int layer = 0; layer < 2; layer++) {
+            boolean isCore = (layer == 0);
+            float rad = isCore ? radius * 0.62f : radius;
+            float h = rad * 1.18f;
+            float lr = isCore ? r * 0.22f : r;
+            float lg = isCore ? g * 0.45f : g;
+            float lb = isCore ? Math.min(1f, b * 0.88f) : b;
+            float la = isCore ? Math.min(1f, a * 0.96f) : a * 0.86f;
+
+            Vec3 top = center.add(rotateVec(new Vec3(0, h, 0), cosY, sinY, cosX, sinX));
+            Vec3 bot = center.add(rotateVec(new Vec3(0, -h, 0), cosY, sinY, cosX, sinX));
+
+            for (int i = 0; i < sides; i++) {
+                double a0 = (2.0 * Math.PI * i) / sides + (isCore ? 0.4 : 0.0);
+                double a1 = (2.0 * Math.PI * (i + 1)) / sides + (isCore ? 0.4 : 0.0);
+                float asym0 = 0.86f + 0.26f * (float) Math.sin(i * 2.1);
+                float asym1 = 0.86f + 0.26f * (float) Math.sin(((i + 1) % sides) * 2.1);
+
+                Vec3 m0 = center.add(rotateVec(new Vec3(Math.cos(a0) * rad * asym0, 0.14 * rad * ((i % 2 == 0) ? 1 : -1), Math.sin(a0) * rad * asym0), cosY, sinY, cosX, sinX));
+                Vec3 m1 = center.add(rotateVec(new Vec3(Math.cos(a1) * rad * asym1, 0.14 * rad * (((i + 1) % 2 == 0) ? 1 : -1), Math.sin(a1) * rad * asym1), cosY, sinY, cosX, sinX));
+
+                float sh = isCore ? 0.72f : (0.52f + 0.48f * ((i % 2 == 0) ? 1.0f : 0.35f));
+                bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.5f).setColor(lr * sh, lg * sh, lb, la);
+                bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.5f).setColor(lr * sh, lg * sh, lb, la);
+                bb.addVertex(mat, (float) top.x, (float) top.y, (float) top.z).setUv(0.5f, 1.0f).setColor(isCore ? lr : 0.94f, isCore ? lg : 0.99f, 1f, la);
+                bb.addVertex(mat, (float) top.x, (float) top.y, (float) top.z).setUv(0.5f, 1.0f).setColor(isCore ? lr : 0.94f, isCore ? lg : 0.99f, 1f, la);
+
+                bb.addVertex(mat, (float) bot.x, (float) bot.y, (float) bot.z).setUv(0.5f, 0.0f).setColor(lr * 0.45f, lg * 0.62f, lb, la);
+                bb.addVertex(mat, (float) bot.x, (float) bot.y, (float) bot.z).setUv(0.5f, 0.0f).setColor(lr * 0.45f, lg * 0.62f, lb, la);
+                bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.5f).setColor(lr * sh * 0.85f, lg * sh * 0.85f, lb, la);
+                bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.5f).setColor(lr * sh * 0.85f, lg * sh * 0.85f, lb, la);
+            }
+        }
+        flush(bb);
+    }
+
+    /**
+     * Колоссальный 3D-Хрустальный Клинок для финала ульты «Абсолютный Ноль».
+     */
+    public static void drawGiantIceBlade(PoseStack poseStack, Vec3 tipPos, float totalHeight, float yawRad,
+                                         float r, float g, float b, float a) {
+        if (totalHeight <= 0.1f || a <= 0.01f) return;
+        Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 fwd = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+
+        float bladeLen = totalHeight * 0.74f;
+        float guardY = bladeLen;
+        float halfW = totalHeight * 0.095f;
+        float halfThick = totalHeight * 0.042f;
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int layer = 0; layer < 2; layer++) {
+            boolean isCore = (layer == 0);
+            float lw = isCore ? halfW * 0.52f : halfW;
+            float lt = isCore ? halfThick * 0.56f : halfThick;
+            float yTip = isCore ? totalHeight * 0.06f : 0.0f;
+            float yMid = bladeLen * 0.24f;
+
+            float lr = isCore ? r * 0.18f : r;
+            float lg = isCore ? g * 0.42f : g;
+            float lb = isCore ? Math.min(1f, b * 0.86f) : b;
+            float la = isCore ? Math.min(1f, a * 0.98f) : a * 0.90f;
+
+            Vec3 pTip = tipPos.add(0, yTip, 0);
+            Vec3[] ringMid = {
+                    tipPos.add(right.scale(lw * 0.86)).add(0, yMid, 0),
+                    tipPos.add(fwd.scale(lt)).add(0, yMid, 0),
+                    tipPos.add(right.scale(-lw * 0.86)).add(0, yMid, 0),
+                    tipPos.add(fwd.scale(-lt)).add(0, yMid, 0)
+            };
+            Vec3[] ringTop = {
+                    tipPos.add(right.scale(lw)).add(0, guardY, 0),
+                    tipPos.add(fwd.scale(lt * 1.15)).add(0, guardY, 0),
+                    tipPos.add(right.scale(-lw)).add(0, guardY, 0),
+                    tipPos.add(fwd.scale(-lt * 1.15)).add(0, guardY, 0)
+            };
+
+            for (int i = 0; i < 4; i++) {
+                int j = (i + 1) % 4;
+                float sh = isCore ? 0.72f : ((i == 0 || i == 1) ? 1.02f : 0.52f);
+                bb.addVertex(mat, (float) ringMid[i].x, (float) ringMid[i].y, (float) ringMid[i].z).setUv(0f, 0.25f).setColor(lr * sh, lg * sh, lb, la);
+                bb.addVertex(mat, (float) ringMid[j].x, (float) ringMid[j].y, (float) ringMid[j].z).setUv(1f, 0.25f).setColor(lr * sh, lg * sh, lb, la);
+                bb.addVertex(mat, (float) ringTop[j].x, (float) ringTop[j].y, (float) ringTop[j].z).setUv(1f, 0.95f).setColor(lr * sh * 0.88f, lg * sh * 0.92f, lb, la);
+                bb.addVertex(mat, (float) ringTop[i].x, (float) ringTop[i].y, (float) ringTop[i].z).setUv(0f, 0.95f).setColor(lr * sh * 0.88f, lg * sh * 0.92f, lb, la);
+
+                bb.addVertex(mat, (float) pTip.x, (float) pTip.y, (float) pTip.z).setUv(0.5f, 1.0f).setColor(isCore ? lr : 1f, isCore ? lg : 1f, 1f, la);
+                bb.addVertex(mat, (float) pTip.x, (float) pTip.y, (float) pTip.z).setUv(0.5f, 1.0f).setColor(isCore ? lr : 1f, isCore ? lg : 1f, 1f, la);
+                bb.addVertex(mat, (float) ringMid[j].x, (float) ringMid[j].y, (float) ringMid[j].z).setUv(1f, 0.25f).setColor(lr * sh, lg * sh, lb, la);
+                bb.addVertex(mat, (float) ringMid[i].x, (float) ringMid[i].y, (float) ringMid[i].z).setUv(0f, 0.25f).setColor(lr * sh, lg * sh, lb, la);
+            }
+        }
+
+        Vec3 guardCenter = tipPos.add(0, guardY, 0);
+        float wingSpan = totalHeight * 0.28f;
+        float wingH = totalHeight * 0.06f;
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 wTip = guardCenter.add(right.scale(sgn * wingSpan)).add(0, totalHeight * 0.055f, 0);
+            Vec3 gTop = guardCenter.add(0, wingH, 0);
+            Vec3 gBot = guardCenter.add(0, -wingH * 0.85, 0);
+            Vec3 gF = guardCenter.add(fwd.scale(halfThick * 1.45));
+            Vec3 gB = guardCenter.add(fwd.scale(-halfThick * 1.45));
+            Vec3[] gr = {gTop, gF, gBot, gB};
+            for (int i = 0; i < 4; i++) {
+                Vec3 p0 = gr[i], p1 = gr[(i + 1) % 4];
+                float sh = (i % 2 == 0) ? 0.98f : 0.56f;
+                bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0.2f).setColor(r * sh, g * sh, b, a);
+                bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.2f).setColor(r * sh, g * sh, b, a);
+                bb.addVertex(mat, (float) wTip.x, (float) wTip.y, (float) wTip.z).setUv(0.5f, 1.0f).setColor(0.95f, 0.99f, 1f, a);
+                bb.addVertex(mat, (float) wTip.x, (float) wTip.y, (float) wTip.z).setUv(0.5f, 1.0f).setColor(0.95f, 0.99f, 1f, a);
+            }
+        }
+
+        float hiltTopY = totalHeight * 0.93f;
+        float hiltR = totalHeight * 0.028f;
+        Vec3[] hAxes = {right, fwd, right.scale(-1), fwd.scale(-1)};
+        for (int i = 0; i < 4; i++) {
+            Vec3 d0 = hAxes[i].scale(hiltR), d1 = hAxes[(i + 1) % 4].scale(hiltR);
+            Vec3 b0 = guardCenter.add(d0), b1 = guardCenter.add(d1);
+            Vec3 t0 = tipPos.add(0, hiltTopY, 0).add(d0), t1 = tipPos.add(0, hiltTopY, 0).add(d1);
+            float sh = (i % 2 == 0) ? 0.52f : 0.86f;
+            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(0f, 0f).setColor(r * sh * 0.45f, g * sh * 0.65f, b, a);
+            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, 0f).setColor(r * sh * 0.45f, g * sh * 0.65f, b, a);
+            bb.addVertex(mat, (float) t1.x, (float) t1.y, (float) t1.z).setUv(1f, 1f).setColor(r * sh, g * sh, b, a);
+            bb.addVertex(mat, (float) t0.x, (float) t0.y, (float) t0.z).setUv(0f, 1f).setColor(r * sh, g * sh, b, a);
+        }
+        appendFacetedCrystal(bb, mat, tipPos.add(0, hiltTopY - 0.1f, 0),
+                hiltR * 2.2f, hiltR * 2.4f, totalHeight * 0.10f, 6, yawRad, 0, 0, 0.82f, 0.98f, 1.0f, a, false);
+
+        flush(bb);
+    }
+
+    /**
+     * Вытянутое гранёное 3D ледяное копьё с контрастными фасетками.
      */
     public static void drawIceLance(PoseStack poseStack, Vec3 center, Vec3 dir, float length, float radius,
                                     float rollRad, float r, float g, float b, float a) {
@@ -172,31 +540,32 @@ public final class VfxMeshBuilder {
         Vec3 uAxis = fwd.cross(ref).normalize();
         Vec3 vAxis = fwd.cross(uAxis).normalize();
 
-        Vec3 tip = center.add(fwd.scale(length * 0.65));
-        Vec3 tail = center.subtract(fwd.scale(length * 0.45));
-        Vec3 collar = center.add(fwd.scale(length * 0.10));
+        Vec3 tip = center.add(fwd.scale(length * 0.68));
+        Vec3 tail = center.subtract(fwd.scale(length * 0.44));
+        Vec3 collar = center.add(fwd.scale(length * 0.14));
 
-        int sides = 6;
+        int sides = 5;
         Matrix4f mat = poseStack.last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
         for (int i = 0; i < sides; i++) {
             double a0 = rollRad + (2.0 * Math.PI * i) / sides;
             double a1 = rollRad + (2.0 * Math.PI * (i + 1)) / sides;
+            float sh = (i % 2 == 0) ? 1.04f : 0.48f;
+            float fr = Math.min(1f, r * sh), fg = Math.min(1f, g * sh), fb = Math.min(1f, b * Math.max(0.72f, sh));
+
             Vec3 p0 = collar.add(uAxis.scale(Math.cos(a0) * radius)).add(vAxis.scale(Math.sin(a0) * radius));
             Vec3 p1 = collar.add(uAxis.scale(Math.cos(a1) * radius)).add(vAxis.scale(Math.sin(a1) * radius));
 
-            // Переднее острие
-            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0.4f).setColor(r, g, b, a);
-            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.4f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0.38f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.38f).setColor(fr, fg, fb, a);
             bb.addVertex(mat, (float) tip.x, (float) tip.y, (float) tip.z).setUv(0.5f, 1.0f).setColor(1f, 1f, 1f, a);
             bb.addVertex(mat, (float) tip.x, (float) tip.y, (float) tip.z).setUv(0.5f, 1.0f).setColor(1f, 1f, 1f, a);
 
-            // Задний хвост кристалла
-            bb.addVertex(mat, (float) tail.x, (float) tail.y, (float) tail.z).setUv(0.5f, 0.0f).setColor(r * 0.6f, g * 0.8f, b, a * 0.65f);
-            bb.addVertex(mat, (float) tail.x, (float) tail.y, (float) tail.z).setUv(0.5f, 0.0f).setColor(r * 0.6f, g * 0.8f, b, a * 0.65f);
-            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.4f).setColor(r, g, b, a);
-            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0.4f).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) tail.x, (float) tail.y, (float) tail.z).setUv(0.5f, 0.0f).setColor(fr * 0.35f, fg * 0.58f, fb, a * 0.78f);
+            bb.addVertex(mat, (float) tail.x, (float) tail.y, (float) tail.z).setUv(0.5f, 0.0f).setColor(fr * 0.35f, fg * 0.58f, fb, a * 0.78f);
+            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.38f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0.38f).setColor(fr, fg, fb, a);
         }
         flush(bb);
     }

@@ -51,6 +51,7 @@ public class SpellManager {
     }
     private static int nextCloudVfxId = 1;
     private static int nextStarVfxId = 1;
+    private static int nextIceVfxId = 1;
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
         Vec3 look = player.getLookAngle().normalize();
@@ -156,72 +157,107 @@ public class SpellManager {
                                 player.getId(), 200, 0, 1.0f));
             }
 
-            // ==================== ORIGINAL ICE SPELLS ====================
+            // ==================== ICE SCHOOL v0.17.0 (8 ORIGINAL MECHANICS) ====================
             case RICOCHET_SHARD -> {
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.5f);
-                level.playSound(null, player.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 0.9f, 1.4f);
-                ACTIVE.add(new RicochetShardTask(level, player.getUUID(), castOrigin, look.scale(1.55)));
+                level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.15f, 1.35f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.10f, 1.55f);
+                scheduleTask(new IceBreathTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_BREATH, castOrigin.x, castOrigin.y, castOrigin.z,
+                                player.getId(), 44, 0, 10.5f));
             }
             case FROST_BEACON -> {
-                Vec3 target = raycastGround(level, player, 16.0);
-                level.playSound(null, target.x, target.y, target.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.3f, 1.2f);
-                level.playSound(null, target.x, target.y, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9f, 1.45f);
-                ACTIVE.add(new FrostBeaconTask(level, player.getUUID(), target));
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_FROST_BEACON, target.x, target.y, target.z, 0, 120, 0, 1.0f));
+                boolean selfTower = player.isShiftKeyDown();
+                Vec3 base;
+                if (selfTower) {
+                    base = snapToSurface(level, player.position());
+                } else {
+                    Vec3 aim = snapToSurface(level, raycastGround(level, player, 18.0));
+                    LivingEntity snapEnemy = level.getEntitiesOfClass(LivingEntity.class,
+                                    new AABB(aim, aim).inflate(3.2, 3.0, 3.2),
+                                    e -> e.isAlive() && !e.getUUID().equals(player.getUUID()))
+                            .stream()
+                            .min(Comparator.comparingDouble(e -> e.distanceToSqr(aim)))
+                            .orElse(null);
+                    base = snapEnemy != null ? snapToSurface(level, snapEnemy.position()) : aim;
+                }
+                int dur = selfTower ? 110 : 85;
+                float height = selfTower ? 5.0f : 5.2f;
+                level.playSound(null, base.x, base.y + 1.0, base.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.45f, 0.72f);
+                level.playSound(null, base.x, base.y + 2.0, base.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.35f, 1.18f);
+                scheduleTask(new IcePedestalTask(level, player.getUUID(), base, height, dur, selfTower));
+                PacketDistributor.sendToPlayersNear(level, null, base.x, base.y, base.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_FROST_BEACON, base.x, base.y, base.z,
+                                selfTower ? 1.0 : 0.0, dur, height, 1.0f));
             }
             case GLACIAL_BASTION -> {
-                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 125, 1, false, true));
-                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 125, 0, false, true));
-                level.playSound(null, player.blockPosition(), SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.2f, 1.3f);
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.3f, 1.1f);
-                ACTIVE.add(new GlacialBastionTask(level, player.getUUID()));
-                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.0, player.getZ(), 96.0,
-                        new VfxPayload(VfxPayload.TYPE_GLACIAL_BASTION, player.getX(), player.getY() + 1.0, player.getZ(),
-                                player.getId(), 120, 0, 1.0f));
+                Vec3 flatDir = flatDirection(look);
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 75, 0, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 75, 0, false, true));
+                level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.25f, 0.85f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.40f, 1.05f);
+                scheduleTask(new FrostHalberdTask(level, player.getUUID(), player.position(), flatDir));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.0, player.getZ(), 112.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_HALBERD_SWEEP, player.getX(), player.getY() + 0.95, player.getZ(),
+                                flatDir.x, 16, flatDir.z, 5.4f));
             }
             case STALACTITE_HAIL -> {
-                Vec3 target = raycastGround(level, player, 22.0);
-                level.playSound(null, target.x, target.y + 6.0, target.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.4f, 0.8f);
-                level.playSound(null, target.x, target.y + 6.0, target.z, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.2f, 1.1f);
-                ACTIVE.add(new StalactiteHailTask(level, player.getUUID(), target));
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_STALACTITE_PORTAL, target.x, target.y + 8.2, target.z, 0, 56, 0, 5.2f));
+                Vec3 flatDir = flatDirection(look);
+                LivingEntity ballVictim = findEntityAlongLook(level, player, 10.5, 2.3);
+                Vec3 startPos = ballVictim != null
+                        ? ballVictim.position()
+                        : snapToSurface(level, player.position().add(flatDir.scale(2.2)));
+                int vfxId = nextIceVfxId++;
+                if (ballVictim != null) {
+                    FreezeManager.freezeEntity(level, ballVictim, 60);
+                    dealIceMagicDamage(level, player.getUUID(), ballVictim, 4.5f, 60, "stalactite_hail", 3);
+                }
+                level.playSound(null, startPos.x, startPos.y + 0.8, startPos.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.45f, 0.65f);
+                level.playSound(null, startPos.x, startPos.y + 0.8, startPos.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.80f, 1.35f);
+                scheduleTask(new IceBowlingTask(level, player.getUUID(), startPos, flatDir, ballVictim, vfxId));
+                PacketDistributor.sendToPlayersNear(level, null, startPos.x, startPos.y + 0.8, startPos.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_BOWLING_START, startPos.x, startPos.y, startPos.z,
+                                vfxId, 26, ballVictim != null ? 1.0 : 0.0, 1.25f));
             }
             case CRYO_TETHER -> {
-                Vec3 target = raycastGround(level, player, 18.0);
-                level.playSound(null, target.x, target.y, target.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.3f, 1.0f);
-                level.playSound(null, target.x, target.y, target.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.2f, 0.85f);
-                ACTIVE.add(new CryoTetherTask(level, player.getUUID(), target));
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_CRYO_ANCHOR, target.x, target.y, target.z, 0, 32, 0, 1.0f));
+                Vec3 flatDir = flatDirection(look);
+                double pitchSlope = Math.max(-0.34, Math.min(0.34, look.y));
+                Vec3 bridgeDir = new Vec3(flatDir.x, pitchSlope, flatDir.z).normalize();
+                Vec3 bridgeStart = player.position().add(flatDir.scale(1.6)).add(0, -0.05, 0);
+                FreezeManager.grantFallProtection(player, 160);
+                level.playSound(null, player.blockPosition(), SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.35f, 1.25f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.30f, 1.45f);
+                scheduleTask(new FrostBridgeTask(level, player.getUUID(), bridgeStart, bridgeDir));
+                PacketDistributor.sendToPlayersNear(level, null, bridgeStart.x, bridgeStart.y, bridgeStart.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_BRIDGE, bridgeStart.x, bridgeStart.y, bridgeStart.z,
+                                bridgeDir.x, bridgeDir.y, bridgeDir.z, 130.0f));
             }
             case SHATTER_RESONANCE -> {
                 Vec3 flatDir = flatDirection(look);
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.4f, 1.45f);
-                level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.55f);
-                ACTIVE.add(new ShatterResonanceTask(level, player.getUUID(), player.position().add(0, 0.8, 0), flatDir));
-                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 0.8, player.getZ(), 96.0,
-                        new VfxPayload(VfxPayload.TYPE_SHATTER_WAVE, player.getX(), player.getY() + 0.8, player.getZ(),
-                                flatDir.x, flatDir.y, flatDir.z, 1.0f));
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.45f, 1.42f);
+                level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.15f, 1.50f);
+                scheduleTask(new FrostDominoTask(level, player.getUUID(), player.position().add(0, 0.85, 0), flatDir));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 0.85, player.getZ(), 112.0,
+                        new VfxPayload(VfxPayload.TYPE_SHATTER_WAVE, player.getX(), player.getY() + 0.85, player.getZ(),
+                                flatDir.x, flatDir.y, flatDir.z, 1.15f));
             }
             case GLACIAL_RIFT -> {
                 Vec3 flatDir = flatDirection(look);
-                Vec3 start = player.position().add(flatDir.scale(2.0));
-                level.playSound(null, start.x, start.y, start.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.5f, 0.65f);
-                level.playSound(null, start.x, start.y, start.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.4f, 0.7f);
-                ACTIVE.add(new GlacialRiftTask(level, player.getUUID(), start, flatDir));
-                PacketDistributor.sendToPlayersNear(level, null, start.x, start.y, start.z, 112.0,
+                Vec3 start = snapToSurface(level, player.position().add(flatDir.scale(2.0)));
+                level.playSound(null, start.x, start.y, start.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.55f, 0.62f);
+                level.playSound(null, start.x, start.y, start.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.45f, 0.68f);
+                scheduleTask(new GlacialRiftTask(level, player.getUUID(), start, flatDir));
+                PacketDistributor.sendToPlayersNear(level, null, start.x, start.y, start.z, 128.0,
                         new VfxPayload(VfxPayload.TYPE_GLACIAL_RIFT, start.x, start.y, start.z,
-                                flatDir.x, flatDir.y, flatDir.z, 15.0f));
+                                flatDir.x, flatDir.y, flatDir.z, 16.0f));
             }
             case WINTERS_DOMAIN -> {
-                Vec3 center = player.position();
-                level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.6f, 0.7f);
-                level.playSound(null, center.x, center.y, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.6f, 0.8f);
-                ACTIVE.add(new WintersDomainTask(level, player.getUUID(), center));
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_WINTERS_DOMAIN, center.x, center.y, center.z, 0, 110, 0, 8.2f));
+                Vec3 center = snapToSurface(level, player.position());
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.65f, 0.72f);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.65f, 0.78f);
+                scheduleTask(new AbsoluteZeroTask(level, player.getUUID(), center));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 144.0,
+                        new VfxPayload(VfxPayload.TYPE_WINTERS_DOMAIN, center.x, center.y, center.z, 0, 112, 0, 9.5f));
             }
             // ==================== EPIC SLIME SPELLS ====================
             case STICKY_GLOB -> {
@@ -1878,420 +1914,222 @@ public class SpellManager {
     }
 
     // =========================================================================
-    // ORIGINAL ICE SPELL TASKS (9..16 — 8 COMPLETELY UNIQUE MECHANICS)
+    // ICE SCHOOL v0.17.0 TASKS (8 COMPLETELY ORIGINAL MECHANICS, ZERO VORTEXES!)
     // =========================================================================
 
-    // 9. ОСКОЛОК РИКОШЕТА (самонаводящиеся отскоки до 4 целей + отскок от стены)
-    private static class RicochetShardTask implements ActiveSpellInstance {
+    private static class IceBreathTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private Vec3 pos;
-        private Vec3 vel;
-        private final Set<UUID> hitEntities = new HashSet<>();
-        private int bouncesLeft = 4;
-        private int wallBounces = 1;
+        private final Map<UUID, Integer> chillStacks = new HashMap<>();
         private int age = 0;
+        private static final int DURATION = 44;
+        private static final double RANGE = 10.5;
 
-        RicochetShardTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 initialVel) {
+        IceBreathTask(ServerLevel level, UUID casterId) {
             this.level = level;
             this.casterId = casterId;
-            this.pos = start;
-            this.vel = initialVel;
         }
 
         @Override
         public boolean tick() {
             age++;
-            Vec3 next = pos.add(vel);
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster == null || !caster.isAlive() || caster.isRemoved()) return false;
 
-            // Проверяем столкновение с врагом на отрезке
-            List<LivingEntity> hits = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(0.75),
-                    e -> e.isAlive() && !e.getUUID().equals(casterId) && !hitEntities.contains(e.getUUID()));
+            Vec3 eye = caster.getEyePosition().add(0, -0.15, 0);
+            Vec3 look = caster.getLookAngle().normalize();
+            Vec3 coneEnd = eye.add(look.scale(RANGE));
+            AABB search = new AABB(eye, coneEnd).inflate(3.5);
 
-            if (!hits.isEmpty()) {
-                LivingEntity target = hits.get(0);
-                Vec3 hitPos = target.position().add(0, target.getBbHeight() * 0.55, 0);
-                hitEntities.add(target.getUUID());
-                bouncesLeft--;
-
-                // Рисуем стремительный кристаллический луч-след от предыдущей точки до цели
-                PacketDistributor.sendToPlayersNear(level, null, hitPos.x, hitPos.y, hitPos.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_ICE_BEAM_TETHER, pos.x, pos.y, pos.z, hitPos.x, hitPos.y, hitPos.z, 0.22f));
-                PacketDistributor.sendToPlayersNear(level, null, hitPos.x, hitPos.y, hitPos.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, hitPos.x, hitPos.y, hitPos.z, 0, 1, 0, 0.75f));
-
-                level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.AMETHYST_BLOCK_CHIME,
-                        SoundSource.PLAYERS, 1.1f, 1.25f + (4 - bouncesLeft) * 0.16f);
-                dealIceMagicDamage(level, casterId, target, 7.5f, 40, "ricochet_shard", 2);
-
-                if (bouncesLeft <= 0) return false;
-
-                // Ищем следующую ближайшую цель в радиусе 9 блоков для рикошета!
-                List<LivingEntity> nextTargets = level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(9.0),
-                        e -> e.isAlive() && !e.getUUID().equals(casterId) && !hitEntities.contains(e.getUUID()));
-                if (nextTargets.isEmpty()) return false;
-
-                LivingEntity nextTarget = nextTargets.stream()
-                        .min(Comparator.comparingDouble(e -> e.distanceToSqr(hitPos))).orElse(nextTargets.get(0));
-                Vec3 nextAim = nextTarget.position().add(0, nextTarget.getBbHeight() * 0.55, 0);
-                pos = hitPos;
-                vel = nextAim.subtract(hitPos).normalize().scale(1.85);
-                return true;
-            }
-
-            // Проверка отскока от стены
-            BlockHitResult blockHit = level.clip(new ClipContext(pos, next,
-                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
-            if (blockHit.getType() != HitResult.Type.MISS) {
-                Vec3 hitPos = blockHit.getLocation();
-                PacketDistributor.sendToPlayersNear(level, null, hitPos.x, hitPos.y, hitPos.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_ICE_BEAM_TETHER, pos.x, pos.y, pos.z, hitPos.x, hitPos.y, hitPos.z, 0.18f));
-                PacketDistributor.sendToPlayersNear(level, null, hitPos.x, hitPos.y, hitPos.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, hitPos.x, hitPos.y, hitPos.z, 0, 1, 0, 0.55f));
-                level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 0.9f, 1.7f);
-
-                if (wallBounces > 0) {
-                    wallBounces--;
-                    Vec3 n = Vec3.atLowerCornerOf(blockHit.getDirection().getNormal());
-                    vel = vel.subtract(n.scale(2.0 * vel.dot(n)));
-                    pos = hitPos.add(n.scale(0.15));
-                    return true;
-                }
-                return false;
-            }
-
-            // Рисуем короткий сегмент полёта осколка каждый тик
-            PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, 96.0,
-                    new VfxPayload(VfxPayload.TYPE_ICE_SPEAR_DART, pos.x, pos.y, pos.z, next.x, next.y, next.z, 0.7f));
-            pos = next;
-            return age < 32;
-        }
-    }
-
-    // 10. КРИО-МАЯК (парящая кристаллическая турель на 6 сек с ритмичными волнами заморозки)
-    private static class FrostBeaconTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private final Vec3 base;
-        private int age = 0;
-        private static final int DURATION = 120;
-
-        FrostBeaconTask(ServerLevel level, UUID casterId, Vec3 base) {
-            this.level = level;
-            this.casterId = casterId;
-            this.base = base;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            Vec3 crystalCore = base.add(0, 1.65, 0);
-            if (age % 24 == 6) {
-                level.playSound(null, crystalCore.x, crystalCore.y, crystalCore.z,
-                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.35f);
-                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(base, base).inflate(5.5, 4.0, 5.5),
-                        e -> e.isAlive() && !e.getUUID().equals(casterId));
-                for (LivingEntity t : targets) {
-                    double dist = t.position().distanceTo(base);
-                    if (dist <= 5.5) {
-                        Vec3 hitPos = t.position().add(0, t.getBbHeight() * 0.55, 0);
-                        dealIceMagicDamage(level, casterId, t, 3.8f, dist <= 4.6 ? 36 : 0, "frost_beacon", 0);
-                        t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 2, false, true));
-                        PacketDistributor.sendToPlayersNear(level, null, crystalCore.x, crystalCore.y, crystalCore.z, 96.0,
-                                new VfxPayload(VfxPayload.TYPE_ICE_BEAM_TETHER,
-                                        crystalCore.x, crystalCore.y, crystalCore.z,
-                                        hitPos.x, hitPos.y, hitPos.z, 0.16f));
-                    }
+            for (Projectile proj : level.getEntitiesOfClass(Projectile.class, search, Projectile::isAlive)) {
+                if (proj.getOwner() != null && proj.getOwner().getUUID().equals(casterId)) continue;
+                Vec3 toP = proj.position().subtract(eye);
+                double dist = toP.length();
+                if (dist > 0.4 && dist <= RANGE && toP.normalize().dot(look) >= 0.80) {
+                    Vec3 pp = proj.position();
+                    PacketDistributor.sendToPlayersNear(level, null, pp.x, pp.y, pp.z, 80.0,
+                            new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, pp.x, pp.y, pp.z, 0, 1, 0, 0.55f));
+                    level.playSound(null, pp.x, pp.y, pp.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.7f, 1.75f);
+                    proj.discard();
                 }
             }
-            if (age >= DURATION) {
-                level.playSound(null, crystalCore.x, crystalCore.y, crystalCore.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.9f, 1.2f);
-                PacketDistributor.sendToPlayersNear(level, null, crystalCore.x, crystalCore.y, crystalCore.z, 80.0,
-                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, crystalCore.x, crystalCore.y, crystalCore.z, 0, 1, 0, 1.1f));
-                return false;
-            }
-            return true;
-        }
-    }
 
-    // 11. ЛЕДЯНОЙ БАСТИОН (защитный щит + мгновенная контратака-заморозка нападающих)
-    private static class GlacialBastionTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private final Map<UUID, Integer> retaliationCd = new HashMap<>();
-        private int age = 0;
-        private int lastHurtStamp = -1;
-        private static final int DURATION = 120;
+            if (age % 4 == 1) {
+                if (age % 12 == 1) {
+                    level.playSound(null, caster.blockPosition(), SoundEvents.PLAYER_HURT_FREEZE,
+                            SoundSource.PLAYERS, 0.75f, 1.35f + (age / 120.0f));
+                }
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, search,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 center = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                    Vec3 toE = center.subtract(eye);
+                    double dist = toE.length();
+                    if (dist < 0.4 || dist > RANGE) continue;
+                    if (toE.normalize().dot(look) < 0.82) continue;
 
-        GlacialBastionTask(ServerLevel level, UUID casterId) {
-            this.level = level;
-            this.casterId = casterId;
-        }
+                    int stacks = chillStacks.merge(e.getUUID(), 1, Integer::sum);
+                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 36, 2, false, false));
+                    e.setTicksFrozen(Math.max(e.getTicksFrozen(), 140));
 
-        @Override
-        public boolean tick() {
-            age++;
-            ServerPlayer player = level.getServer().getPlayerList().getPlayer(casterId);
-            if (player == null || !player.isAlive()) return false;
-
-            // 1) Контратака по тому, кто только что ударил мага
-            LivingEntity attacker = player.getLastHurtByMob();
-            int stamp = player.getLastHurtByMobTimestamp();
-            if (attacker != null && stamp != lastHurtStamp && (player.tickCount - stamp) <= 2
-                    && attacker.isAlive() && !attacker.getUUID().equals(casterId)) {
-                lastHurtStamp = stamp;
-                triggerCounter(player, attacker);
-            }
-
-            // 2) Автоматическая ледяная защита от вплотную подбежавших врагов (радиус 2.6 бл.)
-            if (age % 5 == 0) {
-                Vec3 center = player.position().add(0, 0.9, 0);
-                for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(2.6),
-                        e -> e.isAlive() && !e.getUUID().equals(casterId) && !FreezeManager.isFrozen(e))) {
-                    int readyAt = retaliationCd.getOrDefault(near.getUUID(), 0);
-                    if (age >= readyAt) {
-                        triggerCounter(player, near);
+                    if (stacks == 3) {
+                        dealIceMagicDamage(level, casterId, e, 5.2f, 56, "ricochet_shard", 4);
+                        level.playSound(null, center.x, center.y, center.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.15f, 1.35f);
+                        PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 96.0,
+                                new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, center.x, center.y, center.z, 0, 1, 0, 1.15f));
+                    } else {
+                        dealIceMagicDamage(level, casterId, e, 2.6f, 0, "ricochet_shard", 1);
+                        if (!FreezeManager.isFrozen(e)) {
+                            e.setDeltaMovement(e.getDeltaMovement().scale(0.6).add(look.x * 0.16, 0.04, look.z * 0.16));
+                            e.hurtMarked = true;
+                        }
                     }
                 }
             }
             return age < DURATION;
         }
-
-        private void triggerCounter(ServerPlayer player, LivingEntity attacker) {
-            retaliationCd.put(attacker.getUUID(), age + 35);
-            Vec3 pPos = player.position().add(0, 1.0, 0);
-            Vec3 aPos = attacker.position().add(0, attacker.getBbHeight() * 0.5, 0);
-
-            Vec3 push = aPos.subtract(pPos);
-            Vec3 horiz = new Vec3(push.x, 0, push.z);
-            horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : horiz.normalize();
-            attacker.setDeltaMovement(horiz.x * 0.65, 0.25, horiz.z * 0.65);
-            attacker.hurtMarked = true;
-
-            dealIceMagicDamage(level, casterId, attacker, 7.5f, 60, "glacial_bastion", 5); // 3.0 сек полной заморозки!
-            level.playSound(null, aPos.x, aPos.y, aPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.35f);
-            PacketDistributor.sendToPlayersNear(level, null, aPos.x, aPos.y, aPos.z, 80.0,
-                    new VfxPayload(VfxPayload.TYPE_ICE_BEAM_TETHER, pPos.x, pPos.y, pPos.z, aPos.x, aPos.y, aPos.z, 0.20f));
-            PacketDistributor.sendToPlayersNear(level, null, aPos.x, aPos.y, aPos.z, 80.0,
-                    new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, aPos.x, aPos.y, aPos.z, 0, 1, 0, 0.95f));
-        }
     }
 
-    // 12. КАСКАД СТАЛАКТИТОВ (портал в небе -> 16 прицельных/площадных падений сталактитов)
-    private static class StalactiteHailTask implements ActiveSpellInstance {
+    private static class IcePedestalTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 center;
+        private final Vec3 base;
+        private final float height;
+        private final int duration;
+        private final boolean selfTower;
+        private final List<LivingEntity> liftedEnemies = new ArrayList<>();
         private int age = 0;
-        private final List<PendingDrop> drops = new ArrayList<>();
 
-        private record PendingDrop(Vec3 impactPos, int impactTick) {}
-
-        StalactiteHailTask(ServerLevel level, UUID casterId, Vec3 center) {
+        IcePedestalTask(ServerLevel level, UUID casterId, Vec3 base, float height, int duration, boolean selfTower) {
             this.level = level;
             this.casterId = casterId;
-            this.center = center;
+            this.base = base;
+            this.height = height;
+            this.duration = duration;
+            this.selfTower = selfTower;
         }
 
         @Override
         public boolean tick() {
             age++;
-            // Каждые 3 тика (16 раз с 4 по 49 тик) из портала срывается гигантский сталактит
-            if (age >= 4 && age <= 49 && (age - 4) % 3 == 0) {
-                double ang = level.random.nextDouble() * Math.PI * 2.0;
-                double rad = Math.sqrt(level.random.nextDouble()) * 4.8;
-                Vec3 raw = center.add(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
-                Vec3 impact = snapToSurface(level, raw);
-                Vec3 portalStart = center.add(Math.cos(ang) * rad * 0.75, 8.2, Math.sin(ang) * rad * 0.75);
+            double topY = base.y + height;
 
-                drops.add(new PendingDrop(impact, age + 6));
-                level.playSound(null, portalStart.x, portalStart.y, portalStart.z,
-                        SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 0.75f, 1.55f);
-                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y, impact.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_STALACTITE_DROP,
-                                portalStart.x, portalStart.y, portalStart.z,
-                                impact.x, impact.y, impact.z, 1.0f));
-            }
-
-            Iterator<PendingDrop> it = drops.iterator();
-            while (it.hasNext()) {
-                PendingDrop d = it.next();
-                if (age >= d.impactTick) {
-                    it.remove();
-                    level.playSound(null, d.impactPos.x, d.impactPos.y, d.impactPos.z,
-                            SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.85f, 1.3f);
-                    for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class,
-                            new AABB(d.impactPos, d.impactPos).inflate(1.9, 2.2, 1.9),
-                            e -> e.isAlive() && !e.getUUID().equals(casterId))) {
-                        dealIceMagicDamage(level, casterId, t, 6.5f, 40, "stalactite_hail", 0);
+            if (age == 1) {
+                if (selfTower) {
+                    ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+                    if (caster != null && caster.isAlive()) {
+                        FreezeManager.grantFallProtection(caster, duration + 90);
+                        caster.teleportTo(base.x, topY + 0.12, base.z);
+                        caster.setDeltaMovement(0, 0.26, 0);
+                        caster.fallDistance = 0.0f;
+                        caster.hurtMarked = true;
                     }
-                }
-            }
-            return age < 60;
-        }
-    }
-
-    // 13. ЛЕДЯНЫЕ ЦЕПИ (приковывание до 6 врагов -> насильная стяжка в центр -> заморозка кучей)
-    private static class CryoTetherTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private final Vec3 anchor;
-        private final List<LivingEntity> tethered = new ArrayList<>();
-        private int age = 0;
-
-        CryoTetherTask(ServerLevel level, UUID casterId, Vec3 anchor) {
-            this.level = level;
-            this.casterId = casterId;
-            this.anchor = anchor;
-
-            List<LivingEntity> found = level.getEntitiesOfClass(LivingEntity.class,
-                    new AABB(anchor, anchor).inflate(7.5, 4.5, 7.5),
-                    e -> e.isAlive() && !e.getUUID().equals(casterId));
-            found.sort(Comparator.comparingDouble(e -> e.distanceToSqr(anchor)));
-            for (int i = 0; i < Math.min(6, found.size()); i++) {
-                tethered.add(found.get(i));
-            }
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            Vec3 anchorTop = anchor.add(0, 1.1, 0);
-
-            if (age <= 12) {
-                for (LivingEntity target : tethered) {
-                    if (!target.isAlive()) continue;
-                    // Если цель была заморожена, временно отпускаем чтобы стянуть
-                    if (age == 1 && FreezeManager.isFrozen(target)) {
-                        FreezeManager.unfreezeEntity(target, false);
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(base, base).inflate(3.4, 3.0, 3.4),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                        Vec3 out = e.position().subtract(base);
+                        Vec3 h = new Vec3(out.x, 0, out.z);
+                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                        e.setDeltaMovement(h.x * 1.05, 0.48, h.z * 1.05);
+                        e.hurtMarked = true;
+                        dealIceMagicDamage(level, casterId, e, 5.5f, 32, "frost_beacon", 2);
                     }
-                    Vec3 toAnchor = anchor.subtract(target.position());
-                    double dist = toAnchor.length();
-                    if (dist > 0.85) {
-                        Vec3 pull = toAnchor.normalize().scale(Math.min(0.85, dist * 0.28));
-                        target.setDeltaMovement(pull.x, Math.max(0.10, pull.y + 0.08), pull.z);
-                        target.hurtMarked = true;
-                    }
-                    if (age % 3 == 1) {
-                        Vec3 tPos = target.position().add(0, target.getBbHeight() * 0.55, 0);
-                        PacketDistributor.sendToPlayersNear(level, null, anchor.x, anchor.y, anchor.z, 96.0,
-                                new VfxPayload(VfxPayload.TYPE_ICE_BEAM_TETHER,
-                                        anchorTop.x, anchorTop.y, anchorTop.z, tPos.x, tPos.y, tPos.z, 0.18f));
+                } else {
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(base, base).inflate(2.9, 3.5, 2.9),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                        liftedEnemies.add(e);
+                        e.setPos(base.x + (e.getX() - base.x) * 0.35, topY + 0.08, base.z + (e.getZ() - base.z) * 0.35);
+                        e.fallDistance = 0.0f;
+                        dealIceMagicDamage(level, casterId, e, 8.5f, 64, "frost_beacon", 3);
+                        FreezeManager.moveFrozenAnchor(e, e.getX(), topY + 0.08, e.getZ());
                     }
                 }
             }
 
-            if (age == 13) {
-                // Щелчок цепей: все стянутые цели намертво замораживаются в одной точке!
-                level.playSound(null, anchor.x, anchor.y, anchor.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.4f, 1.2f);
-                level.playSound(null, anchor.x, anchor.y, anchor.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.3f, 0.8f);
-                for (LivingEntity target : tethered) {
-                    if (!target.isAlive()) continue;
-                    dealIceMagicDamage(level, casterId, target, 8.5f, 70, "cryo_tether", 3); // 3.5 сек полной заморозки!
+            if (age >= 2 && age < duration - 4) {
+                AABB topBox = new AABB(base.x - 2.2, topY - 0.85, base.z - 2.2, base.x + 2.2, topY + 0.75, base.z + 2.2);
+                for (ServerPlayer pl : level.getEntitiesOfClass(ServerPlayer.class, topBox, LivingEntity::isAlive)) {
+                    double horiz = Math.hypot(pl.getX() - base.x, pl.getZ() - base.z);
+                    if (horiz <= 2.1 && !(pl.isShiftKeyDown() && age > 8)) {
+                        FreezeManager.grantFallProtection(pl, 90);
+                        pl.fallDistance = 0.0f;
+                        Vec3 v = pl.getDeltaMovement();
+                        if (pl.getY() <= topY + 0.25 && v.y < 0.0) {
+                            pl.setPos(pl.getX(), topY + 0.05, pl.getZ());
+                            pl.setDeltaMovement(v.x, 0.0, v.z);
+                            pl.setOnGround(true);
+                            pl.hurtMarked = true;
+                        }
+                    }
                 }
-                PacketDistributor.sendToPlayersNear(level, null, anchor.x, anchor.y + 0.6, anchor.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, anchor.x, anchor.y + 0.6, anchor.z, 0, 1, 0, 1.55f));
+            }
+
+            if (age >= duration) {
+                level.playSound(null, base.x, topY, base.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.15f, 1.15f);
+                PacketDistributor.sendToPlayersNear(level, null, base.x, topY, base.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, base.x, topY, base.z, 0, 1, 0, 1.45f));
                 return false;
             }
             return true;
         }
     }
 
-    // 14. РЕЗОНАНС РАСКОЛА (комбо-детонатор замороженных статуй с цепной реакцией!)
-    private static class ShatterResonanceTask implements ActiveSpellInstance {
+    private static class FrostHalberdTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final Vec3 origin;
-        private final Vec3 dir;
-        private final Set<UUID> hitEntities = new HashSet<>();
+        private final Vec3 flatDir;
+        private final Vec3 right;
+        private final Set<UUID> swept = new HashSet<>();
+        private final List<LivingEntity> gathered = new ArrayList<>();
         private int age = 0;
 
-        ShatterResonanceTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 dir) {
+        FrostHalberdTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 flatDir) {
             this.level = level;
             this.casterId = casterId;
             this.origin = origin;
-            this.dir = dir;
+            this.flatDir = flatDir.normalize();
+            this.right = this.flatDir.cross(new Vec3(0, 1, 0)).normalize();
         }
 
         @Override
         public boolean tick() {
             age++;
-            double curDist = age * 1.45;
-            Vec3 wavePos = origin.add(dir.scale(curDist));
-            AABB box = new AABB(wavePos, wavePos).inflate(2.4, 2.2, 2.4);
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            Vec3 pivot = (caster != null && caster.isAlive()) ? caster.position() : origin;
+            Vec3 gatherPoint = pivot.add(flatDir.scale(3.6));
 
-            for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box,
-                    e -> e.isAlive() && !e.getUUID().equals(casterId))) {
-                if (!hitEntities.add(target.getUUID())) continue;
+            if (age >= 2 && age <= 9) {
+                float frac = (age - 2) / 7.0f;
+                double sweepAngle = (-1.65) + frac * 3.30;
+                Vec3 bladeDir = flatDir.scale(Math.cos(sweepAngle)).add(right.scale(Math.sin(sweepAngle))).normalize();
 
-                if (FreezeManager.isFrozen(target)) {
-                    // МАССИВНЫЙ КОМБО-РАСКОЛ ЗАМОРОЖЕННОЙ СТАТУИ!
-                    Vec3 tPos = target.position().add(0, target.getBbHeight() * 0.55, 0);
-                    FreezeManager.unfreezeEntity(target, true);
-                    dealIceMagicDamage(level, casterId, target, 22.0f, 0, "shatter_resonance", 18);
-
-                    level.playSound(null, tPos.x, tPos.y, tPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.7f, 0.7f);
-                    level.playSound(null, tPos.x, tPos.y, tPos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.9f, 1.55f);
-                    PacketDistributor.sendToPlayersNear(level, null, tPos.x, tPos.y, tPos.z, 96.0,
-                            new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, tPos.x, tPos.y, tPos.z, 0, 1, 0, 2.35f));
-
-                    // Вторичная цепная волна: замораживает всех незамороженных соседей вокруг расколотой статуи!
-                    for (LivingEntity splash : level.getEntitiesOfClass(LivingEntity.class,
-                            new AABB(tPos, tPos).inflate(4.5),
-                            e -> e.isAlive() && !e.getUUID().equals(casterId) && !e.getUUID().equals(target.getUUID()))) {
-                        if (splash.position().distanceTo(tPos) <= 4.6) {
-                            hitEntities.add(splash.getUUID());
-                            dealIceMagicDamage(level, casterId, splash, 8.5f, 55, "shatter_resonance", 4);
-                        }
+                AABB box = new AABB(pivot, pivot).inflate(6.0, 3.2, 6.0);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 toE = new Vec3(e.getX() - pivot.x, 0, e.getZ() - pivot.z);
+                    double dist = toE.length();
+                    if (dist < 0.3 || dist > 5.9) continue;
+                    if (toE.normalize().dot(bladeDir) >= 0.62 && swept.add(e.getUUID())) {
+                        if (FreezeManager.isFrozen(e)) FreezeManager.unfreezeEntity(e, false);
+                        dealIceMagicDamage(level, casterId, e, 11.5f, 0, "glacial_bastion", 3);
+                        gathered.add(e);
+                        Vec3 pull = gatherPoint.subtract(e.position());
+                        e.setDeltaMovement(pull.x * 0.38, 0.28, pull.z * 0.38);
+                        e.hurtMarked = true;
+                        level.playSound(null, e.getX(), e.getY() + 0.8, e.getZ(),
+                                SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.95f, 1.35f);
                     }
-                } else {
-                    // По незамороженным — подготовка под следующий раскол
-                    dealIceMagicDamage(level, casterId, target, 7.5f, 45, "shatter_resonance", 0);
                 }
             }
-            return age < 11;
-        }
-    }
 
-    // 15. ЛЕДНИКОВЫЙ РАЗЛОМ (15-блоковая трещина -> схлопывание гигантских ледяных челюстей)
-    private static class GlacialRiftTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private final Vec3 start;
-        private final Vec3 dir;
-        private int age = 0;
-
-        GlacialRiftTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 dir) {
-            this.level = level;
-            this.casterId = casterId;
-            this.start = start;
-            this.dir = dir;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
             if (age == 10) {
-                Vec3 end = start.add(dir.scale(15.0));
-                Vec3 right = dir.cross(new Vec3(0, 1, 0)).normalize();
-                level.playSound(null, start.x + dir.x * 7, start.y, start.z + dir.z * 7,
-                        SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.8f, 0.58f);
-                level.playSound(null, start.x + dir.x * 7, start.y, start.z + dir.z * 7,
-                        SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.1f, 1.35f);
-
-                Set<UUID> hit = new HashSet<>();
-                for (int step = 0; step <= 15; step += 2) {
-                    Vec3 centerPt = snapToSurface(level, start.add(dir.scale(step)));
-                    AABB slice = new AABB(centerPt, centerPt).inflate(2.7, 3.5, 2.7);
-                    for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, slice,
-                            e -> e.isAlive() && !e.getUUID().equals(casterId))) {
-                        if (hit.add(t.getUUID())) {
-                            // Стягиваем в центр трещины между челюстями и дробим + морозим на 4.5 сек
-                            double lateral = t.position().subtract(centerPt).dot(right);
-                            Vec3 snapIn = right.scale(-lateral * 0.55);
-                            t.setPos(t.getX() + snapIn.x, t.getY() + 0.15, t.getZ() + snapIn.z);
-                            dealIceMagicDamage(level, casterId, t, 18.0f, 90, "glacial_rift", 6);
+                if (!gathered.isEmpty()) {
+                    level.playSound(null, gatherPoint.x, gatherPoint.y + 0.8, gatherPoint.z,
+                            SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.3f, 1.25f);
+                    PacketDistributor.sendToPlayersNear(level, null, gatherPoint.x, gatherPoint.y + 0.8, gatherPoint.z, 96.0,
+                            new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, gatherPoint.x, gatherPoint.y + 0.8, gatherPoint.z, 0, 1, 0, 1.55f));
+                    for (LivingEntity e : gathered) {
+                        if (e.isAlive()) {
+                            FreezeManager.freezeEntity(level, e, 52);
                         }
                     }
                 }
@@ -2301,16 +2139,342 @@ public class SpellManager {
         }
     }
 
-    // 16. ЦАРСТВО ВЕЧНОЙ ЗИМЫ (8-блоковый купол территории на 5.5 сек + копья со стен + финальный раскол)
-    private static class WintersDomainTask implements ActiveSpellInstance {
+    private static class IceBowlingTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 dir;
+        private final Vec3 side;
+        private final LivingEntity ballVictim;
+        private final int vfxId;
+        private final Set<UUID> knockedPins = new HashSet<>();
+        private Vec3 pos;
+        private int age = 0;
+        private static final int MAX_TICKS = 18;
+
+        IceBowlingTask(ServerLevel level, UUID casterId, Vec3 startPos, Vec3 flatDir, LivingEntity ballVictim, int vfxId) {
+            this.level = level;
+            this.casterId = casterId;
+            this.pos = startPos;
+            this.dir = flatDir.normalize();
+            this.side = this.dir.cross(new Vec3(0, 1, 0)).normalize();
+            this.ballVictim = ballVictim;
+            this.vfxId = vfxId;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 step = dir.scale(1.06);
+            Vec3 nextRaw = pos.add(step);
+
+            BlockHitResult wallHit = level.clip(new ClipContext(
+                    pos.add(0, 0.95, 0), nextRaw.add(0, 0.95, 0),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (wallHit.getType() != HitResult.Type.MISS) {
+                pos = wallHit.getLocation().subtract(dir.scale(0.55)).add(0, -0.85, 0);
+                explodeBoulder(true);
+                return false;
+            }
+
+            Vec3 snapped = snapToSurface(level, nextRaw);
+            if (Math.abs(snapped.y - pos.y) <= 2.2) {
+                pos = snapped;
+            } else {
+                pos = nextRaw;
+            }
+
+            if (ballVictim != null && ballVictim.isAlive() && !ballVictim.isRemoved()) {
+                FreezeManager.moveFrozenAnchor(ballVictim, pos.x, pos.y + 0.05, pos.z);
+            }
+
+            AABB hitBox = new AABB(pos, pos).inflate(2.1, 2.2, 2.1);
+            for (LivingEntity pin : level.getEntitiesOfClass(LivingEntity.class, hitBox,
+                    e -> e.isAlive() && !e.getUUID().equals(casterId)
+                            && (ballVictim == null || !e.getUUID().equals(ballVictim.getUUID())))) {
+                if (knockedPins.add(pin.getUUID())) {
+                    double sideSign = pin.position().subtract(pos).dot(side) >= 0 ? 1.0 : -1.0;
+                    pin.setDeltaMovement(side.x * sideSign * 0.92 + dir.x * 0.45, 0.44, side.z * sideSign * 0.92 + dir.z * 0.45);
+                    pin.hurtMarked = true;
+                    dealIceMagicDamage(level, casterId, pin, 9.5f, 54, "stalactite_hail", 3);
+                    level.playSound(null, pin.getX(), pin.getY() + 0.8, pin.getZ(),
+                            SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.1f, 1.25f);
+                    PacketDistributor.sendToPlayersNear(level, null, pin.getX(), pin.getY() + 0.8, pin.getZ(), 96.0,
+                            new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, pin.getX(), pin.getY() + 0.8, pin.getZ(), 0, 1, 0, 0.95f));
+                }
+            }
+
+            if (age % 2 == 0) {
+                PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y + 0.8, pos.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_BOWLING_UPDATE, pos.x, pos.y, pos.z,
+                                vfxId, Math.max(2, MAX_TICKS - age), 0, 1.25f));
+            }
+
+            if (age >= MAX_TICKS) {
+                explodeBoulder(false);
+                return false;
+            }
+            return true;
+        }
+
+        private void explodeBoulder(boolean hitWall) {
+            PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y + 0.8, pos.z, 128.0,
+                    new VfxPayload(VfxPayload.TYPE_ICE_BOWLING_UPDATE, pos.x, pos.y, pos.z, vfxId, 0, 1, 1.25f));
+
+            level.playSound(null, pos.x, pos.y + 1.0, pos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.75f, 0.72f);
+            level.playSound(null, pos.x, pos.y + 1.0, pos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.10f, 1.25f);
+            PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y + 1.0, pos.z, 128.0,
+                    new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, pos.x, pos.y + 1.0, pos.z, 0, 1, 0, hitWall ? 2.65f : 2.15f));
+
+            if (ballVictim != null && ballVictim.isAlive()) {
+                FreezeManager.unfreezeEntity(ballVictim, false);
+                dealIceMagicDamage(level, casterId, ballVictim, hitWall ? 15.5f : 11.5f, 45, "stalactite_hail", hitWall ? 8 : 4);
+            }
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(4.4, 3.2, 4.4),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId)
+                            && (ballVictim == null || !ent.getUUID().equals(ballVictim.getUUID())))) {
+                if (e.position().distanceTo(pos) <= 4.5) {
+                    dealIceMagicDamage(level, casterId, e, 8.5f, 48, "stalactite_hail", 2);
+                }
+            }
+        }
+    }
+
+    private static class FrostBridgeTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3[] tileCenters = new Vec3[7];
+        private int age = 0;
+        private static final int DURATION = 130;
+
+        FrostBridgeTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 dir) {
+            this.level = level;
+            this.casterId = casterId;
+            for (int i = 0; i < 7; i++) {
+                tileCenters[i] = start.add(dir.scale(i * 2.15));
+            }
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            int builtTiles = Math.min(7, 1 + age / 2);
+
+            for (int i = 0; i < builtTiles; i++) {
+                Vec3 tc = tileCenters[i];
+                AABB pad = new AABB(tc.x - 1.85, tc.y - 0.85, tc.z - 1.85, tc.x + 1.85, tc.y + 0.75, tc.z + 1.85);
+                for (ServerPlayer pl : level.getEntitiesOfClass(ServerPlayer.class, pad, LivingEntity::isAlive)) {
+                    double horiz = Math.hypot(pl.getX() - tc.x, pl.getZ() - tc.z);
+                    if (horiz <= 1.82 && !pl.isShiftKeyDown()) {
+                        FreezeManager.grantFallProtection(pl, 80);
+                        pl.fallDistance = 0.0f;
+                        if (age % 12 == 0) {
+                            pl.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 30, 1, false, false));
+                        }
+                        Vec3 v = pl.getDeltaMovement();
+                        if (pl.getY() <= tc.y + 0.30 && v.y < 0.0) {
+                            pl.setPos(pl.getX(), tc.y + 0.05, pl.getZ());
+                            pl.setDeltaMovement(v.x, 0.0, v.z);
+                            pl.setOnGround(true);
+                            pl.hurtMarked = true;
+                        }
+                    }
+                }
+            }
+
+            if (age >= 12 && age < DURATION - 6 && age % 16 == 12) {
+                int drops = 0;
+                for (int i = 0; i < builtTiles && drops < 2; i++) {
+                    Vec3 tc = tileCenters[(i + age / 16) % builtTiles];
+                    AABB below = new AABB(tc.x - 2.6, tc.y - 12.0, tc.z - 2.6, tc.x + 2.6, tc.y - 0.2, tc.z + 2.6);
+                    List<LivingEntity> prey = level.getEntitiesOfClass(LivingEntity.class, below,
+                            e -> e.isAlive() && !e.getUUID().equals(casterId));
+                    if (!prey.isEmpty()) {
+                        LivingEntity target = prey.get(0);
+                        Vec3 dropStart = tc.add(0, -0.45, 0);
+                        Vec3 impact = target.position().add(0, 0.35, 0);
+                        drops++;
+                        level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.9f, 1.45f);
+                        PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y, impact.z, 96.0,
+                                new VfxPayload(VfxPayload.TYPE_STALACTITE_DROP,
+                                        dropStart.x, dropStart.y, dropStart.z,
+                                        impact.x, impact.y, impact.z, 0.85f));
+                        dealIceMagicDamage(level, casterId, target, 6.5f, 44, "cryo_tether", 2);
+                    }
+                }
+            }
+
+            if (age >= DURATION) {
+                Vec3 mid = tileCenters[3];
+                level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.35f);
+                return false;
+            }
+            return true;
+        }
+    }
+
+    private static class FrostDominoTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 origin, dir;
+        private final Set<UUID> waveHit = new HashSet<>();
+        private final Set<UUID> detonated = new HashSet<>();
+        private final List<PendingDomino> queue = new ArrayList<>();
+        private boolean anyTriggered = false;
+        private int age = 0;
+
+        private record PendingDomino(LivingEntity target, int chainWave, int triggerTick) {}
+
+        FrostDominoTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 dir) {
+            this.level = level;
+            this.casterId = casterId;
+            this.origin = origin;
+            this.dir = dir.normalize();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+
+            if (age <= 11) {
+                Vec3 wavePos = origin.add(dir.scale(age * 1.45));
+                AABB box = new AABB(wavePos, wavePos).inflate(2.5, 2.4, 2.5);
+                for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, box,
+                        e -> e.isAlive() && !e.getUUID().equals(casterId))) {
+                    if (!waveHit.add(t.getUUID())) continue;
+
+                    if (FreezeManager.isFrozen(t)) {
+                        anyTriggered = true;
+                        detonateStatue(t, 1);
+                    } else if (!anyTriggered) {
+                        anyTriggered = true;
+                        dealIceMagicDamage(level, casterId, t, 6.0f, 50, "shatter_resonance", 2);
+                        queue.add(new PendingDomino(t, 1, age + 7));
+                    } else {
+                        dealIceMagicDamage(level, casterId, t, 6.5f, 48, "shatter_resonance", 0);
+                    }
+                }
+            }
+
+            if (!queue.isEmpty()) {
+                List<PendingDomino> ready = null;
+                Iterator<PendingDomino> it = queue.iterator();
+                while (it.hasNext()) {
+                    PendingDomino pd = it.next();
+                    if (age >= pd.triggerTick) {
+                        it.remove();
+                        if (ready == null) ready = new ArrayList<>();
+                        ready.add(pd);
+                    }
+                }
+                if (ready != null) {
+                    for (PendingDomino pd : ready) {
+                        if (pd.target.isAlive() && !pd.target.isRemoved()) {
+                            detonateStatue(pd.target, pd.chainWave);
+                        }
+                    }
+                }
+            }
+
+            return age < 12 || !queue.isEmpty();
+        }
+
+        private void detonateStatue(LivingEntity target, int chainWave) {
+            if (!detonated.add(target.getUUID())) return;
+            Vec3 tPos = target.position().add(0, target.getBbHeight() * 0.52, 0);
+            Vec3 tFloor = target.position();
+
+            FreezeManager.unfreezeEntity(target, false);
+            float dmg = Math.max(11.0f, 21.0f - (chainWave - 1) * 3.0f);
+            dealIceMagicDamage(level, casterId, target, dmg, 0, "shatter_resonance", 6 + chainWave * 3);
+
+            level.playSound(null, tPos.x, tPos.y, tPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.55f, 0.78f + chainWave * 0.14f);
+            level.playSound(null, tPos.x, tPos.y, tPos.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.3f, 1.15f + chainWave * 0.12f);
+            PacketDistributor.sendToPlayersNear(level, null, tPos.x, tPos.y, tPos.z, 112.0,
+                    new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, tPos.x, tPos.y, tPos.z, 0, 1, 0, 2.25f));
+
+            if (chainWave >= 4) return;
+
+            List<LivingEntity> nextTargets = level.getEntitiesOfClass(LivingEntity.class,
+                            new AABB(tPos, tPos).inflate(6.8, 3.5, 6.8),
+                            e -> e.isAlive() && !e.getUUID().equals(casterId) && !detonated.contains(e.getUUID()))
+                    .stream()
+                    .filter(e -> e.position().distanceTo(tFloor) <= 6.8)
+                    .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(tFloor)))
+                    .limit(3)
+                    .toList();
+
+            for (LivingEntity next : nextTargets) {
+                Vec3 nFloor = next.position();
+                PacketDistributor.sendToPlayersNear(level, null, tFloor.x, tFloor.y, tFloor.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_DOMINO_VEIN,
+                                tFloor.x, tFloor.y + 0.08, tFloor.z,
+                                nFloor.x, nFloor.y + 0.08, nFloor.z, 1.0f));
+                dealIceMagicDamage(level, casterId, next, 6.5f, 52, "shatter_resonance", 3);
+                queue.add(new PendingDomino(next, chainWave + 1, age + 7));
+            }
+        }
+    }
+
+    private static class GlacialRiftTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 start, dir, right;
+        private final Set<UUID> hit = new HashSet<>();
+        private int age = 0;
+
+        GlacialRiftTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 dir) {
+            this.level = level;
+            this.casterId = casterId;
+            this.start = start;
+            this.dir = dir.normalize();
+            this.right = this.dir.cross(new Vec3(0, 1, 0)).normalize();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age >= 8 && age <= 15) {
+                int pairIdx = age - 8;
+                double dist = 1.6 + pairIdx * 1.95;
+                Vec3 centerPt = snapToSurface(level, start.add(dir.scale(dist)));
+
+                if (pairIdx % 2 == 0) {
+                    level.playSound(null, centerPt.x, centerPt.y + 1.0, centerPt.z,
+                            SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.55f, 0.62f + pairIdx * 0.04f);
+                }
+                if (pairIdx == 3) {
+                    level.playSound(null, centerPt.x, centerPt.y + 1.0, centerPt.z,
+                            SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.15f, 1.35f);
+                }
+
+                AABB slice = new AABB(centerPt, centerPt).inflate(3.1, 4.0, 3.1);
+                for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, slice,
+                        e -> e.isAlive() && !e.getUUID().equals(casterId))) {
+                    if (hit.add(t.getUUID())) {
+                        double lateral = t.position().subtract(centerPt).dot(right);
+                        Vec3 snapIn = right.scale(-lateral * 0.65);
+                        t.setPos(t.getX() + snapIn.x, t.getY() + 0.18, t.getZ() + snapIn.z);
+                        dealIceMagicDamage(level, casterId, t, 19.5f, 90, "glacial_rift", 6);
+                        PacketDistributor.sendToPlayersNear(level, null, t.getX(), t.getY() + 0.8, t.getZ(), 112.0,
+                                new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, t.getX(), t.getY() + 0.8, t.getZ(), 0, 1, 0, 1.35f));
+                    }
+                }
+            }
+            return age < 17;
+        }
+    }
+
+    private static class AbsoluteZeroTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final Vec3 center;
+        private final Set<Projectile> stasisProjectiles = new HashSet<>();
         private int age = 0;
-        private static final int DURATION = 110;
-        private static final double RADIUS = 8.2;
+        private static final int BLADE_SLAM_TICK = 96;
+        private static final int DURATION = 112;
+        private static final double RADIUS = 9.5;
 
-        WintersDomainTask(ServerLevel level, UUID casterId, Vec3 center) {
+        AbsoluteZeroTask(ServerLevel level, UUID casterId, Vec3 center) {
             this.level = level;
             this.casterId = casterId;
             this.center = center;
@@ -2322,56 +2486,73 @@ public class SpellManager {
             ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
             if (caster != null && caster.isAlive() && caster.position().distanceTo(center) <= RADIUS) {
                 if (age % 15 == 1) {
-                    caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 30, 1, false, false));
-                    caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 30, 1, false, false));
+                    caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 32, 1, false, false));
+                    caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 32, 1, false, false));
                 }
             }
 
-            AABB domeBox = new AABB(center.x - RADIUS, center.y - 1.5, center.z - RADIUS,
-                    center.x + RADIUS, center.y + RADIUS, center.z + RADIUS);
-            List<LivingEntity> inside = level.getEntitiesOfClass(LivingEntity.class, domeBox,
+            AABB arenaBox = new AABB(center.x - RADIUS, center.y - 2.0, center.z - RADIUS,
+                    center.x + RADIUS, center.y + RADIUS + 2.0, center.z + RADIUS);
+
+            if (age < BLADE_SLAM_TICK) {
+                for (Projectile proj : level.getEntitiesOfClass(Projectile.class, arenaBox, Projectile::isAlive)) {
+                    if (proj.getOwner() != null && proj.getOwner().getUUID().equals(casterId)) continue;
+                    if (proj.position().distanceTo(center) <= RADIUS) {
+                        stasisProjectiles.add(proj);
+                        proj.setNoGravity(true);
+                        proj.setDeltaMovement(Vec3.ZERO);
+                        proj.hurtMarked = true;
+                    }
+                }
+            }
+
+            List<LivingEntity> inside = level.getEntitiesOfClass(LivingEntity.class, arenaBox,
                     e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= RADIUS);
 
-            // Постоянное сковывание всех врагов внутри купола
-            if (age == 2 || age % 20 == 0) {
+            if (age == 3 || (age < BLADE_SLAM_TICK - 4 && age % 18 == 0)) {
                 for (LivingEntity e : inside) {
-                    FreezeManager.freezeEntity(level, e, 40);
+                    FreezeManager.freezeEntity(level, e, 44);
                 }
             }
 
-            // Каждые 18 тиков со стен купола срываются ледяные копья и пронзают замороженных врагов
-            if (age >= 18 && age < DURATION - 8 && age % 18 == 0 && !inside.isEmpty()) {
-                int strikes = Math.min(3, inside.size());
-                for (int i = 0; i < strikes; i++) {
-                    LivingEntity target = inside.get((age / 18 + i) % inside.size());
-                    double ang = level.random.nextDouble() * Math.PI * 2.0;
-                    double h = 3.2 + level.random.nextDouble() * 3.4;
-                    Vec3 wallOrigin = center.add(Math.cos(ang) * (RADIUS - 0.6), h, Math.sin(ang) * (RADIUS - 0.6));
-                    Vec3 hitPos = target.position().add(0, target.getBbHeight() * 0.55, 0);
-
-                    dealIceMagicDamage(level, casterId, target, 5.5f, 35, "winters_domain", 0);
-                    level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.5f);
-                    PacketDistributor.sendToPlayersNear(level, null, hitPos.x, hitPos.y, hitPos.z, 112.0,
-                            new VfxPayload(VfxPayload.TYPE_ICE_SPEAR_DART,
-                                    wallOrigin.x, wallOrigin.y, wallOrigin.z,
-                                    hitPos.x, hitPos.y, hitPos.z, 1.35f));
-                }
-            }
-
-            // Финал: весь хрустальный купол обрушивается катаклизмическим расколом!
-            if (age >= DURATION) {
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.0f, 0.55f);
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.3f, 1.25f);
+            if (age == 28 || age == 52 || age == 76) {
+                level.playSound(null, center.x, center.y + 3.0, center.z,
+                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.35f, 1.15f + age * 0.004f);
                 for (LivingEntity e : inside) {
-                    float dmg = FreezeManager.isFrozen(e) ? 15.0f : 8.0f;
-                    dealIceMagicDamage(level, casterId, e, dmg, 0, "winters_domain", 10);
-                    FreezeManager.unfreezeEntity(e, true);
+                    dealIceMagicDamage(level, casterId, e, 4.2f, 44, "winters_domain", 1);
                 }
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 2.0, center.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, center.x, center.y + 2.0, center.z, 0, 1, 0, 3.6f));
-                return false;
             }
-            return true;
+
+            if (age == BLADE_SLAM_TICK) {
+                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.0f, 0.50f);
+                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.65f, 0.95f);
+                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.75f, 0.80f);
+
+                for (Projectile p : stasisProjectiles) {
+                    if (p.isAlive()) {
+                        Vec3 pp = p.position();
+                        PacketDistributor.sendToPlayersNear(level, null, pp.x, pp.y, pp.z, 96.0,
+                                new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, pp.x, pp.y, pp.z, 0, 1, 0, 0.65f));
+                        p.discard();
+                    }
+                }
+                stasisProjectiles.clear();
+
+                for (LivingEntity e : inside) {
+                    boolean wasFrozen = FreezeManager.isFrozen(e);
+                    FreezeManager.unfreezeEntity(e, false);
+                    dealIceMagicDamage(level, casterId, e, wasFrozen ? 24.0f : 14.0f, 0, "winters_domain", 12);
+                    Vec3 out = e.position().subtract(center);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                    e.setDeltaMovement(h.x * 1.25, 0.62, h.z * 1.25);
+                    e.hurtMarked = true;
+                }
+
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, center.x, center.y + 1.5, center.z, 0, 1, 0, 4.4f));
+            }
+            return age < DURATION;
         }
     }
 
