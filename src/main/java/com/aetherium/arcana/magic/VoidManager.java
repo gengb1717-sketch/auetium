@@ -338,7 +338,7 @@ public class VoidManager {
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         // Защита от застревания: если игрок перезашёл в мир, находясь в aetherium:void_realm — возвращаем на спавн!
-        if (event.getEntity() instanceof ServerPlayer sp && sp.level().dimension().equals(VOID_REALM_KEY)) {
+        if (event.getEntity() instanceof ServerPlayer sp && sp.level().dimension().equals(VOID_REALM_KEY) && !RuneManager.isImprisoned(sp.getUUID()) && !(sp.getX() > 11000.0 && sp.getZ() > 11000.0)) {
             MinecraftServer server = sp.getServer();
             if (server != null) {
                 ServerLevel overworld = server.overworld();

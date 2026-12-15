@@ -1,6 +1,12 @@
 package com.aetherium.arcana.magic;
 
 import com.aetherium.arcana.AetheriumMod;
+import com.aetherium.arcana.item.SealingDiamondItem;
+import com.aetherium.arcana.registry.ModItems;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.aetherium.arcana.network.VfxPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -52,6 +58,7 @@ public class SpellManager {
     private static int nextCloudVfxId = 1;
     private static int nextStarVfxId = 1;
     private static int nextIceVfxId = 1;
+    private static int nextRuneVfxId = 1;
     private static final List<TeslaPylonTask> ACTIVE_PYLONS = new ArrayList<>();
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
@@ -928,13 +935,25 @@ public class SpellManager {
 
             // ==================== SECRET RUNE SCHOOL SPELLS (v0.16.1 FULL OVERHAUL) ====================
             case RUNE_MINE -> {
-                // 1. «Руна Копья»: 3D-скрижаль выстреливает пронзающим Руническим Копьём (18 бл.) + цепная искра!
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.45f);
-                level.playSound(null, player.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 1.0f, 1.15f);
-                Vec3 vel = look.scale(1.80);
-                scheduleTask(new RuneSpearTask(level, player.getUUID(), castOrigin, vel));
+                // 1. «Рунный Топор»: крутящийся 3D-топор со случайной руной: 0=Огненный, 1=Ледяной, 2=Бритвенный!
+                int variant = level.random.nextInt(3);
+                double speed = (variant == 2) ? 2.10 : 1.58;
+                Vec3 vel = look.scale(speed);
+                if (variant == 0) {
+                    level.playSound(null, player.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.05f, 1.15f);
+                    player.displayClientMessage(Component.literal("✦ Рунный Топор: 🔥 Огненная Руна!").withStyle(ChatFormatting.GOLD), true);
+                } else if (variant == 1) {
+                    level.playSound(null, player.blockPosition(), SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.15f, 1.45f);
+                    player.displayClientMessage(Component.literal("✦ Рунный Топор: ❄ Ледяная Руна!").withStyle(ChatFormatting.AQUA), true);
+                } else {
+                    level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.85f, 1.75f);
+                    player.displayClientMessage(Component.literal("✦ Рунный Топор: ⚔ Невероятная Острота!").withStyle(ChatFormatting.GREEN), true);
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 1.05f, 0.90f);
+                scheduleTask(new RuneAxeTask(level, player.getUUID(), castOrigin, vel, variant));
                 PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_RUNE_SPEAR, castOrigin.x, castOrigin.y, castOrigin.z, vel.x, vel.y, vel.z, 1.0f));
+                        new VfxPayload(VfxPayload.TYPE_RUNE_AXE, castOrigin.x, castOrigin.y, castOrigin.z,
+                                vel.x, vel.y, vel.z, (float) variant));
             }
             case RUNE_WARD -> {
                 // 2. «Руна Оцепенения»: 3D-рунические цепи намертво сковывают до 4 врагов на 3.5 сек.!
@@ -1034,30 +1053,12 @@ public class SpellManager {
                 }
             }
             case RUNE_RESONANCE -> {
-                // 6. «Руна Раздора»: враги в 7 бл. сходят с ума и яростно дерутся друг с другом (или взрыв по одиночной цели)!
-                Vec3 center = snapToSurface(level, raycastGround(level, player, 20.0));
-                List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(7.0, 4.5, 7.0),
-                        e -> e.isAlive() && !e.getUUID().equals(player.getUUID()) && e.position().distanceTo(center) <= 7.2);
-
-                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.9f, 1.45f);
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.5, center.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_RUNE_SILENCE, center.x, center.y, center.z, 0, 100, 0, 7.0f));
-
-                if (victims.size() >= 2) {
-                    for (LivingEntity v : victims) {
-                        RuneManager.applyRuneOfMadness(level, v, player.getUUID(), 100);
-                        dealRuneMagicDamage(level, player.getUUID(), v, 6.0f, true, "rune_resonance", 3);
-                    }
-                    player.displayClientMessage(Component.literal("✦ Руна Раздора! Враги (" + victims.size() + ") набросились друг на друга!")
-                            .withStyle(ChatFormatting.LIGHT_PURPLE), true);
-                } else if (victims.size() == 1) {
-                    LivingEntity solo = victims.get(0);
-                    boolean branded = RuneManager.consumeBrand(level, solo);
-                    dealRuneMagicDamage(level, player.getUUID(), solo, branded ? 19.0f : 13.5f, true, "rune_resonance", 5);
-                    Vec3 sp = solo.position().add(0, solo.getBbHeight() * 0.5, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, sp.x, sp.y, sp.z, 112.0,
-                            new VfxPayload(VfxPayload.TYPE_RUNE_BURST, sp.x, sp.y, sp.z, 1, 1, 0, 2.8f));
-                }
+                // 6. «Руна Великана»: на 12 сек. увеличивает рост игрока в 2.8x (Attributes.SCALE +1.8!), ХП, урон и удар шагами!
+                level.playSound(null, player.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.05f, 0.62f);
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.25f, 0.85f);
+                RuneManager.applyGiantForm(level, player, 240);
+                player.displayClientMessage(Component.literal("✦ РУНА ВЕЛИКАНА! Вы выросли до исполинских размеров (12с)!")
+                        .withStyle(ChatFormatting.GREEN), true);
             }
             case RUNE_SANCTUM -> {
                 // 7. «Руна Клятвы Крови»: привязывает 3D-цепями до 6 врагов к парящему над магом Глифу (6с вампиризм + молнии)!
@@ -1068,13 +1069,64 @@ public class SpellManager {
                         new VfxPayload(VfxPayload.TYPE_RUNE_SANCTUM, player.getX(), player.getY(), player.getZ(), player.getId(), 120, 0, 9.0f));
             }
             case RUNE_WORD_OF_POWER -> {
-                // 8. «Слово Сотворения»: 3-тактная симфония (Цепи -> Гром -> Небесная Скрижаль + детонация Рун Смерти)!
-                Vec3 target = snapToSurface(level, raycastGround(level, player, 22.0));
-                level.playSound(null, target.x, target.y + 4.0, target.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.15f, 1.25f);
-                level.playSound(null, target.x, target.y + 1.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.15f, 0.85f);
-                scheduleTask(new RuneWordOfPowerTask(level, player.getUUID(), target));
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_RUNE_WORD_OF_POWER, target.x, target.y, target.z, 0, 62, 0, 10.5f));
+                // 8. «Руническое Запечатывание» (D&D Imprisonment): 1 Алмаз + 20 ур. XP + 60-секундный ритуал!
+                boolean creative = player.isCreative();
+                if (!creative) {
+                    if (ArcaneForgeRecipes.countItem(player.getInventory(), Items.DIAMOND) < 1) {
+                        player.displayClientMessage(
+                                Component.literal("✦ Для Рунического Запечатывания нужен 1 Алмаз в инвентаре!")
+                                        .withStyle(ChatFormatting.RED), true);
+                        break;
+                    }
+                    if (player.experienceLevel < 20) {
+                        player.displayClientMessage(
+                                Component.literal("✦ Для Рунического Запечатывания нужно 20 уровней опыта! (у вас " + player.experienceLevel + ")")
+                                        .withStyle(ChatFormatting.RED), true);
+                        break;
+                    }
+                }
+
+                // Ищем цель под прицелом (приоритет игрокам в радиусе 18 бл., либо любой моб для теста в одиночке!)
+                LivingEntity target = findEntityAlongLook(level, player, 18.0, 2.8);
+                if (target == null) {
+                    Vec3 aim = raycastGround(level, player, 18.0);
+                    target = level.getEntitiesOfClass(LivingEntity.class, new AABB(aim, aim).inflate(5.0, 4.0, 5.0),
+                                    e -> e.isAlive() && !e.getUUID().equals(player.getUUID()))
+                            .stream()
+                            .min(Comparator.comparingDouble(e -> e.distanceToSqr(aim)))
+                            .orElse(null);
+                }
+
+                if (target == null) {
+                    player.displayClientMessage(Component.literal("✦ Наведите Руническое Запечатывание на игрока или существо (до 18 бл.)!")
+                            .withStyle(ChatFormatting.YELLOW), true);
+                    break;
+                }
+                if (target instanceof ServerPlayer tp && RuneManager.isImprisoned(tp.getUUID())) {
+                    player.displayClientMessage(Component.literal("✦ Эта цель уже запечатана!").withStyle(ChatFormatting.RED), true);
+                    break;
+                }
+
+                int rid = nextRuneVfxId++;
+                level.playSound(null, target.getX(), target.getY() + 1.0, target.getZ(),
+                        SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.90f, 1.35f);
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.2f, 1.25f);
+
+                player.sendSystemMessage(Component.literal("✦ Начат 60-секундный ритуал Рунического Запечатывания: ")
+                        .withStyle(ChatFormatting.AQUA)
+                        .append(Component.literal(target.getDisplayName().getString()).withStyle(ChatFormatting.YELLOW))
+                        .append(Component.literal(" (держитесь в пределах 22 бл.!)").withStyle(ChatFormatting.GRAY)));
+                if (target instanceof ServerPlayer tp) {
+                    tp.sendSystemMessage(Component.literal("⚠ Маг " + player.getName().getString()
+                            + " начал 60-секундный ритуал вашего ЗАПЕЧАТЫВАНИЯ! Разорвите дистанцию >22 бл. или прервите его!")
+                            .withStyle(ChatFormatting.RED));
+                }
+
+                scheduleTask(new RuneSealingRitualTask(level, player.getUUID(), target, rid));
+                PacketDistributor.sendToPlayersNear(level, null, target.getX(), target.getY(), target.getZ(), 140.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_SEAL_RITUAL,
+                                target.getX(), target.getY(), target.getZ(),
+                                rid, target.getId(), player.getId(), 0.01f));
             }
 
             // ==================== SECRET GOLEMANCY SCHOOL SPELLS (ANCIENT STONE GOLEMS!) ====================
@@ -6067,19 +6119,22 @@ public class SpellManager {
     // SECRET RUNE & GOLEMANCY TASKS (v0.16.1 FULL OVERHAUL)
     // =========================================================================
 
-    private static class RuneSpearTask implements ActiveSpellInstance {
+    // 1. «Рунный Топор»: крутящийся 3D-топор (variant: 0=Огненный, 1=Ледяной, 2=Бритвенный!)
+    private static class RuneAxeTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private Vec3 pos;
         private final Vec3 vel;
+        private final int variant;
         private final Set<UUID> hit = new HashSet<>();
         private int age = 0;
 
-        RuneSpearTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 vel) {
+        RuneAxeTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 vel, int variant) {
             this.level = level;
             this.casterId = casterId;
             this.pos = origin;
             this.vel = vel;
+            this.variant = variant;
         }
 
         @Override
@@ -6088,34 +6143,62 @@ public class SpellManager {
             Vec3 next = pos.add(vel);
             BlockHitResult bHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
             if (bHit.getType() != HitResult.Type.MISS) {
-                Vec3 loc = bHit.getLocation();
-                PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y, loc.z, 96.0,
-                        new VfxPayload(VfxPayload.TYPE_RUNE_BURST, loc.x, loc.y, loc.z, 0, 1, 0, 1.15f));
+                impactAt(bHit.getLocation(), null);
                 return false;
             }
-            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(1.25),
+
+            int maxPierce = (variant == 2) ? 5 : 2;
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(1.20),
                     ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
                 if (hit.add(e.getUUID())) {
-                    dealRuneMagicDamage(level, casterId, e, 7.8f, true, "rune_mine", 2);
                     Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                    // Цепная руническая искра отскакивает в ближайшего соседа в 6.5 бл.!
-                    LivingEntity neighbor = level.getEntitiesOfClass(LivingEntity.class, new AABB(ep, ep).inflate(6.5, 4.0, 6.5),
-                                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && !hit.contains(ent.getUUID()))
-                            .stream()
-                            .min(Comparator.comparingDouble(ent -> ent.distanceToSqr(ep)))
-                            .orElse(null);
-                    if (neighbor != null) {
-                        hit.add(neighbor.getUUID());
-                        Vec3 np = neighbor.position().add(0, neighbor.getBbHeight() * 0.55, 0);
-                        PacketDistributor.sendToPlayersNear(level, null, np.x, np.y, np.z, 96.0,
-                                new VfxPayload(VfxPayload.TYPE_RUNE_BEAM, ep.x, ep.y, ep.z, np.x, np.y, np.z, 0.95f));
-                        dealRuneMagicDamage(level, casterId, neighbor, 5.2f, true, "rune_mine", 2);
+                    if (variant == 0) {
+                        // ОГНЕННЫЙ ТОПОР: урон + поджог 5с + огненный взрыв 3.5 бл.!
+                        dealFireMagicDamage(level, casterId, e, 9.5f, 5.0f, "rune_mine", 2);
+                        RuneManager.applyBrand(level, e, 120);
+                        impactAt(ep, e);
+                    } else if (variant == 1) {
+                        // ЛЕДЯНОЙ ТОПОР: урон холодом + полная статуйная заморозка на 2.5с!
+                        dealIceMagicDamage(level, casterId, e, 9.0f, 50, "rune_mine", 3);
+                        RuneManager.applyBrand(level, e, 120);
+                        impactAt(ep, e);
+                    } else {
+                        // НЕВЕРОЯТНО ОСТРЫЙ (БРИТВЕННЫЙ) ТОПОР: огромный пробивающий истинный урон + пролёт до 5 целей!
+                        dealRuneMagicDamage(level, casterId, e, 15.5f, true, "rune_mine", 4);
+                        level.playSound(null, ep.x, ep.y, ep.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.15f, 1.45f);
+                        PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 96.0,
+                                new VfxPayload(VfxPayload.TYPE_RUNE_BURST, ep.x, ep.y, ep.z, 1, 1, 0, 1.35f));
                     }
-                    if (hit.size() >= 3) return false;
+                    if (hit.size() >= maxPierce) return false;
                 }
             }
             pos = next;
-            return age < 14;
+            return age < 15;
+        }
+
+        private void impactAt(Vec3 loc, LivingEntity directVictim) {
+            if (variant == 0) {
+                level.playSound(null, loc.x, loc.y, loc.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95f, 1.25f);
+                PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y, loc.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, loc.x, loc.y, loc.z, 0, 1, 0, 1.15f));
+                for (LivingEntity splash : level.getEntitiesOfClass(LivingEntity.class, new AABB(loc, loc).inflate(3.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId)
+                                && (directVictim == null || !ent.getUUID().equals(directVictim.getUUID())))) {
+                    dealFireMagicDamage(level, casterId, splash, 5.2f, 4.0f, "rune_mine", 1);
+                }
+            } else if (variant == 1) {
+                level.playSound(null, loc.x, loc.y, loc.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.15f, 1.25f);
+                PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y, loc.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, loc.x, loc.y, loc.z, 0, 1, 0, 1.25f));
+                for (LivingEntity splash : level.getEntitiesOfClass(LivingEntity.class, new AABB(loc, loc).inflate(3.0),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId)
+                                && (directVictim == null || !ent.getUUID().equals(directVictim.getUUID())))) {
+                    dealIceMagicDamage(level, casterId, splash, 4.5f, 36, "rune_mine", 1);
+                }
+            } else {
+                PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y, loc.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_BURST, loc.x, loc.y, loc.z, 0, 1, 0, 1.15f));
+            }
         }
     }
 
@@ -6214,65 +6297,173 @@ public class SpellManager {
         }
     }
 
-    private static class RuneWordOfPowerTask implements ActiveSpellInstance {
+    // 8. «Руническое Запечатывание» (D&D Imprisonment — 60-секундный ритуал запечатывания в 3D Алмаз!)
+    private static class RuneSealingRitualTask implements ActiveSpellInstance {
+        private static final int RITUAL_TICKS = 1200; // Ровно 1 минута (60.0 секунд)!
+        private static final double MAX_RANGE = 22.0;
+
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 center;
+        private final LivingEntity target;
+        private final int ritualVfxId;
         private int age = 0;
-        private static final double RADIUS = 10.5;
 
-        RuneWordOfPowerTask(ServerLevel level, UUID casterId, Vec3 center) {
+        RuneSealingRitualTask(ServerLevel level, UUID casterId, LivingEntity target, int ritualVfxId) {
             this.level = level;
             this.casterId = casterId;
-            this.center = center;
+            this.target = target;
+            this.ritualVfxId = ritualVfxId;
+        }
+
+        private void cancelRitual(ServerPlayer caster, String reason) {
+            Vec3 tp = target.position();
+            PacketDistributor.sendToPlayersNear(level, null, tp.x, tp.y, tp.z, 140.0,
+                    new VfxPayload(VfxPayload.TYPE_RUNE_SEAL_RITUAL, tp.x, tp.y, tp.z,
+                            ritualVfxId, target.getId(), caster != null ? caster.getId() : -1, -1.0f));
+            if (caster != null) {
+                caster.displayClientMessage(Component.literal("✖ Ритуал Запечатывания прерван: " + reason)
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            if (target instanceof ServerPlayer targetPl) {
+                targetPl.displayClientMessage(Component.literal("✦ Вы вырвались из Ритуала Запечатывания!")
+                        .withStyle(ChatFormatting.GREEN), true);
+            }
         }
 
         @Override
         public boolean tick() {
             age++;
-            // ТАКТ 1 (тик 2): Руна Оков — сковывает цепями всех врагов в 10.5 бл.!
-            if (age == 2) {
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
-                    RuneManager.applyPetrifyChains(level, e, 52);
-                }
-            }
-
-            // ТАКТ 2 (тик 20): Руна Грома — по каждому скованному с неба бьёт руническая молния!
-            if (age == 20) {
-                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.5f, 1.15f);
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
-                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.5, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 128.0,
-                            new VfxPayload(VfxPayload.TYPE_RUNE_BEAM, ep.x, ep.y + 11.0, ep.z, ep.x, ep.y, ep.z, 1.5f));
-                    dealRuneMagicDamage(level, casterId, e, 9.0f, true, "rune_word_of_power", 3);
-                }
-            }
-
-            // ТАКТ 3 (тик 38): Небесная Скрижаль обрушивается вниз, взрывая ВСЕ Руны Смерти и Клейма!
-            if (age == 38) {
-                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.55f);
-                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.3f, 1.15f);
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.8, center.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_RUNE_BURST, center.x, center.y + 0.8, center.z, 1, 1, 0, 5.4f));
-
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 8.0, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
-                    RuneManager.forceDetonateDeathMark(level, e);
-                    if (e.isAlive()) {
-                        boolean branded = RuneManager.consumeBrand(level, e);
-                        dealRuneMagicDamage(level, casterId, e, branded ? 24.0f : 16.0f, false, "rune_word_of_power", branded ? 10 : 5);
-                        Vec3 out = e.position().subtract(center);
-                        Vec3 h = new Vec3(out.x, 0, out.z);
-                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
-                        e.setDeltaMovement(h.x * 1.4, 0.72, h.z * 1.4);
-                        e.hurtMarked = true;
-                    }
-                }
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster == null || !caster.isAlive() || caster.isRemoved() || caster.serverLevel() != level) {
+                cancelRitual(caster, "маг выбыл");
                 return false;
             }
-            return age < 42;
+            if (!target.isAlive() || target.isRemoved() || target.level() != level) {
+                cancelRitual(caster, "цель исчезла");
+                return false;
+            }
+            if (caster.distanceTo(target) > MAX_RANGE) {
+                cancelRitual(caster, "цель ушла дальше 22 бл.");
+                return false;
+            }
+
+            float progress = Math.min(1.0f, (float) age / (float) RITUAL_TICKS);
+            Vec3 tp = target.position();
+
+            // Синхронизируем прогресс 3D-алмаза-клетки на клиент каждые 4 тика
+            if (age % 4 == 0) {
+                PacketDistributor.sendToPlayersNear(level, null, tp.x, tp.y, tp.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_SEAL_RITUAL, tp.x, tp.y, tp.z,
+                                ritualVfxId, target.getId(), caster.getId(), progress));
+            }
+
+            // Живой таймер обратного отсчёта в actionbar для мага и цели
+            if (age % 10 == 1) {
+                String remSec = String.format(Locale.ROOT, "%.1f", (RITUAL_TICKS - age) / 20.0f);
+                int pct = Math.round(progress * 100.0f);
+                caster.displayClientMessage(
+                        Component.literal("✦ Запечатывание [" + target.getDisplayName().getString() + "]: "
+                                + remSec + "с (" + pct + "%) • Не отходите >22 бл.!")
+                                .withStyle(ChatFormatting.AQUA), true);
+                if (target instanceof ServerPlayer targetPl) {
+                    targetPl.displayClientMessage(
+                            Component.literal("⚠ ЗАТОЧЕНИЕ ЧЕРЕЗ " + remSec + "с (" + pct + "%) • Убегите >22 бл.!")
+                                    .withStyle(ChatFormatting.RED), true);
+                }
+            }
+
+            // Нарастающий звук ритуала каждые 15 секунд + финальный отсчёт 5..4..3..2..1!
+            if (age == 300 || age == 600 || age == 900 || age == 1100 || age == 1140 || age == 1160 || age == 1180) {
+                float pitch = 0.85f + progress * 0.75f;
+                level.playSound(null, tp.x, tp.y + 1.0, tp.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.35f, pitch);
+                level.playSound(null, caster.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.95f, pitch);
+            }
+
+            // Последние 10 секунд (тики 1000..1200): кристальная клетка смыкается, замедляя жертву!
+            if (age >= 1000 && age % 20 == 0) {
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 2, false, false));
+            }
+
+            // ФИНАЛ (60.0 СЕКУНД = 1200 ТИКОВ): ЗАПЕЧАТЫВАЕМ В АЛМАЗ!
+            if (age >= RITUAL_TICKS) {
+                if (!caster.isCreative()) {
+                    if (ArcaneForgeRecipes.countItem(caster.getInventory(), Items.DIAMOND) < 1) {
+                        cancelRitual(caster, "в инвентаре пропал Алмаз");
+                        return false;
+                    }
+                    if (caster.experienceLevel < 20) {
+                        cancelRitual(caster, "стало меньше 20 ур. XP");
+                        return false;
+                    }
+                    // Списываем 1 Алмаз и 20 уровней опыта!
+                    int toTake = 1;
+                    var inv = caster.getInventory();
+                    for (int i = 0; i < inv.getContainerSize() && toTake > 0; i++) {
+                        ItemStack st = inv.getItem(i);
+                        if (!st.isEmpty() && st.is(Items.DIAMOND)) {
+                            st.shrink(1);
+                            toTake--;
+                        }
+                    }
+                    inv.setChanged();
+                    caster.giveExperienceLevels(-20);
+                }
+
+                // Гасим ритуальный VFX и запускаем взрыв запечатывания
+                PacketDistributor.sendToPlayersNear(level, null, tp.x, tp.y, tp.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_SEAL_RITUAL, tp.x, tp.y, tp.z,
+                                ritualVfxId, target.getId(), caster.getId(), -1.0f));
+                level.playSound(null, tp.x, tp.y + 1.0, tp.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.35f, 1.35f);
+                level.playSound(null, tp.x, tp.y + 1.0, tp.z, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.15f, 1.25f);
+                PacketDistributor.sendToPlayersNear(level, null, tp.x, tp.y + 1.0, tp.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_FROST_SHATTER, tp.x, tp.y + 1.0, tp.z, 0, 1, 0, 3.2f));
+                PacketDistributor.sendToPlayersNear(level, null, tp.x, tp.y + 1.0, tp.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_RUNE_BURST, tp.x, tp.y + 1.0, tp.z, 1, 1, 0, 3.6f));
+
+                // Создаём 3D «Алмаз Заточения» с душой узника внутри!
+                ItemStack diamond = new ItemStack(ModItems.SEALING_DIAMOND.get());
+                String victimName = target.getDisplayName().getString();
+                String casterName = caster.getName().getString();
+
+                if (target instanceof ServerPlayer targetPlayer) {
+                    SealedSoulData soul = new SealedSoulData(
+                            true,
+                            targetPlayer.getUUID().toString(),
+                            victimName,
+                            casterName,
+                            "",
+                            new CompoundTag()
+                    );
+                    SealingDiamondItem.setSoulData(diamond, soul);
+                    RuneManager.imprisonPlayer(targetPlayer, casterName);
+                } else {
+                    CompoundTag savedMobTag = new CompoundTag();
+                    target.saveWithoutId(savedMobTag);
+                    savedMobTag.remove("Pos");
+                    savedMobTag.remove("Motion");
+                    savedMobTag.remove("UUID");
+                    String typeId = BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString();
+                    SealedSoulData soul = new SealedSoulData(
+                            false,
+                            "",
+                            victimName,
+                            casterName,
+                            typeId,
+                            savedMobTag
+                    );
+                    SealingDiamondItem.setSoulData(diamond, soul);
+                    target.discard();
+                }
+
+                if (!caster.getInventory().add(diamond)) {
+                    caster.drop(diamond, false);
+                }
+                WizardProgressionManager.grantXp(caster, 45, false);
+                caster.sendSystemMessage(Component.literal("✦ ЗАПЕЧАТЫВАНИЕ ЗАВЕРШЕНО! «" + victimName + "» заточен в вашем Алмазе Заточения!")
+                        .withStyle(ChatFormatting.AQUA));
+                return false;
+            }
+            return true;
         }
     }
 

@@ -2,6 +2,7 @@ package com.aetherium.arcana.registry;
 
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.magic.GrimoireData;
+import com.aetherium.arcana.magic.SealedSoulData;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -25,6 +26,10 @@ public class ModDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ELIXIR_RECHARGE =
             DATA_COMPONENTS.registerComponentType("elixir_recharge", builder ->
                     builder.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SealedSoulData>> SEALED_SOUL_DATA =
+            DATA_COMPONENTS.registerComponentType("sealed_soul_data", builder ->
+                    builder.persistent(SealedSoulData.CODEC).networkSynchronized(SealedSoulData.STREAM_CODEC));
 
     public static void register(IEventBus eventBus) {
         DATA_COMPONENTS.register(eventBus);

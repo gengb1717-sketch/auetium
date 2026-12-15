@@ -2338,4 +2338,85 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    // =========================================================================
+    // RUNE SCHOOL v0.21.0 3D GEOMETRY: КРУТЯЩИЙСЯ ДВУСТОРОННИЙ 3D-РУННЫЙ ТОПОР!
+    // =========================================================================
+
+    /**
+     * Скульптурный крутящийся двусторонний 3D-Рунный Топор (древко + два широких изогнутых
+     * полумесяца-лезвия + наконечник-шип), вращающийся вокруг поперечной оси по мере полёта!
+     */
+    public static void drawSpinningRuneAxe(PoseStack poseStack, Vec3 center, Vec3 flightDir,
+                                           float spinRad, float scale,
+                                           float r, float g, float b, float a) {
+        Vec3 fwd = flightDir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : flightDir.normalize();
+        Vec3 upRef = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 side = fwd.cross(upRef).normalize();
+        Vec3 up = side.cross(fwd).normalize();
+
+        // Вращаем локальные оси топора в вертикальной плоскости полёта (fwd / up) на угол spinRad!
+        double c = Math.cos(spinRad), s = Math.sin(spinRad);
+        Vec3 shaftDir = up.scale(c).add(fwd.scale(s)).normalize();
+        Vec3 bladeDir = fwd.scale(c).subtract(up.scale(s)).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        // 1. 4-гранное руническое древко топора
+        Vec3 hBot = center.subtract(shaftDir.scale(0.95 * scale));
+        Vec3 hTop = center.add(shaftDir.scale(1.10 * scale));
+        float shR = 0.08f * scale;
+        Vec3[] dirs = {bladeDir, side, bladeDir.scale(-1), side.scale(-1)};
+        for (int i = 0; i < 4; i++) {
+            Vec3 d0 = dirs[i].scale(shR), d1 = dirs[(i + 1) % 4].scale(shR);
+            float sh = (i % 2 == 0) ? 0.55f : 0.85f;
+            Vec3 b0 = hBot.add(d0), b1 = hBot.add(d1);
+            Vec3 t0 = hTop.add(d0), t1 = hTop.add(d1);
+            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(0f, 0f).setColor(r * sh * 0.45f, g * sh * 0.45f, b * sh * 0.45f, a);
+            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, 0f).setColor(r * sh * 0.45f, g * sh * 0.45f, b * sh * 0.45f, a);
+            bb.addVertex(mat, (float) t1.x, (float) t1.y, (float) t1.z).setUv(1f, 1f).setColor(r * sh * 0.72f, g * sh * 0.72f, b * sh * 0.72f, a);
+            bb.addVertex(mat, (float) t0.x, (float) t0.y, (float) t0.z).setUv(0f, 1f).setColor(r * sh * 0.72f, g * sh * 0.72f, b * sh * 0.72f, a);
+        }
+
+        // 2. ДВА СИММЕТРИЧНЫХ ШИРОКИХ ИЗОГНУТЫХ ЛЕЗВИЯ СЕКИРЫ (спереди и сзади обуха!)
+        Vec3 headAnchor = center.add(shaftDir.scale(0.55 * scale));
+        int segs = 6;
+        float thick = 0.10f * scale;
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 outDir = bladeDir.scale(sgn);
+            for (int i = 0; i < segs; i++) {
+                float u0 = (float) i / segs;
+                float u1 = (float) (i + 1) / segs;
+                float ang0 = (u0 - 0.5f) * 2.15f;
+                float ang1 = (u1 - 0.5f) * 2.15f;
+
+                float reach0 = (0.45f + 0.56f * (float) Math.sin(u0 * Math.PI)) * scale;
+                float reach1 = (0.45f + 0.56f * (float) Math.sin(u1 * Math.PI)) * scale;
+                float hOff0 = (float) Math.sin(ang0) * 0.74f * scale;
+                float hOff1 = (float) Math.sin(ang1) * 0.74f * scale;
+
+                Vec3 sp0 = headAnchor.add(shaftDir.scale(hOff0 * 0.42)).add(outDir.scale(0.10 * scale));
+                Vec3 sp1 = headAnchor.add(shaftDir.scale(hOff1 * 0.42)).add(outDir.scale(0.10 * scale));
+                Vec3 ed0 = headAnchor.add(shaftDir.scale(hOff0)).add(outDir.scale(reach0));
+                Vec3 ed1 = headAnchor.add(shaftDir.scale(hOff1)).add(outDir.scale(reach1));
+
+                Vec3 sp0A = sp0.add(side.scale(thick)), sp1A = sp1.add(side.scale(thick));
+                Vec3 sp0B = sp0.subtract(side.scale(thick)), sp1B = sp1.subtract(side.scale(thick));
+
+                // Правая грань лезвия (сверкающая режущая кромка!)
+                bb.addVertex(mat, (float) sp0A.x, (float) sp0A.y, (float) sp0A.z).setUv(0f, u0).setColor(r * 0.72f, g * 0.72f, b * 0.72f, a);
+                bb.addVertex(mat, (float) ed0.x,  (float) ed0.y,  (float) ed0.z).setUv(1f, u0).setColor(1.0f, 0.98f, 0.96f, a);
+                bb.addVertex(mat, (float) ed1.x,  (float) ed1.y,  (float) ed1.z).setUv(1f, u1).setColor(1.0f, 0.98f, 0.96f, a);
+                bb.addVertex(mat, (float) sp1A.x, (float) sp1A.y, (float) sp1A.z).setUv(0f, u1).setColor(r * 0.72f, g * 0.72f, b * 0.72f, a);
+
+                // Левая грань лезвия
+                bb.addVertex(mat, (float) sp0B.x, (float) sp0B.y, (float) sp0B.z).setUv(0f, u0).setColor(r * 0.55f, g * 0.55f, b * 0.55f, a);
+                bb.addVertex(mat, (float) sp1B.x, (float) sp1B.y, (float) sp1B.z).setUv(0f, u1).setColor(r * 0.55f, g * 0.55f, b * 0.55f, a);
+                bb.addVertex(mat, (float) ed1.x,  (float) ed1.y,  (float) ed1.z).setUv(1f, u1).setColor(Math.min(1f, r + 0.35f), Math.min(1f, g + 0.35f), Math.min(1f, b + 0.35f), a);
+                bb.addVertex(mat, (float) ed0.x,  (float) ed0.y,  (float) ed0.z).setUv(1f, u0).setColor(Math.min(1f, r + 0.35f), Math.min(1f, g + 0.35f), Math.min(1f, b + 0.35f), a);
+            }
+        }
+        flush(bb);
+    }
 }

@@ -9,6 +9,7 @@ import com.aetherium.arcana.item.EternalElixirItem;
 import com.aetherium.arcana.item.GrimoireItem;
 import com.aetherium.arcana.item.PrismaticStaffItem;
 import com.aetherium.arcana.item.RingOfAetherItem;
+import com.aetherium.arcana.item.SealingDiamondItem;
 import com.aetherium.arcana.item.SoulLanternItem;
 import com.aetherium.arcana.item.SunDeityAmuletItem;
 import com.aetherium.arcana.item.WizardHatItem;
@@ -65,6 +66,9 @@ public class ModItems {
 
     public static final DeferredItem<SoulLanternItem> SOUL_LANTERN_RELIC = ITEMS.register("soul_lantern_relic",
             () -> new SoulLanternItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final DeferredItem<SealingDiamondItem> SEALING_DIAMOND = ITEMS.register("sealing_diamond",
+            () -> new SealingDiamondItem(new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.EPIC)));
 
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);

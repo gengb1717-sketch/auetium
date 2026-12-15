@@ -34,7 +34,7 @@ public class AetheriumMod {
         ModCreativeTabs.register(modEventBus);
 
         modEventBus.addListener(ModNetwork::register);
-        LOGGER.info("Aetherium Arcana v0.20.0 initialized.");
+        LOGGER.info("Aetherium Arcana v0.21.0 initialized.");
     }
 
     public static ResourceLocation id(String path) {

@@ -18,5 +18,6 @@
   "key.aetherium.spell_wheel": "Spell Radial Wheel",
   "key.aetherium.next_spell": "Next Spell",
   "key.aetherium.prev_spell": "Previous Spell",
-  "entity.aetherium.arcane_golem": "Ancient Stone Golem"
+  "entity.aetherium.arcane_golem": "Ancient Stone Golem",
+  "item.aetherium.sealing_diamond": "Sealing Diamond"
 }

@@ -208,6 +208,11 @@ public record VfxPayload(
     public static final int TYPE_JUDGMENT_SPEARS = 163;
     public static final int TYPE_THUNDER_DRAGON = 164;
 
+    // Rune School v0.21.0 Overhaul VFX
+    public static final int TYPE_RUNE_AXE = 165;
+    public static final int TYPE_RUNE_GIANT_STOMP = 166;
+    public static final int TYPE_RUNE_SEAL_RITUAL = 167;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

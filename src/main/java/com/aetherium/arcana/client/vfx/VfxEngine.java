@@ -116,6 +116,10 @@ public class VfxEngine {
             case VfxPayload.TYPE_BALL_LIGHTNING -> EFFECTS.add(new BallLightningEffect(pos, dir, (int) p.scale()));
             case VfxPayload.TYPE_JUDGMENT_SPEARS -> EFFECTS.add(new JudgmentSpearsEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_THUNDER_DRAGON -> EFFECTS.add(new ThunderDragonEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
+            // Rune School v0.21.0 Overhaul VFX
+            case VfxPayload.TYPE_RUNE_AXE -> EFFECTS.add(new RuneAxeEffect(pos, dir, (int) p.scale()));
+            case VfxPayload.TYPE_RUNE_GIANT_STOMP -> EFFECTS.add(new RuneGiantStompEffect(pos, p.scale()));
+            case VfxPayload.TYPE_RUNE_SEAL_RITUAL -> updateOrSpawnSealRitual((int) p.dx(), (int) p.dy(), (int) p.dz(), pos, p.scale());
             // Epic Slime School VFX
             case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
             case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
@@ -378,6 +382,7 @@ public class VfxEngine {
 
         // 0. Бескрайний Космос Измерения Пустоты (если игрок внутри разлома — скрывает обычный мир на 100%!)
         renderVoidDimensionEnvironment(poseStack, camPos, partialTick, timeSec);
+        renderDiamondPrisonEnvironment(poseStack, camPos, partialTick, timeSec);
 
         // 1. Ауры Алтарей
         if (!ALTAR_AURAS.isEmpty()) {
@@ -5629,6 +5634,7 @@ public class VfxEngine {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
 
+        if (ClientRuneStatusManager.isLocalPlayerImprisoned()) return;
         boolean inRealVoidDim = mc.level.dimension().location().equals(AetheriumMod.id("void_realm"));
         boolean inVirtualFallback = !inRealVoidDim && ClientVoidStatusManager.isLocalPlayerInRealm();
         if (!inRealVoidDim && !inVirtualFallback) return;
@@ -7507,13 +7513,28 @@ public class VfxEngine {
                 VfxMeshBuilder.endAdditive();
             }
 
-            // C. РУНА РАЗДОРА (безумие): яростная пурпурная руна-корона над головой!
-            if (re.madnessTicks > 0) {
-                float fade = Math.min(1f, re.madnessTicks / 10f);
+            // C. РУНА ВЕЛИКАНА: исполинские рунические кольца у ног + парящие скрижали вокруг гигантского мага!
+            if (re.giantTicks > 0) {
+                float fade = Math.min(1f, re.giantTicks / 14f);
+                float rBase = Math.max(1.85f, w * 1.45f);
                 VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.45, z), new Vec3(0, 1, 0),
-                        w * 0.95f * fade, timeSec * 5.2f, 0.98f, 0.20f, 0.92f, 0.92f * fade);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.12, z), new Vec3(0, 1, 0),
+                        rBase * fade, timeSec * 1.2f, 0.22f, 0.98f, 0.68f, 0.85f * fade);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.20, z), new Vec3(0, 1, 0),
+                        rBase * 0.68f * fade, -timeSec * 1.8f, 1.00f, 0.88f, 0.36f, 0.78f * fade);
                 VfxMeshBuilder.endAdditive();
+
+                if (!(living == mc.player && mc.options.getCameraType().isFirstPerson())) {
+                    VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+                    for (int k = 0; k < 3; k++) {
+                        double ang = timeSec * 1.4 + k * (Math.PI * 2.0 / 3.0);
+                        Vec3 out = new Vec3(Math.cos(ang), 0, Math.sin(ang));
+                        Vec3 tabPos = new Vec3(x + out.x * (rBase * 0.95), y + h * 0.58 + Math.sin(timeSec * 2.4 + k * 2.0) * 0.35, z + out.z * (rBase * 0.95));
+                        VfxMeshBuilder.drawRuneTablet(poseStack, tabPos, out, 0.42f * fade, 0.62f * fade, 0.06f,
+                                k == 1 ? 1.00f : 0.22f, k == 1 ? 0.88f : 0.98f, k == 1 ? 0.38f : 0.68f, 0.88f * fade);
+                    }
+                    VfxMeshBuilder.endAdditive();
+                }
             }
 
             // D. Обычное Руническое Клеймо
@@ -8650,6 +8671,268 @@ public class VfxEngine {
                         -timeSec * 4.0f, 0.26f, 0.88f, 1.00f, pFade * 0.88f);
                 VfxMeshBuilder.drawPlasmaPillar(poseStack, target, 16.0f, 2.2f * pFade, timeSec * 3.5f,
                         0.45f, 0.94f, 1.00f, pFade * 0.90f);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // =========================================================================
+    // RUNE SCHOOL v0.21.0 VFX: КРУТЯЩИЙСЯ 3D-РУННЫЙ ТОПОР, ШАГ ВЕЛИКАНА,
+    // 60-СЕКУНДНЫЙ РИТУАЛ ЗАПЕЧАТЫВАНИЯ И 360° КРИСТАЛЬНАЯ КАМЕРА АЛМАЗА!
+    // =========================================================================
+
+    private static void updateOrSpawnSealRitual(int ritualId, int targetEntityId, int casterEntityId, Vec3 pos, float progress) {
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof RuneSealRitualEffect sre && sre.ritualId == ritualId) {
+                if (progress < 0.0f) {
+                    sre.forceEnd = true;
+                } else {
+                    sre.progress = progress;
+                    sre.lastPos = pos;
+                    sre.staleTicks = 0;
+                }
+                return;
+            }
+        }
+        if (progress >= 0.0f) {
+            EFFECTS.add(new RuneSealRitualEffect(ritualId, targetEntityId, casterEntityId, pos, progress));
+        }
+    }
+
+    /**
+     * 360° Кристальная Камера внутри «Алмаза Заточения» для запечатанного игрока!
+     */
+    private static void renderDiamondPrisonEnvironment(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        if (!ClientRuneStatusManager.isLocalPlayerImprisoned()) return;
+
+        double px = mc.player.xo + (mc.player.getX() - mc.player.xo) * partialTick;
+        double py = mc.player.yo + (mc.player.getY() - mc.player.yo) * partialTick;
+        double pz = mc.player.zo + (mc.player.getZ() - mc.player.zo) * partialTick;
+        Vec3 center = new Vec3(px, py + 1.2, pz);
+
+        // 1. Глубокий бирюзово-сапфировый кристальный фон-оболочка вокруг узника
+        VfxMeshBuilder.beginOpaqueNoDepth(ModShaders.VOID_DIMENSION);
+        VfxMeshBuilder.drawPlasmaSphere(poseStack, camPos, 32.0f, 16, 24, timeSec * 0.05f,
+                0.28f, 0.92f, 1.00f, 1.00f);
+        VfxMeshBuilder.endNoDepth();
+
+        // 2. Гранёные полупрозрачные стенки огромного Алмаза, в котором заперт узник!
+        VfxMeshBuilder.beginTranslucent(ModShaders.FROST_CRYSTAL);
+        VfxMeshBuilder.drawIceBoulderPrison(poseStack, center, 4.8f, timeSec * 0.14f, 0.0f,
+                0.42f, 0.96f, 1.00f, 0.56f);
+        VfxMeshBuilder.endAdditive();
+
+        // 3. Рунические печати заточения под ногами и над головой внутри Алмаза
+        VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+        VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(px, 64.06, pz), new Vec3(0, 1, 0),
+                4.2f, timeSec * 0.65f, 0.22f, 0.98f, 0.72f, 0.92f);
+        VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(px, 64.12, pz), new Vec3(0, 1, 0),
+                2.6f, -timeSec * 1.15f, 0.44f, 0.94f, 1.00f, 0.85f);
+        VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(px, 68.2, pz), new Vec3(0, 1, 0),
+                3.6f, -timeSec * 0.85f, 1.00f, 0.88f, 0.40f, 0.82f);
+        VfxMeshBuilder.endAdditive();
+    }
+
+    // RUNE VFX A: Крутящийся 3D-Рунный Топор (variant: 0=Огненный, 1=Ледяной, 2=Бритвенный!)
+    private static class RuneAxeEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel, dir;
+        final int variant;
+        final List<Vec3> trail = new ArrayList<>();
+        int age = 0;
+
+        RuneAxeEffect(Vec3 origin, Vec3 vel, int variant) {
+            this.pos = origin; this.prevPos = origin; this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+            this.variant = variant;
+            trail.add(origin);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            pos = pos.add(vel);
+            trail.add(pos);
+            if (trail.size() > 10) trail.remove(0);
+
+            float er = variant == 0 ? 1.00f : (variant == 1 ? 0.45f : 0.28f);
+            float eg = variant == 0 ? 0.56f : (variant == 1 ? 0.94f : 1.00f);
+            float eb = variant == 0 ? 0.14f : (variant == 1 ? 1.00f : 0.74f);
+            for (int i = 0; i < 2; i++) {
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 0.45, (RNG.nextDouble() - 0.5) * 0.45, (RNG.nextDouble() - 0.5) * 0.45),
+                        vel.scale(-0.08), 0.13f, 14, er, eg, eb);
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && !mc.level.getBlockState(BlockPos.containing(pos)).isAir()) return false;
+            return age < 15;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float curAge = age + partialTick;
+            float fade = Math.max(0f, 1f - curAge / 15f);
+            float spin = curAge * (variant == 2 ? 1.45f : 1.15f);
+
+            var shader = variant == 0 ? ModShaders.FIRE_PLASMA
+                    : (variant == 1 ? ModShaders.FROST_CRYSTAL : ModShaders.RUNE_GLYPH);
+            float r = variant == 0 ? 1.00f : (variant == 1 ? 0.46f : 0.24f);
+            float g = variant == 0 ? 0.54f : (variant == 1 ? 0.94f : 1.00f);
+            float b = variant == 0 ? 0.12f : (variant == 1 ? 1.00f : 0.74f);
+
+            VfxMeshBuilder.beginAdditive(shader);
+            VfxMeshBuilder.drawSpinningRuneAxe(poseStack, cur, dir, spin, variant == 2 ? 1.38f : 1.24f, r, g, b, 0.98f * fade);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, variant == 2 ? 0.46f * fade : 0.36f * fade, r, g, b, 0.85f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // Сверкающий обод вращения топора
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, cur, dir.cross(new Vec3(0, 1, 0)).lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : dir.cross(new Vec3(0, 1, 0)),
+                    1.05f * fade, spin, variant == 2 ? 1.00f : r, variant == 2 ? 0.90f : g, variant == 2 ? 0.42f : b, 0.72f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // RUNE VFX B: Сейсмическая волна шага/прыжка Руны Великана!
+    private static class RuneGiantStompEffect implements VfxEffect {
+        final Vec3 center; final float radius; int age = 0;
+
+        RuneGiantStompEffect(Vec3 center, float radius) {
+            this.center = center; this.radius = radius;
+            for (int i = 0; i < 28; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.14 + RNG.nextDouble() * 0.26);
+                boolean gold = (i % 2 == 0);
+                spawnEmber(center.add(0, 0.2, 0), new Vec3(Math.cos(a) * sp, 0.20 + RNG.nextDouble() * 0.24, Math.sin(a) * sp),
+                        0.15f, 20, gold ? 1.00f : 0.22f, gold ? 0.88f : 0.98f, gold ? 0.36f : 0.68f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 22; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 22f, expand = 1f - (1f - t) * (1f - t), fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    radius * expand, timeSec * 2.4f, 0.22f, 0.98f, 0.68f, fade * 0.95f);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                    radius * 0.68f * expand, -timeSec * 3.2f, 1.00f, 0.88f, 0.36f, fade * 0.86f);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
+            VfxMeshBuilder.drawSeismicDisc(poseStack, center.add(0, 0.05, 0), radius * expand, 0.7f,
+                    0.26f, 0.98f, 0.70f, fade * 0.78f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // RUNE VFX C: 60-секундный Ритуал «Рунического Запечатывания» (растущий 3D-Алмаз + 4 скрижали + рунические цепи!)
+    private static class RuneSealRitualEffect implements VfxEffect {
+        final int ritualId, targetId, casterId;
+        Vec3 lastPos;
+        float progress;
+        boolean forceEnd = false;
+        int staleTicks = 0;
+
+        RuneSealRitualEffect(int ritualId, int targetId, int casterId, Vec3 startPos, float progress) {
+            this.ritualId = ritualId;
+            this.targetId = targetId;
+            this.casterId = casterId;
+            this.lastPos = startPos;
+            this.progress = progress;
+        }
+
+        @Override
+        public boolean tick() {
+            staleTicks++;
+            if (forceEnd || staleTicks > 30) return false;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                Entity tgt = mc.level.getEntity(targetId);
+                if (tgt != null && tgt.isAlive()) {
+                    lastPos = tgt.position();
+                    if (staleTicks % 2 == 0) {
+                        double a = RNG.nextDouble() * Math.PI * 2.0;
+                        double r = 2.6 - progress * 1.4;
+                        boolean cyan = RNG.nextBoolean();
+                        spawnEmber(lastPos.add(Math.cos(a) * r, 0.2 + RNG.nextDouble() * 2.4, Math.sin(a) * r),
+                                new Vec3(-Math.cos(a) * 0.05, 0.06, -Math.sin(a) * 0.05),
+                                0.12f, 18, cyan ? 0.36f : 0.22f, cyan ? 0.94f : 0.98f, cyan ? 1.00f : 0.68f);
+                    }
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Minecraft mc = Minecraft.getInstance();
+            Vec3 tgtBase = lastPos;
+            float tgtH = 1.9f;
+            Vec3 casterPos = null;
+
+            if (mc.level != null) {
+                Entity tgt = mc.level.getEntity(targetId);
+                if (tgt != null && tgt.isAlive()) {
+                    tgtBase = new Vec3(
+                            tgt.xo + (tgt.getX() - tgt.xo) * partialTick,
+                            tgt.yo + (tgt.getY() - tgt.yo) * partialTick,
+                            tgt.zo + (tgt.getZ() - tgt.zo) * partialTick
+                    );
+                    tgtH = Math.max(1.4f, tgt.getBbHeight());
+                }
+                Entity cast = mc.level.getEntity(casterId);
+                if (cast != null && cast.isAlive()) {
+                    casterPos = new Vec3(
+                            cast.xo + (cast.getX() - cast.xo) * partialTick,
+                            cast.yo + (cast.getY() - cast.yo) * partialTick + 1.2,
+                            cast.zo + (cast.getZ() - cast.zo) * partialTick
+                    );
+                }
+            }
+
+            Vec3 tgtMid = tgtBase.add(0, tgtH * 0.55, 0);
+            float p = Math.max(0.02f, Math.min(1.0f, progress));
+            float ringRad = 3.2f - p * 1.35f; // Медленно сжимается за 60 секунд!
+
+            // 1. Вращающиеся концентрические печати заточения снизу и сверху
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, tgtBase.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    ringRad, timeSec * (1.2f + p * 3.5f), 0.22f, 0.96f, 0.72f, 0.92f);
+            VfxMeshBuilder.drawMagicRing(poseStack, tgtBase.add(0, 0.14, 0), new Vec3(0, 1, 0),
+                    ringRad * 0.65f, -timeSec * (1.8f + p * 4.5f), 0.36f, 0.92f, 1.00f, 0.88f);
+            VfxMeshBuilder.drawMagicRing(poseStack, tgtBase.add(0, tgtH + 0.85, 0), new Vec3(0, 1, 0),
+                    ringRad * 0.78f, timeSec * (2.2f + p * 4.0f), 1.00f, 0.88f, 0.38f, 0.82f);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. Постепенно материализующийся и сжимающийся 3D-АЛМАЗ ЗАТОЧЕНИЯ вокруг жертвы!
+            float prismRad = (1.65f - p * 0.42f) * Math.max(0.75f, tgtH * 0.55f);
+            float prismAlpha = 0.20f + p * 0.55f;
+            VfxMeshBuilder.beginTranslucent(ModShaders.FROST_CRYSTAL);
+            VfxMeshBuilder.drawIceBoulderPrison(poseStack, tgtMid, prismRad, timeSec * (0.65f + p * 2.2f), 0.0f,
+                    0.34f, 0.94f, 1.00f, prismAlpha);
+            VfxMeshBuilder.endAdditive();
+
+            // 3. 4 парящие рунические скрижали вокруг жертвы + связующий луч от мага!
+            VfxMeshBuilder.beginAdditive(ModShaders.RUNE_GLYPH);
+            for (int k = 0; k < 4; k++) {
+                double a = timeSec * (0.9 + p * 2.4) + k * (Math.PI * 0.5);
+                Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+                Vec3 tab = tgtMid.add(out.scale(ringRad * 0.85)).add(0, Math.sin(timeSec * 3.0 + k * 1.5) * 0.22, 0);
+                VfxMeshBuilder.drawRuneTablet(poseStack, tab, out, 0.36f, 0.54f, 0.05f,
+                        0.22f, 0.98f, 0.72f, 0.70f + p * 0.28f);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            if (casterPos != null) {
+                VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+                VfxMeshBuilder.drawConstellationLine(poseStack, casterPos, tgtMid, camPos,
+                        0.12f + p * 0.10f, 0.30f, 0.96f, 0.82f, 0.85f);
                 VfxMeshBuilder.endAdditive();
             }
         }
