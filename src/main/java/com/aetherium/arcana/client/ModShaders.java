@@ -34,6 +34,8 @@ public class ModShaders {
     public static ShaderInstance RUNE_GLYPH;
     public static ShaderInstance GOLEM_FORGE;
     public static ShaderInstance LIGHTNING_ARC;
+    public static ShaderInstance ILLUSION_PRISM;
+    public static ShaderInstance MIND_EYE;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -143,6 +145,16 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_lightning_arc"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> LIGHTNING_ARC = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_illusion_prism"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> ILLUSION_PRISM = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_mind_eye"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> MIND_EYE = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

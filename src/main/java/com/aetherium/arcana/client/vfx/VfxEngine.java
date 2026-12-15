@@ -10,6 +10,7 @@ import com.aetherium.arcana.client.ClientStarStatusManager;
 import com.aetherium.arcana.client.ClientRuneStatusManager;
 import com.aetherium.arcana.client.ClientGolemStatusManager;
 import com.aetherium.arcana.client.ClientLightningStatusManager;
+import com.aetherium.arcana.client.ClientIllusionStatusManager;
 import com.aetherium.arcana.client.ClientGravityManager;
 import com.aetherium.arcana.client.ClientSlimeStatusManager;
 import com.aetherium.arcana.client.ModShaders;
@@ -120,6 +121,19 @@ public class VfxEngine {
             case VfxPayload.TYPE_RUNE_AXE -> EFFECTS.add(new RuneAxeEffect(pos, dir, (int) p.scale()));
             case VfxPayload.TYPE_RUNE_GIANT_STOMP -> EFFECTS.add(new RuneGiantStompEffect(pos, p.scale()));
             case VfxPayload.TYPE_RUNE_SEAL_RITUAL -> updateOrSpawnSealRitual((int) p.dx(), (int) p.dy(), (int) p.dz(), pos, p.scale());
+            // Epic Illusion School VFX (v0.22.0)
+            case VfxPayload.TYPE_CAST_SIGIL_ILLUSION -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 12));
+            case VfxPayload.TYPE_ALTAR_RITUAL_ILLUSION -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 12));
+            case VfxPayload.TYPE_ILLUSION_BURST -> EFFECTS.add(new IllusionBurstEffect(pos, p.dx() > 0.5, p.scale()));
+            case VfxPayload.TYPE_PSYCHIC_LANCE -> EFFECTS.add(new PsychicLanceEffect(pos, dir));
+            case VfxPayload.TYPE_PHANTOM_CLONE_SPAWN -> EFFECTS.add(new PhantomCloneEffect((int) p.dx(), pos, (int) p.dy(), (float) p.dz(), p.scale()));
+            case VfxPayload.TYPE_PHANTOM_CLONE_UPDATE -> updatePhantomClone((int) p.dx(), pos, (int) p.dy(), (float) p.dz());
+            case VfxPayload.TYPE_MIND_FOG -> EFFECTS.add(new MindFogEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_HYPNOTIC_EYE -> EFFECTS.add(new HypnoticEyeEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_PSYCHIC_BEAM -> EFFECTS.add(new PsychicBeamEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_MIND_SHATTER_MIRROR -> EFFECTS.add(new MindShatterMirrorEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_MIRROR_LABYRINTH -> EFFECTS.add(new MirrorLabyrinthEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_ILLUSION_STEALTH_PUFF -> EFFECTS.add(new IllusionStealthPuffEffect(pos, p.scale()));
             // Epic Slime School VFX
             case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
             case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
@@ -363,7 +377,7 @@ public class VfxEngine {
                 || ModShaders.EARTH_STONE == null || ModShaders.SEISMIC_CRACK == null
                 || ModShaders.VOID_RIFT == null || ModShaders.VOID_TEAR == null || ModShaders.VOID_DIMENSION == null || ModShaders.VOID_FLOOR == null
                 || ModShaders.STAR_LIGHT == null || ModShaders.CONSTELLATION == null || ModShaders.STAR_NEBULA == null
-                || ModShaders.RUNE_GLYPH == null || ModShaders.GOLEM_FORGE == null || ModShaders.LIGHTNING_ARC == null
+                || ModShaders.RUNE_GLYPH == null || ModShaders.GOLEM_FORGE == null || ModShaders.LIGHTNING_ARC == null || ModShaders.ILLUSION_PRISM == null || ModShaders.MIND_EYE == null
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             return;
@@ -413,6 +427,7 @@ public class VfxEngine {
         renderStarStatuses(poseStack, camPos, partialTick, timeSec);
         renderRuneAndGolemStatuses(poseStack, camPos, partialTick, timeSec);
         renderLightningStatuses(poseStack, camPos, partialTick, timeSec);
+        renderIllusionStatuses(poseStack, camPos, partialTick, timeSec);
         renderArchmageEquipmentAuras(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
@@ -577,6 +592,9 @@ public class VfxEngine {
             } else if (schoolMode == 11) {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 3.4f, 0.22f, 0.86f, 1.00f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.66f, -t * 5.2f, 0.82f, 0.72f, 1.00f, alpha * 0.95f);
+            } else if (schoolMode == 12) {
+                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.8f, 0.92f, 0.38f, 1.00f, alpha);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.68f, -t * 4.4f, 0.36f, 0.96f, 1.00f, alpha * 0.94f);
             } else {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 1.0f, 0.55f, 0.12f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 1.0f, 0.9f, 0.45f, alpha * 0.85f);
@@ -595,9 +613,9 @@ public class VfxEngine {
             this.center = center;
             this.scale = scale;
             this.schoolMode = schoolMode;
-            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : 1.0f))))))))));
-            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : (schoolMode == 9 ? 0.96f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : 0.72f))))))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : (schoolMode == 9 ? 0.69f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : 0.20f))))))))));
+            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : (schoolMode == 12 ? 0.92f : 1.0f)))))))))));
+            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : (schoolMode == 9 ? 0.96f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : (schoolMode == 12 ? 0.38f : 0.72f)))))))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : (schoolMode == 9 ? 0.69f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : (schoolMode == 12 ? 1.00f : 0.20f)))))))))));
             for (int i = 0; i < 36; i++) {
                 double ang = RNG.nextDouble() * Math.PI * 2.0, spd = 0.08 + RNG.nextDouble() * 0.16;
                 spawnEmber(center.add(Math.cos(ang) * 0.4, 0, Math.sin(ang) * 0.4),
@@ -611,9 +629,9 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 44f, alpha = (float) Math.sin(t * Math.PI);
-            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : 1.0f))))))))));
-            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : (schoolMode == 9 ? 0.95f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : 0.65f))))))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : (schoolMode == 9 ? 0.68f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : 0.15f))))))))));
+            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : (schoolMode == 12 ? 0.92f : 1.0f)))))))))));
+            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : (schoolMode == 9 ? 0.95f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : (schoolMode == 12 ? 0.42f : 0.65f)))))))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : (schoolMode == 9 ? 0.68f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : (schoolMode == 12 ? 1.00f : 0.15f)))))))))));
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.2 + t * 2.4, 0), new Vec3(0, 1, 0),
@@ -622,7 +640,7 @@ public class VfxEngine {
                     (0.8f + 2.4f * t) * scale, -timeSec * 4.5f, Math.min(1f, r + 0.4f), Math.min(1f, g + 0.1f), Math.min(1f, b + 0.3f), alpha * 0.85f);
             VfxMeshBuilder.endAdditive();
 
-            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : (schoolMode == 8 ? ModShaders.STAR_LIGHT : (schoolMode == 9 ? ModShaders.RUNE_GLYPH : (schoolMode == 10 ? ModShaders.GOLEM_FORGE : (schoolMode == 11 ? ModShaders.LIGHTNING_ARC : ModShaders.FIRE_PLASMA))))))))));
+            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : (schoolMode == 8 ? ModShaders.STAR_LIGHT : (schoolMode == 9 ? ModShaders.RUNE_GLYPH : (schoolMode == 10 ? ModShaders.GOLEM_FORGE : (schoolMode == 11 ? ModShaders.LIGHTNING_ARC : (schoolMode == 12 ? ModShaders.ILLUSION_PRISM : ModShaders.FIRE_PLASMA)))))))))));
             VfxMeshBuilder.beginAdditive(shader);
             VfxMeshBuilder.drawVortexFunnel(poseStack, center.add(0, -0.35, 0), 3.6f * scale,
                     0.35f * scale, 1.15f * scale, timeSec * 1.5f, r, g, b, alpha * 0.75f);
@@ -8933,6 +8951,548 @@ public class VfxEngine {
                 VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
                 VfxMeshBuilder.drawConstellationLine(poseStack, casterPos, tgtMid, camPos,
                         0.12f + p * 0.10f, 0.30f, 0.96f, 0.82f, 0.85f);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // =========================================================================
+    // EPIC ILLUSION SCHOOL 3D VFX (v0.22.0):
+    // ПРИЗМАТИЧЕСКИЕ ЗЕРКАЛА, 3D-КЛОНЫ, ПСИХИЧЕСКИЕ КЛЕТКИ, ОКО СНА, ЛАБИРИНТ!
+    // =========================================================================
+
+    private static void updatePhantomClone(int cloneId, Vec3 newPos, int remTicks, float yawRad) {
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof PhantomCloneEffect pce && pce.cloneId == cloneId) {
+                pce.targetPos = newPos;
+                pce.targetYaw = yawRad;
+                if (remTicks <= 0) pce.forceEnd = true;
+                return;
+            }
+        }
+    }
+
+    private static void renderIllusionStatuses(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var list = ClientIllusionStatusManager.getAll();
+        if (list.isEmpty()) return;
+
+        for (ClientIllusionStatusManager.IllusionClientEntry ie : list) {
+            Entity ent = mc.level.getEntity(ie.entityId);
+            if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
+
+            double x = living.xo + (living.getX() - living.xo) * partialTick;
+            double y = living.yo + (living.getY() - living.yo) * partialTick;
+            double z = living.zo + (living.getZ() - living.zo) * partialTick;
+            float h = living.getBbHeight();
+            float w = Math.max(0.65f, living.getBbWidth());
+
+            // 1. ЗАТУМАНИВАНИЕ РАЗУМА: парящие осколки зеркал и переливающееся кольцо тумана вокруг головы!
+            if (ie.hazeTicks > 0) {
+                float fade = Math.min(1f, ie.hazeTicks / 10f);
+                VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+                for (int k = 0; k < 3; k++) {
+                    double ang = timeSec * 2.4 + k * (Math.PI * 2.0 / 3.0) + ie.entityId;
+                    double rad = w * 0.92;
+                    Vec3 out = new Vec3(Math.cos(ang), 0, Math.sin(ang));
+                    Vec3 shardP = new Vec3(x + out.x * rad, y + h + 0.12 + Math.sin(timeSec * 3.5 + k * 2.0) * 0.12, z + out.z * rad);
+                    VfxMeshBuilder.drawMirrorGlassPane(poseStack, shardP, out, 0.16f * fade, 0.24f * fade, 0.03f,
+                            0.94f, 0.44f, 1.00f, 0.85f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.18, z), new Vec3(0, 1, 0),
+                        w * 0.98f * fade, -timeSec * 2.6f, 0.92f, 0.42f, 1.00f, 0.72f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 2. ПСИХИЧЕСКИЙ СОН: вращающееся Всевидящее Гипнотическое Око прямо над спящей целью!
+            if (ie.dreamTicks > 0) {
+                float fade = Math.min(1f, ie.dreamTicks / 10f);
+                Vec3 eyePos = new Vec3(x, y + h + 0.78 + Math.sin(timeSec * 2.6 + ie.entityId) * 0.12, z);
+                Vec3 toCam = camPos.subtract(eyePos);
+                toCam = toCam.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : toCam.normalize();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MIND_EYE);
+                VfxMeshBuilder.drawHypnoticEye3D(poseStack, eyePos, toCam, 0.78f * fade, 0.0f,
+                        0.96f, 0.48f, 1.00f, 0.96f * fade);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.08, z), new Vec3(0, 1, 0),
+                        w * 1.25f * fade, timeSec * 1.4f, 0.40f, 0.95f, 1.00f, 0.78f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 3. ПСИХИЧЕСКАЯ КЛЕТКА: 6 вращающихся 3D-панелей зеркального стекла, запирающих цель внутри!
+            if (ie.cageTicks > 0) {
+                float fade = Math.min(1f, ie.cageTicks / 10f);
+                float cageR = Math.max(0.95f, w * 1.15f);
+                float cageH = Math.max(1.15f, h * 0.62f);
+                Vec3 mid = new Vec3(x, y + h * 0.54, z);
+
+                VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+                for (int i = 0; i < 6; i++) {
+                    double ang = timeSec * 0.95 + i * (Math.PI / 3.0);
+                    Vec3 out = new Vec3(Math.cos(ang), 0, Math.sin(ang));
+                    Vec3 panePos = mid.add(out.scale(cageR));
+                    VfxMeshBuilder.drawMirrorGlassPane(poseStack, panePos, out,
+                            cageR * 0.48f * fade, cageH * fade, 0.05f,
+                            i % 2 == 0 ? 0.94f : 0.46f, i % 2 == 0 ? 0.44f : 0.94f, 1.00f, 0.88f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.09, z), new Vec3(0, 1, 0),
+                        cageR * 1.18f * fade, timeSec * 2.4f, 0.92f, 0.40f, 1.00f, 0.90f * fade);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.42, z), new Vec3(0, 1, 0),
+                        cageR * 0.92f * fade, -timeSec * 3.0f, 0.36f, 0.96f, 1.00f, 0.88f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 4. ПРИЗРАЧНАЯ НЕВИДИМОСТЬ: тонкое перламутровое кольцо и осколки под ногами мага (только для союзников/3-го лица)
+            if (ie.stealthTicks > 0 && !(living == mc.player && mc.options.getCameraType().isFirstPerson())) {
+                float fade = Math.min(1f, ie.stealthTicks / 10f);
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.07, z), new Vec3(0, 1, 0),
+                        0.85f * fade, timeSec * 2.0f, 0.56f, 0.94f, 1.00f, 0.45f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // ILLUSION VFX 1: Калейдоскопный зеркальный взрыв / раскол призмы!
+    private static class IllusionBurstEffect implements VfxEffect {
+        final Vec3 center; final boolean major; final float scale; int age = 0;
+
+        IllusionBurstEffect(Vec3 center, boolean major, float scale) {
+            this.center = center; this.major = major; this.scale = scale;
+            int cnt = Math.min(72, (int) (28 * scale));
+            for (int i = 0; i < cnt; i++) {
+                double th = RNG.nextDouble() * Math.PI * 2.0, ph = (RNG.nextDouble() - 0.3) * Math.PI;
+                double spd = (0.16 + RNG.nextDouble() * 0.36) * Math.min(2.0, scale);
+                boolean aqua = (i % 3 == 0);
+                boolean pearl = (i % 5 == 0);
+                spawnEmber(center, new Vec3(Math.cos(th) * Math.cos(ph) * spd, Math.sin(ph) * spd + 0.10, Math.sin(th) * Math.cos(ph) * spd),
+                        0.13f, 18 + RNG.nextInt(14),
+                        pearl ? 1.00f : (aqua ? 0.34f : 0.94f),
+                        pearl ? 0.96f : (aqua ? 0.96f : 0.36f),
+                        1.00f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 24; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 24f, expand = 1f - (float) Math.pow(1f - t, 3.0), fade = Math.max(0f, 1f - t * t);
+
+            // Разлетающиеся во все стороны 3D-осколки зеркального стекла!
+            VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+            int shards = major ? 10 : 6;
+            for (int i = 0; i < shards; i++) {
+                double a = i * (Math.PI * 2.0 / shards) + 0.25;
+                Vec3 dir = new Vec3(Math.cos(a), (i % 2 == 0 ? 0.35 : -0.15), Math.sin(a)).normalize();
+                Vec3 p = center.add(dir.scale((0.35f + 2.45f * expand) * scale));
+                VfxMeshBuilder.drawMirrorGlassPane(poseStack, p, dir,
+                        0.28f * scale * fade, 0.44f * scale * fade, 0.04f,
+                        i % 2 == 0 ? 0.94f : 0.38f, i % 2 == 0 ? 0.40f : 0.96f, 1.00f, 0.92f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.65f + 2.8f * expand) * scale,
+                    t * 3.5f, 0.94f, 0.40f, 1.00f, fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0.35, 0.85, -0.35), (0.5f + 2.1f * expand) * scale,
+                    -t * 5.0f, 0.36f, 0.96f, 1.00f, fade * 0.85f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 2: Психический Клинок (стремительное 3D-лезвие + двойной хроматический шлейф!)
+    private static class PsychicLanceEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel, dir;
+        final List<Vec3> trail = new ArrayList<>();
+        int age = 0;
+
+        PsychicLanceEffect(Vec3 origin, Vec3 vel) {
+            this.pos = origin; this.prevPos = origin; this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+            trail.add(origin);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            pos = pos.add(vel);
+            trail.add(pos);
+            if (trail.size() > 10) trail.remove(0);
+            spawnEmber(pos, vel.scale(-0.08), 0.12f, 12, age % 2 == 0 ? 0.94f : 0.36f, age % 2 == 0 ? 0.40f : 0.96f, 1.00f);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && !mc.level.getBlockState(BlockPos.containing(pos)).isAir()) return false;
+            return age < 13;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float fade = Math.max(0f, 1f - (age + partialTick) / 13f);
+            VfxMeshBuilder.beginAdditive(ModShaders.ILLUSION_PRISM);
+            VfxMeshBuilder.drawPsychicBlade(poseStack, cur, dir, 2.35f, 0.22f, timeSec * 12f, 0.94f, 0.44f, 1.00f, fade);
+            // Призрачный двойник-отголосок клинка чуть позади (эффект хроматического смещения!)
+            VfxMeshBuilder.drawPsychicBlade(poseStack, cur.subtract(dir.scale(0.55)), dir, 1.85f, 0.18f, -timeSec * 10f, 0.36f, 0.96f, 1.00f, fade * 0.65f);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.32f * fade, 0.92f, 0.44f, 1.00f, 0.82f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 3: Живой анимированный 3D-Призрачный Клон (бежит, размахивает руками и оставляет зеркальные отголоски!)
+    private static class PhantomCloneEffect implements VfxEffect {
+        final int cloneId, maxAge;
+        final float scale;
+        Vec3 pos, prevPos, targetPos;
+        float yaw, targetYaw, walkCycle = 0f;
+        boolean forceEnd = false;
+        int age = 0;
+
+        PhantomCloneEffect(int cloneId, Vec3 startPos, int duration, float startYaw, float scale) {
+            this.cloneId = cloneId;
+            this.pos = startPos; this.prevPos = startPos; this.targetPos = startPos;
+            this.maxAge = duration;
+            this.yaw = startYaw; this.targetYaw = startYaw;
+            this.scale = scale;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            double moved = pos.distanceTo(targetPos);
+            pos = pos.lerp(targetPos, 0.45);
+            yaw = yaw + (float) Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw)) * 0.35f;
+            walkCycle += (float) Math.max(0.22, Math.min(0.85, moved * 1.4));
+            if (age % 3 == 0) {
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 0.6, 0.4 + RNG.nextDouble() * 1.3, (RNG.nextDouble() - 0.5) * 0.6),
+                        new Vec3(0, 0.04, 0), 0.10f, 14, age % 6 == 0 ? 0.36f : 0.94f, age % 6 == 0 ? 0.96f : 0.40f, 1.00f);
+            }
+            return !forceEnd && age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float t = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, t / 5f), Math.min(1f, (maxAge - t) / 6f)));
+
+            // 1. Основной 3D-голографический Клон + смещённый циановый мираж-отголосок!
+            VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+            VfxMeshBuilder.drawPhantomClone(poseStack, cur, yaw, walkCycle + partialTick * 0.35f,
+                    scale, 0.92f, 0.44f, 1.00f, 0.88f * env);
+            Vec3 ghostShift = new Vec3(Math.cos(timeSec * 6.0) * 0.14, 0.02, Math.sin(timeSec * 6.0) * 0.14);
+            VfxMeshBuilder.drawPhantomClone(poseStack, cur.add(ghostShift), yaw, walkCycle + partialTick * 0.35f - 0.4f,
+                    scale * 1.02f, 0.36f, 0.96f, 1.00f, 0.42f * env);
+
+            // 2 парящих осколка зеркала вокруг клона
+            for (int k = 0; k < 2; k++) {
+                double a = timeSec * 3.0 + k * Math.PI + cloneId;
+                Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+                VfxMeshBuilder.drawMirrorGlassPane(poseStack, cur.add(out.scale(0.85)).add(0, 1.15 + Math.sin(timeSec * 4.0 + k) * 0.2, 0),
+                        out, 0.16f * env, 0.28f * env, 0.03f, 0.88f, 0.56f, 1.00f, 0.86f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, cur.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    0.95f * env, timeSec * 2.5f, 0.92f, 0.42f, 1.00f, 0.82f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 4: Туман Разума (переливающийся купол-дымка + 6 парящих зеркал-миражей + гипнотические кольца!)
+    private static class MindFogEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+
+        MindFogEffect(Vec3 center, int duration, float radius) {
+            this.center = center; this.maxAge = duration; this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < maxAge - 8) {
+                for (int i = 0; i < 6; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                    boolean aqua = (i % 2 == 0);
+                    spawnEmber(center.add(Math.cos(a) * r, 0.2 + RNG.nextDouble() * 2.6, Math.sin(a) * r),
+                            new Vec3((RNG.nextDouble() - 0.5) * 0.06, 0.03, (RNG.nextDouble() - 0.5) * 0.06),
+                            0.18f, 24, aqua ? 0.36f : 0.94f, aqua ? 0.96f : 0.38f, 1.00f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 14f)));
+
+            // 1. Полупрозрачный радужно-дымчатый купол тумана разума + 6 парящих осколков зеркал по периметру
+            VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+            VfxMeshBuilder.drawShockwaveDome(poseStack, center, radius * env, 0.48f, timeSec * 0.55f,
+                    0.88f, 0.42f, 1.00f, 0.40f * env);
+            for (int k = 0; k < 6; k++) {
+                double a = timeSec * 0.55 + k * (Math.PI / 3.0);
+                Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+                Vec3 p = center.add(out.scale(radius * 0.88 * env)).add(0, 1.55 + Math.sin(timeSec * 2.0 + k * 1.4) * 0.35, 0);
+                VfxMeshBuilder.drawMirrorGlassPane(poseStack, p, out, 0.48f * env, 0.92f * env, 0.05f,
+                        k % 2 == 0 ? 0.94f : 0.38f, k % 2 == 0 ? 0.40f : 0.96f, 1.00f, 0.78f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 2. Гипнотическая спираль на земле + ленты тумана
+            VfxMeshBuilder.beginAdditive(ModShaders.MIND_EYE);
+            VfxMeshBuilder.drawHypnoticEye3D(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    radius * 0.82f * env, timeSec * 0.45f, 0.94f, 0.42f, 1.00f, 0.68f * env);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
+                    radius * env, -timeSec * 0.9f, 0.36f, 0.96f, 1.00f, 0.85f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 5: Гипнотический Сон (гигантское Всевидящее 3D-Око в небе + опускающиеся кольца гипноза!)
+    private static class HypnoticEyeEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+
+        HypnoticEyeEffect(Vec3 center, int duration, float radius) {
+            this.center = center; this.maxAge = duration; this.radius = radius;
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
+            Vec3 eyeCenter = center.add(0, 3.85 + Math.sin(timeSec * 2.2) * 0.18, 0);
+            Vec3 toCam = camPos.subtract(eyeCenter);
+            toCam = toCam.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : toCam.normalize();
+
+            // 1. Гигантское Всевидящее Гипнотическое Око, смотрящее на мир и на землю!
+            VfxMeshBuilder.beginAdditive(ModShaders.MIND_EYE);
+            VfxMeshBuilder.drawHypnoticEye3D(poseStack, eyeCenter, toCam, 2.35f * env, 0.0f,
+                    0.96f, 0.44f, 1.00f, 0.98f * env);
+            VfxMeshBuilder.drawHypnoticEye3D(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    radius * 0.90f * env, timeSec * 0.6f, 0.42f, 0.94f, 1.00f, 0.78f * env);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. 3 нисходящих гипнотических кольца-волны от Ока к земле!
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            for (int i = 0; i < 3; i++) {
+                float ph = (timeSec * 1.45f + i / 3.0f) % 1.0f;
+                float yRing = 3.8f * (1f - ph) + 0.15f * ph;
+                float rRing = (0.8f + radius * 0.95f * ph) * env;
+                float aRing = (float) Math.sin(ph * Math.PI) * 0.88f * env;
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, yRing, 0), new Vec3(0, 1, 0),
+                        rRing, timeSec * (i % 2 == 0 ? 2.4f : -2.4f),
+                        i % 2 == 0 ? 0.94f : 0.36f, i % 2 == 0 ? 0.40f : 0.96f, 1.00f, aRing);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 6: Психический луч-рикошет между зеркалами / клонами
+    private static class PsychicBeamEffect implements VfxEffect {
+        final Vec3 start, end; final float scale; int age = 0;
+        PsychicBeamEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start; this.end = end; this.scale = scale;
+        }
+        @Override public boolean tick() { return ++age < 12; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 12f, fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginAdditive(ModShaders.ILLUSION_PRISM);
+            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.24f * scale * fade, 0.94f, 0.40f, 1.00f, fade * 0.95f);
+            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.10f * scale * fade, 0.56f, 0.98f, 1.00f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 7: Раскол Сознания — огромное зеркало открывается за врагом и разбивается осколками прямо сквозь него!
+    private static class MindShatterMirrorEffect implements VfxEffect {
+        final Vec3 center, dir; final float scale; int age = 0;
+        static final int SHATTER_TICK = 7;
+        static final int MAX_AGE = 24;
+
+        MindShatterMirrorEffect(Vec3 center, Vec3 dir, float scale) {
+            this.center = center;
+            this.dir = dir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : dir.normalize();
+            this.scale = scale;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == SHATTER_TICK) {
+                for (int i = 0; i < 24; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.15 + RNG.nextDouble() * 0.28) * scale;
+                    spawnEmber(center, new Vec3(Math.cos(a) * sp, (RNG.nextDouble() - 0.3) * 0.28, Math.sin(a) * sp),
+                            0.14f, 16, i % 2 == 0 ? 0.94f : 0.36f, i % 2 == 0 ? 0.40f : 0.96f, 1.00f);
+                }
+            }
+            return age < MAX_AGE;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+            if (cur < SHATTER_TICK) {
+                float p = cur / SHATTER_TICK;
+                VfxMeshBuilder.drawMirrorGlassPane(poseStack, center, dir, 1.05f * scale * p, 1.65f * scale * p, 0.08f,
+                        0.96f, 0.44f, 1.00f, 0.95f);
+            } else {
+                float st = (cur - SHATTER_TICK) / (MAX_AGE - SHATTER_TICK);
+                float fade = Math.max(0f, 1f - st * st);
+                for (int k = 0; k < 8; k++) {
+                    double a = k * (Math.PI * 0.25) + 0.3;
+                    Vec3 out = new Vec3(Math.cos(a), Math.sin(k * 1.4) * 0.45, Math.sin(a)).normalize();
+                    Vec3 sp = center.add(out.scale(2.8f * scale * st));
+                    VfxMeshBuilder.drawMirrorGlassPane(poseStack, sp, out,
+                            0.32f * scale * fade, 0.48f * scale * fade, 0.04f,
+                            k % 2 == 0 ? 0.96f : 0.38f, k % 2 == 0 ? 0.42f : 0.96f, 1.00f, 0.92f * fade);
+                }
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MIND_EYE);
+            float eyeFade = Math.max(0f, 1f - cur / MAX_AGE);
+            VfxMeshBuilder.drawHypnoticEye3D(poseStack, center.add(0, 1.1 * scale, 0), camPos.subtract(center),
+                    (0.7f + 0.8f * (cur / MAX_AGE)) * scale, 0f, 0.96f, 0.42f, 1.00f, eyeFade * 0.90f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 8: Вспышка ухода в Невидимость (рассыпающийся мираж-дымка)
+    private static class IllusionStealthPuffEffect implements VfxEffect {
+        final Vec3 center; final float scale; int age = 0;
+        IllusionStealthPuffEffect(Vec3 center, float scale) {
+            this.center = center; this.scale = scale;
+            for (int i = 0; i < 24; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.08 + RNG.nextDouble() * 0.16;
+                spawnEmber(center.add(0, (RNG.nextDouble() - 0.5) * 1.2, 0),
+                        new Vec3(Math.cos(a) * sp, 0.06 + RNG.nextDouble() * 0.10, Math.sin(a) * sp),
+                        0.15f, 18, i % 2 == 0 ? 0.94f : 0.36f, i % 2 == 0 ? 0.44f : 0.96f, 1.00f);
+            }
+        }
+        @Override public boolean tick() { return ++age < 16; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 16f, fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.6f + 1.8f * t) * scale,
+                    timeSec * 4.5f, 0.40f, 0.96f, 1.00f, fade * 0.90f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 9: УЛЬТА «ЗЕРКАЛЬНЫЙ ЛАБИРИНТ» — ЗАЛ ИЗ 8 ГИГАНТСКИХ ЗЕРКАЛ, ВСЕВИДЯЩЕЕ ОКО И 5 ТАНЦУЮЩИХ КЛОНОВ!
+    private static class MirrorLabyrinthEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius;
+        static final int SHATTER_TICK = 116;
+        int age = 0;
+
+        MirrorLabyrinthEffect(Vec3 center, int duration, float radius) {
+            this.center = center; this.maxAge = duration; this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < maxAge - 6) {
+                for (int i = 0; i < 7; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * radius;
+                    boolean aqua = (i % 2 == 0);
+                    spawnEmber(center.add(Math.cos(a) * r, 0.4 + RNG.nextDouble() * 5.2, Math.sin(a) * r),
+                            new Vec3((RNG.nextDouble() - 0.5) * 0.05, 0.04, (RNG.nextDouble() - 0.5) * 0.05),
+                            0.14f, 24, aqua ? 0.36f : 0.94f, aqua ? 0.96f : 0.38f, 1.00f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float rise = Math.min(1f, cur / 12.0f);
+            float postFade = cur < SHATTER_TICK ? 1.0f : Math.max(0f, 1f - (cur - SHATTER_TICK) / (maxAge - SHATTER_TICK));
+            float env = Math.max(0f, Math.min(rise, postFade));
+            float rNow = radius * (0.35f + 0.65f * rise);
+
+            // 1. Калейдоскопный гипнотический пол + гигантское Всевидящее Око над всем Залом Зеркал!
+            VfxMeshBuilder.beginAdditive(ModShaders.MIND_EYE);
+            VfxMeshBuilder.drawHypnoticEye3D(poseStack, center.add(0, 0.09, 0), new Vec3(0, 1, 0),
+                    rNow * 0.92f, timeSec * 0.35f, 0.92f, 0.40f, 1.00f, 0.78f * env);
+            VfxMeshBuilder.drawHypnoticEye3D(poseStack, center.add(0, 8.6f, 0), new Vec3(0, -1, 0),
+                    rNow * 0.58f, -timeSec * 0.55f, 0.42f, 0.96f, 1.00f, 0.90f * env);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
+                    rNow, timeSec * 0.7f, 0.94f, 0.40f, 1.00f, 0.90f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.20, 0), new Vec3(0, 1, 0),
+                    rNow * 0.60f, -timeSec * 1.25f, 0.36f, 0.96f, 1.00f, 0.85f * env);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. 8 ГИГАНТСКИХ ЗЕРКАЛЬНЫХ МОНОЛИТОВ ПО КРУГУ (вырастают спиралью, а в финале летят и схлопываются внутрь!)
+            VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+            float implodeT = cur < (SHATTER_TICK - 8f) ? 0f
+                    : (cur < SHATTER_TICK ? (cur - (SHATTER_TICK - 8f)) / 8.0f : 1.0f);
+            float implodeEase = implodeT * implodeT;
+
+            for (int k = 0; k < 8; k++) {
+                float appearAt = k * 1.1f;
+                if (cur < appearAt) continue;
+                float mRise = Math.min(1f, (cur - appearAt) / 6.0f);
+                double ang = k * (Math.PI / 4.0) + timeSec * 0.12;
+                Vec3 out = new Vec3(Math.cos(ang), 0, Math.sin(ang));
+                double dist = rNow * (1.0 - implodeEase * 0.86);
+                double hoverY = 2.85 * mRise + Math.sin(timeSec * 2.0 + k * 0.9) * 0.25;
+
+                VfxMeshBuilder.drawMirrorGlassPane(poseStack,
+                        center.add(out.scale(dist)).add(0, hoverY, 0),
+                        out, 1.55f * mRise, 3.05f * mRise, 0.12f,
+                        k % 2 == 0 ? 0.94f : 0.40f, k % 2 == 0 ? 0.42f : 0.96f, 1.00f, 0.90f * postFade);
+            }
+
+            // 3. 5 танцующих между зеркалами призрачных 3D-клонов!
+            if (cur < SHATTER_TICK) {
+                for (int c = 0; c < 5; c++) {
+                    double a = timeSec * 1.15 + c * (Math.PI * 2.0 / 5.0);
+                    double rad = rNow * (0.48 + 0.18 * Math.sin(timeSec * 2.1 + c * 1.7));
+                    Vec3 cPos = center.add(Math.cos(a) * rad, 0.05, Math.sin(a) * rad);
+                    float cYaw = (float) (a + Math.PI * 0.5);
+                    VfxMeshBuilder.drawPhantomClone(poseStack, cPos, cYaw, timeSec * 7.5f + c * 1.3f,
+                            1.02f, c % 2 == 0 ? 0.94f : 0.40f, c % 2 == 0 ? 0.44f : 0.96f, 1.00f, 0.72f * rise);
+                }
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 4. Финальный калейдоскопный импульс схлопывания всех 8 зеркал!
+            if (cur >= SHATTER_TICK) {
+                float wt = (cur - SHATTER_TICK) / (maxAge - SHATTER_TICK);
+                float wFade = Math.max(0f, 1f - wt * wt);
+                VfxMeshBuilder.beginAdditive(ModShaders.ILLUSION_PRISM);
+                VfxMeshBuilder.drawShockwaveDome(poseStack, center, 1.5f + radius * 1.25f * wt, 0.65f,
+                        timeSec * 4.0f, 0.94f, 0.44f, 1.00f, wFade * 0.90f);
                 VfxMeshBuilder.endAdditive();
             }
         }

@@ -26,6 +26,7 @@ public class ArcaneButton extends Button {
         PRIMARY_RUNES,
         PRIMARY_GOLEM,
         PRIMARY_LIGHTNING,
+        PRIMARY_ILLUSION,
         SPELL_UNLOCKED,
         SPELL_AVAILABLE,
         SPELL_LOCKED,
@@ -118,6 +119,12 @@ public class ArcaneButton extends Button {
                 borderCol = active ? 0xFF38F5B0 : 0xFF1E5C48;
                 accentCol = 0xFFFFE066;
                 textCol = active ? 0xFFE3FFF4 : 0xFF6B998B;
+            }
+            case PRIMARY_ILLUSION -> {
+                bgTop = 0xEE2B0E47; bgBot = 0xEE140729;
+                borderCol = active ? 0xFFEA6BFF : 0xFF6B368A;
+                accentCol = 0xFF6CF7FF;
+                textCol = active ? 0xFFFCEBFF : 0xFFA284BA;
             }
             case PRIMARY_LIGHTNING -> {
                 bgTop = 0xEE0B1A3B; bgBot = 0xEE060D24;

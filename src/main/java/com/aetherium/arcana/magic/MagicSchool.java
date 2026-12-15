@@ -37,6 +37,9 @@ public enum MagicSchool {
     STARS("stars", "Школа Звёзд", RarityTier.EPIC, 7, true, false, "",
             0xFFD866, 1.00f, 0.85f, 0.40f),
 
+    ILLUSION("illusion", "Школа Иллюзий", RarityTier.EPIC, 7, true, false, "",
+            0xEA6BFF, 0.92f, 0.42f, 1.00f),
+
     GRAVITY("gravity", "Школа Гравитации", RarityTier.MYTHIC, 4, true, false, "",
             0xB466FF, 0.70f, 0.40f, 1.00f),
 

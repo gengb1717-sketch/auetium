@@ -2419,4 +2419,149 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    // =========================================================================
+    // EPIC ILLUSION SCHOOL 3D GEOMETRY (v0.22.0):
+    // ЗЕРКАЛЬНЫЕ ПАНЕЛИ, 3D-ПРИЗРАЧНЫЕ КЛОНЫ, ВСЕВИДЯЩЕЕ ОКО И ПСИ-КЛИНКИ!
+    // =========================================================================
+
+    /**
+     * Скульптурная 6-гранная скошенная 3D-панель зеркального стекла (заострённый кристальный силуэт)
+     * для Психических Клеток, Раскола Сознания и Зеркального Лабиринта!
+     */
+    public static void drawMirrorGlassPane(PoseStack poseStack, Vec3 center, Vec3 facingNormal,
+                                           float halfW, float halfH, float thick,
+                                           float r, float g, float b, float a) {
+        if (halfW <= 0.02f || halfH <= 0.02f || a <= 0.01f) return;
+        Vec3 fwd = facingNormal.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : facingNormal.normalize();
+        Vec3 upRef = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(upRef).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        // 6-точечный кристальный силуэт зеркала: заострённая вершина, широкие плечи, заострённый низ!
+        float midH = halfH * 0.66f;
+        Vec3[] contour = {
+                center.add(up.scale(halfH)),
+                center.add(right.scale(halfW)).add(up.scale(midH)),
+                center.add(right.scale(halfW)).subtract(up.scale(midH)),
+                center.subtract(up.scale(halfH)),
+                center.subtract(right.scale(halfW)).subtract(up.scale(midH)),
+                center.subtract(right.scale(halfW)).add(up.scale(midH))
+        };
+
+        // Передняя и задняя зеркальные грани (веером из 4 квадов + фаска!)
+        for (int face = -1; face <= 1; face += 2) {
+            Vec3 off = fwd.scale(face * thick * 0.5f);
+            float sh = face > 0 ? 1.0f : 0.84f;
+            Vec3 p0 = contour[0].add(off), p1 = contour[1].add(off), p2 = contour[2].add(off);
+            Vec3 p3 = contour[3].add(off), p4 = contour[4].add(off), p5 = contour[5].add(off);
+
+            // Центральное прямоугольное полотно зеркала
+            bb.addVertex(mat, (float) p5.x, (float) p5.y, (float) p5.z).setUv(0f, 0.82f).setColor(r * sh, g * sh, b * sh, a);
+            bb.addVertex(mat, (float) p4.x, (float) p4.y, (float) p4.z).setUv(0f, 0.18f).setColor(r * sh, g * sh, b * sh, a);
+            bb.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setUv(1f, 0.18f).setColor(r * sh, g * sh, b * sh, a);
+            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.82f).setColor(r * sh, g * sh, b * sh, a);
+
+            // Верхний кристальный фронтон зеркала
+            bb.addVertex(mat, (float) p5.x, (float) p5.y, (float) p5.z).setUv(0f, 0.82f).setColor(r * sh, g * sh, b * sh, a);
+            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0.82f).setColor(r * sh, g * sh, b * sh, a);
+            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0.5f, 1.0f).setColor(1f, 0.96f, 1f, a);
+            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0.5f, 1.0f).setColor(1f, 0.96f, 1f, a);
+
+            // Нижний кристальный острый край
+            bb.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setUv(0.5f, 0.0f).setColor(1f, 0.96f, 1f, a);
+            bb.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setUv(0.5f, 0.0f).setColor(1f, 0.96f, 1f, a);
+            bb.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setUv(1f, 0.18f).setColor(r * sh, g * sh, b * sh, a);
+            bb.addVertex(mat, (float) p4.x, (float) p4.y, (float) p4.z).setUv(0f, 0.18f).setColor(r * sh, g * sh, b * sh, a);
+        }
+
+        // Светящаяся боковая фаска-оправа по периметру зеркала
+        Vec3 offF = fwd.scale(thick * 0.5f);
+        Vec3 offB = fwd.scale(-thick * 0.5f);
+        for (int i = 0; i < 6; i++) {
+            int j = (i + 1) % 6;
+            Vec3 f0 = contour[i].add(offF), f1 = contour[j].add(offF);
+            Vec3 b0 = contour[i].add(offB), b1 = contour[j].add(offB);
+            bb.addVertex(mat, (float) f0.x, (float) f0.y, (float) f0.z).setUv(0f, 0f).setColor(0.95f, 0.90f, 1.0f, a);
+            bb.addVertex(mat, (float) f1.x, (float) f1.y, (float) f1.z).setUv(1f, 0f).setColor(0.95f, 0.90f, 1.0f, a);
+            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, 1f).setColor(0.55f, 0.94f, 1.0f, a);
+            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(0f, 1f).setColor(0.55f, 0.94f, 1.0f, a);
+        }
+        flush(bb);
+    }
+
+    /**
+     * Живой анимированный 3D-Призрачный Клон (голографический силуэт мага из переливающегося стекла):
+     * голова с сияющими глазами, плащ/торс, размахивающие в беге руки и ноги + парящая мантия!
+     */
+    public static void drawPhantomClone(PoseStack poseStack, Vec3 feetPos, float yawRad, float walkPhase,
+                                        float scale, float r, float g, float b, float a) {
+        if (scale <= 0.05f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+        Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 up = new Vec3(0, 1, 0);
+
+        float swing = (float) Math.sin(walkPhase) * 0.42f;
+        float bob = Math.abs((float) Math.sin(walkPhase)) * 0.06f * scale;
+        Vec3 base = feetPos.add(0, bob, 0);
+
+        // 1. Ноги (шагают в противофазе)
+        Vec3 lLegAxis = up.add(fwd.scale(swing)).normalize();
+        Vec3 rLegAxis = up.add(fwd.scale(-swing)).normalize();
+        drawStoneSlab(poseStack, base.add(right.scale(-0.14 * scale)).add(0, 0.38 * scale, 0), fwd, lLegAxis,
+                0.11f * scale, 0.36f * scale, 0.11f * scale, r * 0.85f, g * 0.85f, b, a * 0.88f);
+        drawStoneSlab(poseStack, base.add(right.scale(0.14 * scale)).add(0, 0.38 * scale, 0), fwd, rLegAxis,
+                0.11f * scale, 0.36f * scale, 0.11f * scale, r * 0.85f, g * 0.85f, b, a * 0.88f);
+
+        // 2. Торс + развевающийся иллюзорный плащ мага
+        drawStoneSlab(poseStack, base.add(0, 1.08 * scale, 0), fwd, up,
+                0.26f * scale, 0.36f * scale, 0.14f * scale, r, g, b, a * 0.94f);
+        Vec3 capeTilt = up.subtract(fwd.scale(0.26 + Math.abs(swing) * 0.25)).normalize();
+        drawStoneSlab(poseStack, base.add(0, 0.88 * scale, 0).subtract(fwd.scale(0.18 * scale)), fwd, capeTilt,
+                0.30f * scale, 0.54f * scale, 0.04f * scale, r * 0.72f, Math.min(1f, g + 0.25f), b, a * 0.72f);
+
+        // 3. Руки (правая чуть вытянута вперёд — будто кастует иллюзию!)
+        Vec3 lArmAxis = up.add(fwd.scale(-swing * 0.85f)).normalize();
+        Vec3 rArmAxis = up.add(fwd.scale(0.55f + swing * 0.5f)).normalize();
+        drawStoneSlab(poseStack, base.add(right.scale(-0.36 * scale)).add(0, 1.08 * scale, 0), fwd, lArmAxis,
+                0.09f * scale, 0.34f * scale, 0.09f * scale, r, g, b, a * 0.90f);
+        drawStoneSlab(poseStack, base.add(right.scale(0.36 * scale)).add(fwd.scale(0.12 * scale)).add(0, 1.12 * scale, 0), fwd, rArmAxis,
+                0.09f * scale, 0.34f * scale, 0.09f * scale, r, g, b, a * 0.92f);
+
+        // 4. Голова + остроконечная призрачная корона/капюшон мага!
+        drawStoneSlab(poseStack, base.add(0, 1.66 * scale, 0), fwd, up,
+                0.22f * scale, 0.22f * scale, 0.22f * scale, Math.min(1f, r + 0.15f), Math.min(1f, g + 0.20f), 1.0f, a);
+        drawCrystalPrism(poseStack, base.add(0, 1.84 * scale, 0), 0.26f * scale, 0.16f * scale, 0.42f * scale,
+                5, yawRad, (float) (-fwd.x * 0.18), (float) (-fwd.z * 0.18), 0.76f, 0.94f, 1.00f, a * 0.90f);
+    }
+
+    /**
+     * Парящее 3D Всевидящее Гипнотическое Око (для шейдера ModShaders.MIND_EYE).
+     */
+    public static void drawHypnoticEye3D(PoseStack poseStack, Vec3 center, Vec3 normal, float radius,
+                                         float spinRad, float r, float g, float b, float a) {
+        drawMagicRing(poseStack, center, normal, radius, spinRad, r, g, b, a);
+    }
+
+    /**
+     * Изящный 3D-Психический Клинок из преломлённого зеркального стекла (острое копьё + 2 плавника-призмы).
+     */
+    public static void drawPsychicBlade(PoseStack poseStack, Vec3 center, Vec3 dir, float length, float radius,
+                                        float rollRad, float r, float g, float b, float a) {
+        Vec3 fwd = dir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : dir.normalize();
+        Vec3 ref = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 uAxis = fwd.cross(ref).normalize();
+        Vec3 vAxis = fwd.cross(uAxis).normalize();
+
+        drawIceLance(poseStack, center, fwd, length, radius, rollRad, r, g, b, a);
+        // Две тонкие призматические кромки-лезвия сбоку
+        Vec3 back = center.subtract(fwd.scale(length * 0.18));
+        Vec3 finA = center.add(uAxis.scale(radius * 3.4)).subtract(fwd.scale(length * 0.36));
+        Vec3 finB = center.subtract(uAxis.scale(radius * 3.4)).subtract(fwd.scale(length * 0.36));
+        drawBeam(poseStack, back, finA, radius * 0.36f, 0.44f, 0.96f, 1.00f, a * 0.92f);
+        drawBeam(poseStack, back, finB, radius * 0.36f, 0.96f, 0.42f, 1.00f, a * 0.92f);
+    }
 }

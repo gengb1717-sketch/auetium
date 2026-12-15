@@ -213,6 +213,20 @@ public record VfxPayload(
     public static final int TYPE_RUNE_GIANT_STOMP = 166;
     public static final int TYPE_RUNE_SEAL_RITUAL = 167;
 
+    // Epic Illusion School VFX (v0.22.0)
+    public static final int TYPE_CAST_SIGIL_ILLUSION = 168;
+    public static final int TYPE_ALTAR_RITUAL_ILLUSION = 169;
+    public static final int TYPE_ILLUSION_BURST = 170;
+    public static final int TYPE_PSYCHIC_LANCE = 171;
+    public static final int TYPE_PHANTOM_CLONE_SPAWN = 172;
+    public static final int TYPE_PHANTOM_CLONE_UPDATE = 173;
+    public static final int TYPE_MIND_FOG = 174;
+    public static final int TYPE_HYPNOTIC_EYE = 175;
+    public static final int TYPE_PSYCHIC_BEAM = 176;
+    public static final int TYPE_MIND_SHATTER_MIRROR = 177;
+    public static final int TYPE_MIRROR_LABYRINTH = 178;
+    public static final int TYPE_ILLUSION_STEALTH_PUFF = 179;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {
