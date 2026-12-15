@@ -4353,7 +4353,7 @@ public class VfxEngine {
     }
 
     // =========================================================================
-    // COMMON EARTH SCHOOL VFX: РУНИЧЕСКИЙ БАЗАЛЬТ, РАЗЛОМЫ, МОЛОТ И МОНОЛИТЫ
+    // COMMON EARTH SCHOOL VFX (v0.20.0 — NATURAL SCULPTED CRAGS, ZERO NEON BOXES!)
     // =========================================================================
 
     private static void renderEarthStatuses(PoseStack poseStack, float partialTick, float timeSec) {
@@ -4371,32 +4371,31 @@ public class VfxEngine {
             double z = living.zo + (living.getZ() - living.zo) * partialTick;
             float w = Math.max(0.65f, living.getBbWidth());
 
-            // 1. Базальтовый Панцирь: 4 вращающиеся 3D-плиты рунического базальта вокруг мага!
+            // 1. Каменный Доспех: 4 вращающихся угловатых 3D-валуна-щита вокруг мага!
             if (ee.aegisTicks > 0) {
                 float fade = Math.min(1f, ee.aegisTicks / 12f);
                 VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
                 for (int i = 0; i < 4; i++) {
                     double ang = timeSec * 1.45 + i * (Math.PI * 0.5);
-                    double rad = w * 1.15 + 0.45;
-                    Vec3 outward = new Vec3(Math.cos(ang), 0, Math.sin(ang));
-                    Vec3 pPos = new Vec3(x + outward.x * rad, y + 1.05 + Math.sin(timeSec * 2.8 + i * 1.5) * 0.14, z + outward.z * rad);
-                    VfxMeshBuilder.drawStoneSlab(poseStack, pPos, outward, new Vec3(0, 1, 0),
-                            0.44f * fade, 0.56f * fade, 0.12f * fade, 0.90f, 0.72f, 0.42f, 0.92f * fade);
+                    double rad = w * 1.18 + 0.45;
+                    Vec3 pPos = new Vec3(x + Math.cos(ang) * rad, y + 1.05 + Math.sin(timeSec * 2.8 + i * 1.5) * 0.14, z + Math.sin(ang) * rad);
+                    VfxMeshBuilder.drawRockBoulder(poseStack, pPos, 0.46f * fade, timeSec * 1.8f + i, i * 1.1f, i * 2.3f,
+                            0.84f, 0.78f, 0.72f, 0.96f * fade);
                 }
                 VfxMeshBuilder.endAdditive();
 
                 VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
                 VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.10, z), new Vec3(0, 1, 0),
-                        w * 1.35f + 0.45f, -timeSec * 1.1f, 0.94f, 0.68f, 0.24f, 0.72f * fade);
+                        w * 1.35f + 0.45f, -timeSec * 1.1f, 0.86f, 0.58f, 0.22f, 0.65f * fade);
                 VfxMeshBuilder.endAdditive();
             }
 
-            // 2. Раскол Брони: светящиеся тектонические трещины прямо под ногами врага!
+            // 2. Раскол Брони: тёмный сейсмический разлом под ногами врага
             if (ee.sunderTicks > 0) {
                 float fade = Math.min(1f, ee.sunderTicks / 10f);
                 VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
                 VfxMeshBuilder.drawSeismicDisc(poseStack, new Vec3(x, y + 0.08, z), w * 1.35f + 0.35f,
-                        ee.entityId * 0.8f, 1.00f, 0.72f, 0.24f, 0.85f * fade);
+                        ee.entityId * 0.8f, 0.90f, 0.58f, 0.20f, 0.78f * fade);
                 VfxMeshBuilder.endAdditive();
             }
         }
@@ -4415,15 +4414,15 @@ public class VfxEngine {
             this.heavyShrapnel = heavyShrapnel;
             this.scale = scale;
             this.seed = RNG.nextFloat() * 10.0f;
-            int cnt = Math.min(50, (int) (18 * scale));
+            int cnt = Math.min(46, (int) (16 * scale));
             for (int i = 0; i < cnt; i++) {
                 double ang = RNG.nextDouble() * Math.PI * 2.0;
                 double spd = (0.12 + RNG.nextDouble() * 0.26) * Math.min(2.2, scale);
-                boolean gold = (i % 3 == 0);
+                boolean ember = (i % 4 == 0);
                 spawnEmber(center.add(0, 0.2, 0),
                         new Vec3(Math.cos(ang) * spd, 0.16 + RNG.nextDouble() * 0.30, Math.sin(ang) * spd),
-                        0.15f, 20 + RNG.nextInt(12),
-                        gold ? 1.00f : 0.74f, gold ? 0.76f : 0.56f, gold ? 0.26f : 0.32f);
+                        0.14f, 20 + RNG.nextInt(12),
+                        ember ? 0.96f : 0.64f, ember ? 0.62f : 0.54f, ember ? 0.22f : 0.44f);
             }
         }
 
@@ -4435,15 +4434,13 @@ public class VfxEngine {
             float expand = 1f - (1f - t) * (1f - t);
             float fade = Math.max(0f, 1f - t * t);
 
-            // Светящийся тектонический разлом на земле
             VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
             VfxMeshBuilder.drawSeismicDisc(poseStack, center.add(0, 0.08, 0), (1.1f + 2.35f * expand) * scale,
-                    seed, 1.00f, 0.72f, 0.24f, fade * 0.95f);
+                    seed, 0.92f, 0.58f, 0.20f, fade * 0.85f);
             VfxMeshBuilder.endAdditive();
 
-            // Вылетающие по баллистическим дугам угловатые 3D-обломки скалы!
             VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
-            int rocks = heavyShrapnel ? 7 : 4;
+            int rocks = heavyShrapnel ? 8 : 5;
             for (int i = 0; i < rocks; i++) {
                 double ang = seed + i * (Math.PI * 2.0 / rocks);
                 double r = (0.35 + 1.85 * t) * scale;
@@ -4451,18 +4448,18 @@ public class VfxEngine {
                 Vec3 rPos = center.add(Math.cos(ang) * r, 0.18 + arcY, Math.sin(ang) * r);
                 float sz = (0.28f + (i % 3) * 0.08f) * Math.min(2.0f, scale) * fade;
                 VfxMeshBuilder.drawRockBoulder(poseStack, rPos, sz, timeSec * 4.5f + i, timeSec * 3.2f + i * 1.4f,
-                        seed + i * 2.1f, 0.88f, 0.70f, 0.42f, 0.95f * fade);
+                        seed + i * 2.1f, 0.84f, 0.76f, 0.68f, 0.96f * fade);
             }
             VfxMeshBuilder.endAdditive();
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
-                    (0.8f + 2.5f * expand) * scale, t * 2.0f, 0.96f, 0.70f, 0.24f, fade * 0.82f);
+                    (0.8f + 2.5f * expand) * scale, t * 2.0f, 0.88f, 0.58f, 0.22f, fade * 0.68f);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // EARTH VFX 2: Обвал Валуна (летящий вращающийся 3D-валун с гравитационной дугой и шлейфом камней!)
+    // EARTH VFX 2: Обвал Валуна
     private static class EarthBoulderEffect implements VfxEffect {
         Vec3 pos, prevPos, vel;
         final float scale;
@@ -4486,11 +4483,11 @@ public class VfxEngine {
             vel = vel.add(0, -0.075, 0);
             pos = pos.add(vel);
             trail.add(pos);
-            if (trail.size() > 14) trail.remove(0);
+            if (trail.size() > 12) trail.remove(0);
 
             if (age % 2 == 0) {
                 spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 0.6, (RNG.nextDouble() - 0.5) * 0.6, (RNG.nextDouble() - 0.5) * 0.6),
-                        new Vec3(0, -0.04, 0), 0.13f, 14, 0.96f, 0.72f, 0.26f);
+                        new Vec3(0, -0.04, 0), 0.12f, 14, 0.72f, 0.60f, 0.44f);
             }
             return age < 32;
         }
@@ -4502,18 +4499,18 @@ public class VfxEngine {
 
             VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
             VfxMeshBuilder.drawRockBoulder(poseStack, cur, scale, timeSec * 5.5f, timeSec * 4.2f, seed,
-                    0.92f, 0.74f, 0.44f, 0.96f * fade);
+                    0.86f, 0.78f, 0.70f, 0.96f * fade);
             VfxMeshBuilder.endAdditive();
 
             if (trail.size() >= 2) {
                 VfxMeshBuilder.beginAdditive(ModShaders.EARTH_STONE);
-                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.42f * scale * fade, 0.95f, 0.68f, 0.22f, 0.58f * fade);
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.36f * scale * fade, 0.80f, 0.56f, 0.24f, 0.42f * fade);
                 VfxMeshBuilder.endAdditive();
             }
         }
     }
 
-    // EARTH VFX 3: Клык Земли (резко вырывающийся из трещины наклонный 3D базальтовый шип + 2 боковых осколка!)
+    // EARTH VFX 3: Гряда Клыков (остроконечные 5-гранные базальтовые клыки + боковые осколки)
     private static class EarthSpikeEffect implements VfxEffect {
         final Vec3 base, axis;
         final float scale;
@@ -4526,10 +4523,10 @@ public class VfxEngine {
             this.axis = lean.normalize();
             this.scale = scale;
             this.seed = RNG.nextFloat() * 6.28f;
-            for (int i = 0; i < 16; i++) {
+            for (int i = 0; i < 14; i++) {
                 double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.08 + RNG.nextDouble() * 0.18;
                 spawnEmber(base.add(0, 0.2, 0), new Vec3(Math.cos(a) * sp, 0.18 + RNG.nextDouble() * 0.24, Math.sin(a) * sp),
-                        0.12f, 18, 0.98f, 0.72f, 0.24f);
+                        0.12f, 18, 0.82f, 0.62f, 0.32f);
             }
         }
 
@@ -4543,26 +4540,24 @@ public class VfxEngine {
             float env = rise * sink;
 
             VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
-            VfxMeshBuilder.drawSeismicDisc(poseStack, base.add(0, 0.07, 0), 1.85f * scale * rise, seed,
-                    1.00f, 0.70f, 0.22f, 0.90f * sink);
+            VfxMeshBuilder.drawSeismicDisc(poseStack, base.add(0, 0.07, 0), 1.75f * scale * rise, seed,
+                    0.90f, 0.56f, 0.20f, 0.82f * sink);
             VfxMeshBuilder.endAdditive();
 
             VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
-            // Главный гигантский базальтовый клык
             VfxMeshBuilder.drawStoneSpike(poseStack, base.add(0, -0.25, 0), axis,
-                    3.6f * scale * env, 0.78f * scale, seed, 0.92f, 0.72f, 0.42f, 0.96f * sink);
-            // Два малых боковых клыка-подпорки
+                    3.5f * scale * env, 0.76f * scale, seed, 0.86f, 0.78f, 0.70f, 0.96f * sink);
             Vec3 sideA = axis.add(Math.cos(seed) * 0.55, -0.15, Math.sin(seed) * 0.55).normalize();
             Vec3 sideB = axis.add(-Math.cos(seed) * 0.55, -0.15, -Math.sin(seed) * 0.55).normalize();
             VfxMeshBuilder.drawStoneSpike(poseStack, base.add(0, -0.2, 0), sideA,
-                    2.1f * scale * env, 0.48f * scale, seed + 1.2f, 0.80f, 0.64f, 0.38f, 0.92f * sink);
+                    2.0f * scale * env, 0.46f * scale, seed + 1.2f, 0.80f, 0.74f, 0.66f, 0.94f * sink);
             VfxMeshBuilder.drawStoneSpike(poseStack, base.add(0, -0.2, 0), sideB,
-                    1.9f * scale * env, 0.44f * scale, seed + 2.6f, 0.80f, 0.64f, 0.38f, 0.92f * sink);
+                    1.8f * scale * env, 0.42f * scale, seed + 2.6f, 0.80f, 0.74f, 0.66f, 0.94f * sink);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // EARTH VFX 4: Каменный Вал (изогнутая 3D-стена из 5 массивных плит, рушащаяся вперёд в финале!)
+    // EARTH VFX 4: «ГРЕБЕНЬ СКАЛЫ» — зубчатая гряда из 7 острых 5-гранных скальных пиков разной высоты (никаких коробок!)
     private static class EarthRampartEffect implements VfxEffect {
         final Vec3 center, normal, right;
         final int maxAge;
@@ -4581,7 +4576,7 @@ public class VfxEngine {
             if (age % 5 == 0) {
                 double off = (RNG.nextDouble() - 0.5) * 5.2;
                 spawnEmber(center.add(right.scale(off)).add(0, 0.25, 0), new Vec3(0, 0.06, 0),
-                        0.11f, 18, 0.96f, 0.72f, 0.24f);
+                        0.11f, 18, 0.76f, 0.62f, 0.42f);
             }
             return age < maxAge;
         }
@@ -4589,40 +4584,44 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 7.0f);
-            // Последние 9 тиков — стена наклоняется и рушится вперёд!
+            float rise = Math.min(1f, cur / 6.5f);
+            float easeRise = 1f - (1f - rise) * (1f - rise);
             float fallT = cur > (maxAge - 9f) ? Math.min(1f, (cur - (maxAge - 9f)) / 9.0f) : 0f;
             float alpha = cur > (maxAge - 4f) ? Math.max(0f, 1f - (cur - (maxAge - 4f)) / 4.0f) : 1f;
 
             VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
-            for (int i = -2; i <= 2; i++) {
-                double curveBack = -Math.abs(i) * 0.28;
-                float slabH = (i == 0 ? 1.65f : (Math.abs(i) == 1 ? 1.48f : 1.25f));
-                double fallFwd = fallT * fallT * 2.1;
-                double fallDrop = fallT * fallT * 0.95;
+            // 7 перекрывающихся скульптурных скальных пиков разной высоты и наклона!
+            float[] heights = {2.35f, 3.05f, 3.55f, 3.95f, 3.45f, 2.95f, 2.25f};
+            float[] widths  = {0.72f, 0.84f, 0.92f, 1.02f, 0.90f, 0.82f, 0.70f};
+            for (int i = -3; i <= 3; i++) {
+                int idx = i + 3;
+                double curveBack = -Math.abs(i) * 0.22 + ((i % 2 == 0) ? 0.08 : -0.08);
+                double fallFwd = fallT * fallT * 2.2;
+                float hNow = heights[idx] * easeRise * (1.0f - fallT * 0.35f);
 
-                Vec3 basePos = center
-                        .add(right.scale(i * 1.18))
+                Vec3 peakBase = center
+                        .add(right.scale(i * 0.92))
                         .add(normal.scale(curveBack + fallFwd))
-                        .add(0, slabH * rise - fallDrop, 0);
+                        .add(0, -0.15, 0);
 
-                // Наклон плиты вперёд при обрушении
-                Vec3 tiltUp = new Vec3(normal.x * fallT * 1.15, 1.0 - fallT * 0.55, normal.z * fallT * 1.15).normalize();
-                Vec3 slabFwd = right.cross(tiltUp).normalize();
+                float leanSide = i * 0.06f;
+                float leanFwd = 0.08f + fallT * 0.95f;
+                float tiltX = (float) (normal.x * leanFwd + right.x * leanSide);
+                float tiltZ = (float) (normal.z * leanFwd + right.z * leanSide);
 
-                VfxMeshBuilder.drawStoneSlab(poseStack, basePos, slabFwd, tiltUp,
-                        0.60f, slabH * rise, 0.34f, 0.88f, 0.70f, 0.42f, 0.95f * alpha);
+                VfxMeshBuilder.drawCragMonolith(poseStack, peakBase, widths[idx], widths[idx] * 0.56f, hNow,
+                        idx * 1.15f, tiltX, tiltZ, 0.86f, 0.78f, 0.70f, 0.96f * alpha);
             }
             VfxMeshBuilder.endAdditive();
 
             VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
-            VfxMeshBuilder.drawSeismicDisc(poseStack, center.add(0, 0.07, 0), 3.4f * rise, 0.4f,
-                    1.00f, 0.70f, 0.22f, 0.72f * alpha);
+            VfxMeshBuilder.drawSeismicDisc(poseStack, center.add(0, 0.07, 0), 3.6f * easeRise, 0.4f,
+                    0.88f, 0.56f, 0.20f, 0.65f * alpha);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // EARTH VFX 5: Подземный Таран (бегущий по земле гребень раскалывающихся 3D-скал и трещин!)
+    // EARTH VFX 5: Подземный Рывок
     private static class EarthBurrowEffect implements VfxEffect {
         final int entityId, maxAge;
         final List<Vec3> ridge = new ArrayList<>();
@@ -4650,7 +4649,7 @@ public class VfxEngine {
                         double a = RNG.nextDouble() * Math.PI * 2.0;
                         spawnEmber(lastPos.add(Math.cos(a) * 0.8, 0.2, Math.sin(a) * 0.8),
                                 new Vec3(Math.cos(a) * 0.12, 0.22 + RNG.nextDouble() * 0.18, Math.sin(a) * 0.12),
-                                0.14f, 16, 0.96f, 0.70f, 0.26f);
+                                0.13f, 16, 0.82f, 0.64f, 0.38f);
                     }
                 }
             }
@@ -4667,18 +4666,18 @@ public class VfxEngine {
                 float f = (float) (i + 1) / ridge.size();
                 Vec3 p = ridge.get(i);
                 VfxMeshBuilder.drawRockBoulder(poseStack, p.add(0, 0.35 * f, 0), 0.72f * f * fade,
-                        timeSec * 3.0f + i, i * 0.9f, i * 1.7f, 0.88f, 0.68f, 0.38f, 0.92f * f * fade);
+                        timeSec * 3.0f + i, i * 0.9f, i * 1.7f, 0.86f, 0.78f, 0.68f, 0.94f * f * fade);
             }
             VfxMeshBuilder.endAdditive();
 
             VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
             VfxMeshBuilder.drawSeismicDisc(poseStack, lastPos.add(0, 0.08, 0), 2.3f * fade, timeSec * 1.5f,
-                    1.00f, 0.74f, 0.24f, 0.85f * fade);
+                    0.90f, 0.58f, 0.22f, 0.78f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // EARTH VFX 6: Молот Титана (гигантский 3D каменный молот замахивается и сокрушительно бьёт в землю!)
+    // EARTH VFX 6: Молот Титана
     private static class GaiaHammerEffect implements VfxEffect {
         final Vec3 impact, dir, right;
         final int maxAge;
@@ -4695,10 +4694,10 @@ public class VfxEngine {
         public boolean tick() {
             age++;
             if (age == 10) {
-                for (int i = 0; i < 36; i++) {
+                for (int i = 0; i < 32; i++) {
                     double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.16 + RNG.nextDouble() * 0.34;
                     spawnEmber(impact.add(0, 0.3, 0), new Vec3(Math.cos(a) * sp, 0.18 + RNG.nextDouble() * 0.32, Math.sin(a) * sp),
-                            0.16f, 22, 1.00f, 0.76f, 0.26f);
+                            0.15f, 22, 0.90f, 0.64f, 0.28f);
                 }
             }
             return age < maxAge;
@@ -4709,20 +4708,16 @@ public class VfxEngine {
             float cur = age + partialTick;
             float fade = cur > 16f ? Math.max(0f, 1f - (cur - 16f) / (maxAge - 16f)) : 1f;
 
-            // Фаза замаха (0..6): угол назад -> Фаза удара (6..10): стремительный обвал в землю!
             float swingAngle;
             if (cur < 6f) {
-                float p = cur / 6f;
-                swingAngle = -0.35f - 0.65f * p; // замах назад вверх
+                swingAngle = -0.35f - 0.65f * (cur / 6f);
             } else if (cur < 10f) {
                 float p = (cur - 6f) / 4f;
-                float ease = p * p;
-                swingAngle = -1.0f + 2.45f * ease; // стремительный удар до горизонтали (+1.45 рад)
+                swingAngle = -1.0f + 2.45f * (p * p);
             } else {
-                swingAngle = 1.45f; // впечатан в землю!
+                swingAngle = 1.45f;
             }
 
-            // Ось рукояти молота вращается от вертикали вперёд к точке impact
             Vec3 pivot = impact.subtract(dir.scale(3.6)).add(0, 1.2, 0);
             Vec3 shaftDir = new Vec3(dir.x * Math.sin(swingAngle), Math.cos(swingAngle), dir.z * Math.sin(swingAngle)).normalize();
             Vec3 headPos = pivot.add(shaftDir.scale(4.2));
@@ -4730,26 +4725,28 @@ public class VfxEngine {
             Vec3 headFwd = right.cross(headUp).normalize();
 
             VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
-            // Рукоять молота Титана
+            // Гранёная каменная рукоять + многослойный боёк с ударными валунами по торцам!
             VfxMeshBuilder.drawStoneSlab(poseStack, pivot.add(shaftDir.scale(2.0)), headFwd, headUp,
-                    0.22f, 2.05f, 0.22f, 0.76f, 0.58f, 0.34f, 0.94f * fade);
-            // Колоссальный боёк каменного молота!
+                    0.20f, 2.05f, 0.20f, 0.72f, 0.62f, 0.50f, 0.95f * fade);
             VfxMeshBuilder.drawStoneSlab(poseStack, headPos, headFwd, headUp,
-                    0.95f, 0.88f, 1.48f, 0.96f, 0.74f, 0.36f, 0.98f * fade);
+                    0.92f, 0.84f, 1.42f, 0.88f, 0.78f, 0.68f, 0.98f * fade);
+            VfxMeshBuilder.drawRockBoulder(poseStack, headPos.add(headFwd.scale(1.35)), 0.78f, 0.4f, 0.2f, 1.2f,
+                    0.82f, 0.74f, 0.64f, 0.96f * fade);
+            VfxMeshBuilder.drawRockBoulder(poseStack, headPos.subtract(headFwd.scale(1.35)), 0.78f, -0.4f, -0.2f, 3.4f,
+                    0.82f, 0.74f, 0.64f, 0.96f * fade);
             VfxMeshBuilder.endAdditive();
 
-            // После удара (cur >= 10): гигантский тектонический разлом в земле!
             if (cur >= 9.5f) {
                 float p = Math.min(1f, (cur - 9.5f) / 14f);
                 VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
                 VfxMeshBuilder.drawSeismicDisc(poseStack, impact.add(0, 0.09, 0), 1.8f + 4.8f * p, 0.7f,
-                        1.00f, 0.74f, 0.22f, 0.95f * fade);
+                        0.90f, 0.58f, 0.20f, 0.88f * fade);
                 VfxMeshBuilder.endAdditive();
             }
         }
     }
 
-    // EARTH VFX 7: Великое Землетрясение (10.5-бл. зона расходящихся разломов и танцующих обломков!)
+    // EARTH VFX 7: Тектонический Разлом
     private static class EarthquakeFaultEffect implements VfxEffect {
         final Vec3 center;
         final int maxAge;
@@ -4770,7 +4767,7 @@ public class VfxEngine {
                     double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
                     spawnEmber(center.add(Math.cos(a) * r, 0.15, Math.sin(a) * r),
                             new Vec3(0, 0.16 + RNG.nextDouble() * 0.24, 0),
-                            0.14f, 20, 1.00f, 0.72f, 0.22f);
+                            0.13f, 20, 0.86f, 0.62f, 0.28f);
                 }
             }
             return age < maxAge;
@@ -4781,16 +4778,14 @@ public class VfxEngine {
             float cur = age + partialTick;
             float env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 14f)));
 
-            // Гигантская сетка светящихся тектонических трещин по всей арене
             VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
             VfxMeshBuilder.drawSeismicDisc(poseStack, center.add(0, 0.09, 0), radius * env, 0.2f,
-                    1.00f, 0.70f, 0.22f, 0.92f * env);
+                    0.90f, 0.58f, 0.20f, 0.84f * env);
             float pulseRing = (timeSec * 0.95f) % 1.0f;
             VfxMeshBuilder.drawSeismicDisc(poseStack, center.add(0, 0.14, 0), radius * (0.25f + 0.75f * pulseRing) * env, 1.6f,
-                    1.00f, 0.86f, 0.36f, (1f - pulseRing) * 0.78f * env);
+                    0.94f, 0.68f, 0.26f, (1f - pulseRing) * 0.68f * env);
             VfxMeshBuilder.endAdditive();
 
-            // Подпрыгивающие от сотрясения земли обломки скал по кругу!
             VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
             for (int i = 0; i < 8; i++) {
                 double ang = i * (Math.PI * 0.25) + 0.35;
@@ -4798,18 +4793,18 @@ public class VfxEngine {
                 double bounce = Math.abs(Math.sin(timeSec * 4.5 + i * 1.1)) * 0.95;
                 Vec3 pos = center.add(Math.cos(ang) * r, 0.3 + bounce, Math.sin(ang) * r);
                 VfxMeshBuilder.drawRockBoulder(poseStack, pos, 0.52f * env, timeSec * 2.5f + i, timeSec * 1.8f,
-                        i * 2.3f, 0.88f, 0.68f, 0.38f, 0.92f * env);
+                        i * 2.3f, 0.86f, 0.78f, 0.68f, 0.94f * env);
             }
             VfxMeshBuilder.endAdditive();
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
-                    radius * env, timeSec * 0.45f, 0.96f, 0.70f, 0.24f, 0.82f * env);
+                    radius * env, timeSec * 0.45f, 0.88f, 0.58f, 0.22f, 0.65f * env);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // EARTH VFX 8: Ульта «Гнев Монолитов» (6 колоссальных парящих рунических обелисков в небе, готовящихся к обрушению!)
+    // EARTH VFX 8: «ГНЕВ МОНОЛИТОВ» — 6 заострённых 5-гранных скальных обелисков в небе (никаких прямоугольных коробок!)
     private static class MonolithCataclysmEffect implements VfxEffect {
         final Vec3 center;
         final int maxAge;
@@ -4829,7 +4824,7 @@ public class VfxEngine {
             if (age < maxAge - 10 && age % 2 == 0) {
                 double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
                 spawnEmber(center.add(Math.cos(a) * r, 0.2, Math.sin(a) * r),
-                        new Vec3(0, 0.22 + RNG.nextDouble() * 0.16, 0), 0.14f, 22, 1.00f, 0.78f, 0.28f);
+                        new Vec3(0, 0.22 + RNG.nextDouble() * 0.16, 0), 0.13f, 22, 0.86f, 0.62f, 0.26f);
             }
             return age < maxAge;
         }
@@ -4839,40 +4834,39 @@ public class VfxEngine {
             float cur = age + partialTick;
             float env = Math.max(0f, Math.min(Math.min(1f, cur / 12f), Math.min(1f, (maxAge - cur) / 14f)));
 
-            // Небесные и земные рунические круги тектоники
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
-                    radius * env, timeSec * 0.55f, 0.96f, 0.70f, 0.24f, 0.85f * env);
+                    radius * env, timeSec * 0.55f, 0.88f, 0.58f, 0.22f, 0.72f * env);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 9.2, 0), new Vec3(0, 1, 0),
-                    radius * 0.82f * env, -timeSec * 0.85f, 1.00f, 0.84f, 0.36f, 0.76f * env);
+                    radius * 0.82f * env, -timeSec * 0.85f, 0.94f, 0.72f, 0.30f, 0.65f * env);
             VfxMeshBuilder.endAdditive();
 
-            // 6 колоссальных монолитов, ждущих своей очереди в небе и стремительно падающих вниз!
+            // 6 заострённых 5-гранных скальных монолитов в небе!
             VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
             for (int i = 0; i < 6; i++) {
                 int slamTick = SLAM_TICKS[i];
-                if (cur > slamTick + 1) continue; // После удара рендерится MonolithSlamEffect на земле!
+                if (cur > slamTick + 1) continue;
 
                 boolean isFinal = (i == 5);
                 double ang = i * (Math.PI * 2.0 / 5.0);
                 Vec3 landPos = isFinal ? center : center.add(Math.cos(ang) * 4.4, 0, Math.sin(ang) * 4.4);
-                Vec3 fwd = isFinal ? new Vec3(Math.cos(timeSec), 0, Math.sin(timeSec)) : new Vec3(Math.cos(ang), 0, Math.sin(ang));
 
                 float dropT = cur < (slamTick - 6f) ? 0f : Math.min(1f, (cur - (slamTick - 6f)) / 6.0f);
                 float dropEase = dropT * dropT;
-                float hoverH = (isFinal ? 11.5f : 8.5f) + (float) Math.sin(timeSec * 2.4 + i) * 0.45f;
-                float yPos = hoverH * (1f - dropEase) + (isFinal ? 2.6f : 1.9f) * dropEase;
-                float sc = isFinal ? 1.55f : 1.0f;
+                float hoverH = (isFinal ? 9.5f : 7.0f) + (float) Math.sin(timeSec * 2.4 + i) * 0.40f;
+                float yPos = hoverH * (1f - dropEase);
+                float sc = isFinal ? 1.48f : 1.0f;
 
-                VfxMeshBuilder.drawStoneSlab(poseStack, landPos.add(0, yPos, 0), fwd, new Vec3(0, 1, 0),
-                        0.72f * sc * env, 2.25f * sc * env, 0.72f * sc * env,
-                        isFinal ? 1.00f : 0.90f, isFinal ? 0.78f : 0.70f, 0.36f, 0.96f * env);
+                VfxMeshBuilder.drawCragMonolith(poseStack, landPos.add(0, yPos, 0),
+                        0.95f * sc * env, 0.56f * sc * env, 4.4f * sc * env,
+                        (float) ang + i * 0.6f, 0.03f, -0.03f,
+                        0.88f, 0.80f, 0.70f, 0.96f * env);
             }
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // EARTH VFX 9: Впечатанный в землю колоссальный Монолит с пылающим кратером!
+    // EARTH VFX 9: Впечатанный в землю заострённый 5-гранный скальный Монолит с кратером!
     private static class MonolithSlamEffect implements VfxEffect {
         final Vec3 pos, dir;
         final boolean isFinal;
@@ -4885,11 +4879,11 @@ public class VfxEngine {
             this.dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
             this.isFinal = isFinal;
             this.scale = scale;
-            int cnt = isFinal ? 46 : 24;
+            int cnt = isFinal ? 40 : 20;
             for (int i = 0; i < cnt; i++) {
                 double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.14 + RNG.nextDouble() * 0.30) * scale;
                 spawnEmber(pos.add(0, 0.4, 0), new Vec3(Math.cos(a) * sp, 0.20 + RNG.nextDouble() * 0.36, Math.sin(a) * sp),
-                        0.15f, 22, 1.00f, 0.76f, 0.26f);
+                        0.14f, 22, 0.88f, 0.64f, 0.26f);
             }
         }
 
@@ -4901,26 +4895,24 @@ public class VfxEngine {
             float fade = cur > 26f ? Math.max(0f, 1f - (cur - 26f) / (MAX_AGE - 26f)) : 1f;
             float expand = Math.min(1f, cur / 12f);
 
-            // Пылающий тектонический кратер под монолитом
             VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
             VfxMeshBuilder.drawSeismicDisc(poseStack, pos.add(0, 0.10, 0), (1.8f + 3.4f * expand) * scale,
-                    scale * 2.1f, 1.00f, 0.74f, 0.22f, 0.95f * fade);
+                    scale * 2.1f, 0.90f, 0.58f, 0.20f, 0.85f * fade);
             VfxMeshBuilder.endAdditive();
 
-            // Сам вбитый в землю рунический монолит, постепенно оседающий в недра
             float sink = cur > 26f ? (cur - 26f) / (MAX_AGE - 26f) * 2.2f : 0f;
             VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
-            VfxMeshBuilder.drawStoneSlab(poseStack, pos.add(0, 1.85 * scale - sink, 0), dir, new Vec3(0, 1, 0),
-                    0.68f * scale, 2.05f * scale, 0.68f * scale,
-                    isFinal ? 1.00f : 0.92f, isFinal ? 0.78f : 0.70f, 0.36f, 0.96f * fade);
+            VfxMeshBuilder.drawCragMonolith(poseStack, pos.add(0, -0.15 - sink, 0),
+                    0.92f * scale, 0.54f * scale, 4.1f * scale,
+                    scale * 1.9f, (float) (dir.x * 0.08), (float) (dir.z * 0.08),
+                    0.88f, 0.80f, 0.70f, 0.96f * fade);
             VfxMeshBuilder.endAdditive();
 
-            // Ударная волна
             if (cur < 18f) {
                 float wt = cur / 18f;
                 VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
                 VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.14, 0), new Vec3(0, 1, 0),
-                        (1.2f + 4.4f * wt) * scale, wt * 2.4f, 1.00f, 0.78f, 0.28f, (1f - wt) * 0.92f);
+                        (1.2f + 4.4f * wt) * scale, wt * 2.4f, 0.90f, 0.64f, 0.24f, (1f - wt) * 0.78f);
                 VfxMeshBuilder.endAdditive();
             }
         }

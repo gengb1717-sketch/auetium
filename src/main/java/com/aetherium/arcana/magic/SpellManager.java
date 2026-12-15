@@ -4538,6 +4538,7 @@ public class SpellManager {
         private final UUID casterId;
         private final Vec3 origin;
         private final Vec3 dir;
+        private final Set<UUID> hit = new HashSet<>();
         private int age = 0;
         private int spawned = 0;
 
@@ -4551,30 +4552,33 @@ public class SpellManager {
         @Override
         public boolean tick() {
             age++;
-            if (age == 2 || age == 6 || age == 10) {
+            // 5 остроконечных базальтовых клыков бегут вперёд на 14 блоков (тики 2, 4, 6, 8, 10)
+            if (age >= 2 && age <= 10 && age % 2 == 0) {
                 spawned++;
-                double dist = spawned * 3.4;
+                double dist = 1.6 + spawned * 2.55;
                 Vec3 pt = snapToSurface(level, origin.add(dir.scale(dist)));
-                float scale = 0.95f + spawned * 0.22f;
+                float scale = 0.85f + spawned * 0.16f;
 
-                level.playSound(null, pt.x, pt.y, pt.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.25f, 0.75f - spawned * 0.06f);
-                level.playSound(null, pt.x, pt.y, pt.z, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.1f, 0.62f);
+                level.playSound(null, pt.x, pt.y, pt.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.15f, 0.82f - spawned * 0.05f);
+                level.playSound(null, pt.x, pt.y, pt.z, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.0f, 0.66f);
 
                 PacketDistributor.sendToPlayersNear(level, null, pt.x, pt.y, pt.z, 96.0,
                         new VfxPayload(VfxPayload.TYPE_EARTH_SPIKE, pt.x, pt.y, pt.z, dir.x, 1.0, dir.z, scale));
 
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pt, pt).inflate(2.3, 3.5, 2.3),
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pt, pt).inflate(2.2, 3.5, 2.2),
                         ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    boolean sunderBonus = dealEarthMagicDamage(level, casterId, e, 7.6f, true, 1.45f, "tectonic_spike", 2);
-                    e.setDeltaMovement(dir.x * 0.42, sunderBonus ? 0.78 : 0.60, dir.z * 0.42);
-                    e.hurtMarked = true;
-                    if (sunderBonus) {
-                        PacketDistributor.sendToPlayersNear(level, null, pt.x, pt.y + 0.2, pt.z, 96.0,
-                                new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, pt.x, pt.y + 0.2, pt.z, 1, 1, 0, 1.7f));
+                    if (hit.add(e.getUUID())) {
+                        boolean sunderBonus = dealEarthMagicDamage(level, casterId, e, 8.2f, true, 1.50f, "tectonic_spike", 2);
+                        e.setDeltaMovement(dir.x * 0.45, sunderBonus ? 0.82 : 0.62, dir.z * 0.45);
+                        e.hurtMarked = true;
+                        if (sunderBonus) {
+                            PacketDistributor.sendToPlayersNear(level, null, pt.x, pt.y + 0.2, pt.z, 96.0,
+                                    new VfxPayload(VfxPayload.TYPE_EARTH_SEISMIC_BURST, pt.x, pt.y + 0.2, pt.z, 1, 1, 0, 1.7f));
+                        }
                     }
                 }
             }
-            return age < 14;
+            return age < 13;
         }
     }
 
@@ -4739,7 +4743,7 @@ public class SpellManager {
                     Vec3 toE = e.position().subtract(casterOrigin);
                     double d = e.position().distanceTo(impact);
                     if (d <= 5.2 || (toE.length() <= 8.5 && toE.normalize().dot(dir) > 0.45)) {
-                        boolean sundered = dealEarthMagicDamage(level, casterId, e, 16.5f, true, 1.75f, "gaia_hammer", 6);
+                        boolean sundered = dealEarthMagicDamage(level, casterId, e, 17.5f, true, 1.85f, "gaia_hammer", 6);
                         Vec3 out = e.position().subtract(impact);
                         Vec3 h = new Vec3(out.x, 0, out.z);
                         h = h.lengthSqr() < 1e-4 ? dir : h.normalize();

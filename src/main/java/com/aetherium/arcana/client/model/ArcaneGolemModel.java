@@ -14,12 +14,13 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 /**
- * Многослойная объёмная 3D-модель Древних Каменных Големов (v0.19.0):
- * - Глубокий рельеф: накладные каменные рёбра и воротник, выступающая каменная челюсть и нависающая бровь,
- *   ступенчатые мшистые валуны-наплечники, каменные наручи, наколенники и тяжёлые каменные ступни!
- * - Древний Колосс теперь кардинально отличается силуэтом от обычного голема:
- *   гигантский парящий за спиной полукруглый Храмовый Нимб из 5 рунных монолитов,
- *   огромные наклонные каменные шпили на плечах, массивные осадные наручи, броневой воротник и 5-зубцовая корона!
+ * Уникальная 3D-модель Древнего Лесного/Каменного Элементаля (v0.20.0):
+ * Создана с нуля, не похожа на железного голема из Minecraft:
+ * - Сгорбленный вперёд массивный торс из нагромождения мшистых валунов и корявых корней
+ * - Голова глубоко утоплена вперёд между гигантскими многосоставными валунами-плечами
+ * - Перекрученные древесные корни и ветви, прорастающие из плеч, спины и предплечий
+ * - Огромные дубинообразные каменные предплечья (значительно массивнее плеча) с когтистыми кулаками
+ * - Изумрудно-бирюзовое руническое кольцо-сердце в расщелине груди
  */
 public class ArcaneGolemModel extends HierarchicalModel<ArcaneGolemEntity> {
 
@@ -27,12 +28,11 @@ public class ArcaneGolemModel extends HierarchicalModel<ArcaneGolemEntity> {
             new ModelLayerLocation(AetheriumMod.id("arcane_golem"), "main");
 
     private final ModelPart root;
+    private final ModelPart torsoPivot;
     private final ModelPart head;
-    private final ModelPart colossusCrown;
-    private final ModelPart body;
-    private final ModelPart chestCrystal;
+    private final ModelPart colossusAntlers;
+    private final ModelPart runeHeart;
     private final ModelPart colossusHalo;
-    private final ModelPart colossusArmor;
     private final ModelPart rightArm;
     private final ModelPart leftArm;
     private final ModelPart colossusRightSpire;
@@ -44,31 +44,27 @@ public class ArcaneGolemModel extends HierarchicalModel<ArcaneGolemEntity> {
     private final ModelPart casterObelisks;
     private final ModelPart obeliskLeft;
     private final ModelPart obeliskRight;
-    private final ModelPart obeliskTop;
     private final ModelPart backRuneShards;
 
     public ArcaneGolemModel(ModelPart root) {
         this.root = root;
-        this.body = root.getChild("body");
-        this.chestCrystal = this.body.getChild("chest_crystal");
-        this.colossusHalo = this.body.getChild("colossus_halo");
-        this.colossusArmor = this.body.getChild("colossus_armor");
-        this.head = root.getChild("head");
-        this.colossusCrown = this.head.getChild("colossus_crown");
-        this.rightArm = root.getChild("right_arm");
-        this.leftArm = root.getChild("left_arm");
+        this.torsoPivot = root.getChild("torso_pivot");
+        this.head = this.torsoPivot.getChild("head");
+        this.colossusAntlers = this.head.getChild("colossus_antlers");
+        this.runeHeart = this.torsoPivot.getChild("rune_heart");
+        this.colossusHalo = this.torsoPivot.getChild("colossus_halo");
+        this.rightArm = this.torsoPivot.getChild("right_arm");
+        this.leftArm = this.torsoPivot.getChild("left_arm");
         this.colossusRightSpire = this.rightArm.getChild("colossus_right_spire");
         this.colossusLeftSpire = this.leftArm.getChild("colossus_left_spire");
-        this.rightLeg = root.getChild("right_leg");
-        this.leftLeg = root.getChild("left_leg");
-
-        this.stoneMaul = this.rightArm.getChild("stone_maul");
         this.monolithShield = this.leftArm.getChild("monolith_shield");
-        this.casterObelisks = this.body.getChild("caster_obelisks");
+        this.stoneMaul = this.rightArm.getChild("stone_maul");
+        this.casterObelisks = this.torsoPivot.getChild("caster_obelisks");
         this.obeliskLeft = this.casterObelisks.getChild("obelisk_left");
         this.obeliskRight = this.casterObelisks.getChild("obelisk_right");
-        this.obeliskTop = this.casterObelisks.getChild("obelisk_top");
-        this.backRuneShards = this.body.getChild("back_rune_shards");
+        this.backRuneShards = this.torsoPivot.getChild("back_rune_shards");
+        this.rightLeg = root.getChild("right_leg");
+        this.leftLeg = root.getChild("left_leg");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -76,183 +72,201 @@ public class ArcaneGolemModel extends HierarchicalModel<ArcaneGolemEntity> {
         PartDefinition root = mesh.getRoot();
 
         // =====================================================================
-        // 1. ОБЪЁМНЫЙ КАМЕННЫЙ ТОРС (с накладными рёбрами, спинным хребтом и поясом!)
+        // 1. СГОРБЛЕННЫЙ МОГУЧИЙ КОРПУС ИЗ МШИСТЫХ ВАЛУНОВ И КОРНЕЙ (torso_pivot)
         // =====================================================================
-        PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create()
-                        // Основной гранитный массив груди и талии
-                        .texOffs(0, 0).addBox(-8.0F, -10.0F, -5.0F, 16.0F, 11.0F, 10.0F, new CubeDeformation(0.0F))
-                        .texOffs(54, 0).addBox(-5.0F, 1.0F, -3.5F, 10.0F, 6.0F, 7.0F, new CubeDeformation(0.0F))
-                        // Выступающий резной грудной воротник-нагрудник сверху
-                        .texOffs(20, 86).addBox(-6.0F, -11.4F, -4.6F, 12.0F, 3.0F, 4.0F, new CubeDeformation(0.25F))
-                        // Объёмный каменный пояс-пряжка спереди и сзади
-                        .texOffs(20, 86).addBox(-5.5F, 1.5F, -4.2F, 11.0F, 3.0F, 2.0F, new CubeDeformation(0.15F))
-                        // Каменный горб-панцирь на спине (делает силуэт в профиль массивным!)
-                        .texOffs(88, 86).addBox(-5.5F, -9.8F, 3.4F, 11.0F, 7.0F, 3.5F, new CubeDeformation(0.15F)),
-                PartPose.offset(0.0F, 4.0F, 0.0F));
+        PartDefinition torso = root.addOrReplaceChild("torso_pivot", CubeListBuilder.create()
+                        // Внутренний каменный остов груди
+                        .texOffs(0, 0).addBox(-7.0F, -11.0F, -4.5F, 14.0F, 10.0F, 9.0F, new CubeDeformation(0.0F))
+                        // Сужающаяся каменная талия
+                        .texOffs(86, 39).addBox(-4.5F, -1.5F, -3.5F, 9.0F, 5.0F, 7.0F, new CubeDeformation(-0.2F)),
+                PartPose.offsetAndRotation(0.0F, 8.5F, 0.5F, 0.24F, 0.0F, 0.0F));
 
-        // Выступающее сияющее рунное сердце в каменной оправе
-        body.addOrReplaceChild("chest_crystal", CubeListBuilder.create()
-                        .texOffs(34, 70).addBox(-2.0F, -2.0F, -1.2F, 4.0F, 4.0F, 2.0F, new CubeDeformation(0.10F)),
-                PartPose.offsetAndRotation(0.0F, -4.5F, -5.05F, 0.0F, 0.0F, 0.7854F));
+        // Асимметричные грудные валуны (образуют рельефную "мускулатуру" из камней вокруг рунного сердца!)
+        torso.addOrReplaceChild("chest_rock_l", CubeListBuilder.create()
+                        .texOffs(48, 0).addBox(-3.5F, -3.0F, -3.0F, 7.0F, 6.0F, 6.0F, new CubeDeformation(0.1F)),
+                PartPose.offsetAndRotation(4.2F, -7.2F, -3.2F, 0.14F, -0.22F, 0.16F));
+        torso.addOrReplaceChild("chest_rock_r", CubeListBuilder.create()
+                        .texOffs(48, 0).mirror().addBox(-3.5F, -3.0F, -3.0F, 7.0F, 6.0F, 6.0F, new CubeDeformation(0.1F)),
+                PartPose.offsetAndRotation(-4.2F, -7.2F, -3.2F, 0.14F, 0.22F, -0.16F));
+        // Верхний нависающий воротниковый валун над головой!
+        torso.addOrReplaceChild("upper_crest_rock", CubeListBuilder.create()
+                        .texOffs(78, 0).addBox(-6.5F, -4.5F, -3.5F, 13.0F, 7.0F, 7.0F, new CubeDeformation(0.2F)),
+                PartPose.offsetAndRotation(0.0F, -11.8F, -0.8F, 0.32F, 0.0F, -0.05F));
+        // Мощный горб-утес на спине
+        torso.addOrReplaceChild("back_boulder_hump", CubeListBuilder.create()
+                        .texOffs(78, 0).addBox(-6.0F, -4.0F, -3.0F, 12.0F, 8.0F, 6.0F, new CubeDeformation(0.25F)),
+                PartPose.offsetAndRotation(0.0F, -8.5F, 4.2F, -0.28F, 0.04F, 0.0F));
 
-        // --- ЭКСКЛЮЗИВ КОЛОССА A: Массивные нагрудные бронеплиты + рельефный воротник титана ---
-        PartDefinition colossusArmor = body.addOrReplaceChild("colossus_armor", CubeListBuilder.create()
-                        .texOffs(20, 86).addBox(-8.5F, -11.5F, -6.0F, 6.0F, 5.0F, 4.0F, new CubeDeformation(0.15F))
-                        .texOffs(20, 86).mirror().addBox(2.5F, -11.5F, -6.0F, 6.0F, 5.0F, 4.0F, new CubeDeformation(0.15F))
-                        // Мощный храмовый воротник позади шеи Колосса
-                        .texOffs(20, 86).addBox(-7.0F, -14.2F, 2.8F, 14.0F, 5.0F, 4.0F, new CubeDeformation(0.20F))
-                        // Двойной рунный кристалл-ядро Титана
-                        .texOffs(34, 70).addBox(-2.8F, -2.8F, -1.5F, 5.6F, 5.6F, 2.5F, new CubeDeformation(0.0F)),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
-        colossusArmor.addOrReplaceChild("colossus_back_crest", CubeListBuilder.create()
-                        .texOffs(0, 86).addBox(-2.0F, -12.0F, -2.0F, 4.0F, 12.0F, 4.0F, new CubeDeformation(0.1F)),
-                PartPose.offsetAndRotation(0.0F, -5.0F, 7.2F, -0.35F, 0.0F, 0.0F));
+        // Светящееся изумрудно-бирюзовое рунное сердце в расщелине груди
+        torso.addOrReplaceChild("rune_heart", CubeListBuilder.create()
+                        .texOffs(50, 59).addBox(-2.0F, -2.0F, -1.0F, 4.0F, 4.0F, 2.0F, new CubeDeformation(0.05F)),
+                PartPose.offsetAndRotation(0.0F, -6.2F, -4.7F, -0.15F, 0.0F, 0.7854F));
 
-        // --- ЭКСКЛЮЗИВ КОЛОССА B: Парящий за спиной полукруглый Храмовый Нимб из 5 рунных монолитов! ---
-        PartDefinition colossusHalo = body.addOrReplaceChild("colossus_halo", CubeListBuilder.create(),
-                PartPose.offset(0.0F, -9.5F, 8.2F));
-        colossusHalo.addOrReplaceChild("halo_top", CubeListBuilder.create()
-                        .texOffs(0, 86).addBox(-2.0F, -6.0F, -2.0F, 4.0F, 12.0F, 4.0F, new CubeDeformation(-0.2F)),
-                PartPose.offsetAndRotation(0.0F, -14.5F, 0.5F, 0.10F, 0.0F, 0.0F));
-        colossusHalo.addOrReplaceChild("halo_ul", CubeListBuilder.create()
-                        .texOffs(0, 86).addBox(-2.0F, -5.5F, -2.0F, 4.0F, 11.0F, 4.0F, new CubeDeformation(-0.3F)),
-                PartPose.offsetAndRotation(11.5F, -9.5F, 0.0F, 0.08F, 0.0F, 0.62F));
-        colossusHalo.addOrReplaceChild("halo_ur", CubeListBuilder.create()
-                        .texOffs(0, 86).mirror().addBox(-2.0F, -5.5F, -2.0F, 4.0F, 11.0F, 4.0F, new CubeDeformation(-0.3F)),
-                PartPose.offsetAndRotation(-11.5F, -9.5F, 0.0F, 0.08F, 0.0F, -0.62F));
-        colossusHalo.addOrReplaceChild("halo_ll", CubeListBuilder.create()
-                        .texOffs(70, 40).addBox(-1.5F, -5.0F, -1.5F, 3.0F, 10.0F, 3.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(16.0F, -0.5F, -0.5F, 0.06F, 0.0F, 1.15F));
-        colossusHalo.addOrReplaceChild("halo_lr", CubeListBuilder.create()
-                        .texOffs(70, 40).mirror().addBox(-1.5F, -5.0F, -1.5F, 3.0F, 10.0F, 3.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(-16.0F, -0.5F, -0.5F, 0.06F, 0.0F, -1.15F));
+        // Перекрученные древние корни и ветви, прорастающие из спины и загривка!
+        torso.addOrReplaceChild("back_root_1", CubeListBuilder.create()
+                        .texOffs(30, 59).addBox(-1.0F, -11.0F, -1.0F, 2.0F, 11.0F, 2.0F, new CubeDeformation(0.1F)),
+                PartPose.offsetAndRotation(3.2F, -10.5F, 2.5F, -0.45F, 0.25F, 0.38F));
+        torso.addOrReplaceChild("back_root_2", CubeListBuilder.create()
+                        .texOffs(30, 59).addBox(-1.0F, -11.0F, -1.0F, 2.0F, 11.0F, 2.0F, new CubeDeformation(0.05F)),
+                PartPose.offsetAndRotation(-2.5F, -11.2F, 1.8F, -0.32F, -0.30F, -0.46F));
+        torso.addOrReplaceChild("back_root_3", CubeListBuilder.create()
+                        .texOffs(40, 59).addBox(-1.0F, -7.0F, -1.0F, 2.0F, 7.0F, 2.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.8F, -12.5F, 0.5F, -0.18F, 0.15F, 0.24F));
 
-        // 2. ГОЛЕМ-ЧАРОДЕЙ: 3 парящих рунических обелиска с кристаллами за спиной и над головой
-        PartDefinition obelisks = body.addOrReplaceChild("caster_obelisks", CubeListBuilder.create(),
-                PartPose.offset(0.0F, -10.0F, 3.0F));
+        // =====================================================================
+        // 2. ГОЛОВА (глубоко утоплена вперёд между гигантскими валунами-плечами!)
+        // =====================================================================
+        PartDefinition head = torso.addOrReplaceChild("head", CubeListBuilder.create()
+                        .texOffs(0, 21).addBox(-3.5F, -6.5F, -5.0F, 7.0F, 7.0F, 7.0F, new CubeDeformation(0.0F))
+                        // Грубая нависающая каменная бровь
+                        .texOffs(30, 21).addBox(-4.2F, -5.6F, -5.8F, 8.4F, 2.8F, 2.8F, new CubeDeformation(0.12F))
+                        // Тяжёлая выдвинутая каменная челюсть-валун
+                        .texOffs(92, 21).addBox(-3.0F, -2.2F, -5.4F, 6.0F, 3.0F, 4.5F, new CubeDeformation(-0.1F)),
+                PartPose.offsetAndRotation(0.0F, -7.2F, -4.2F, -0.20F, 0.0F, 0.0F));
+
+        // Ветвистые древесно-каменные рога Древнего Колосса!
+        PartDefinition antlers = head.addOrReplaceChild("colossus_antlers", CubeListBuilder.create(),
+                PartPose.offset(0.0F, -5.5F, -2.0F));
+        antlers.addOrReplaceChild("antler_l1", CubeListBuilder.create()
+                        .texOffs(30, 59).addBox(-1.0F, -10.5F, -1.0F, 2.0F, 11.0F, 2.0F, new CubeDeformation(0.25F)),
+                PartPose.offsetAndRotation(3.0F, 0.0F, 0.0F, -0.25F, 0.15F, 0.55F));
+        antlers.addOrReplaceChild("antler_l2", CubeListBuilder.create()
+                        .texOffs(40, 59).addBox(-1.0F, -7.0F, -1.0F, 2.0F, 7.0F, 2.0F, new CubeDeformation(0.1F)),
+                PartPose.offsetAndRotation(5.5F, -6.5F, 0.5F, -0.15F, 0.25F, 0.12F));
+        antlers.addOrReplaceChild("antler_r1", CubeListBuilder.create()
+                        .texOffs(30, 59).addBox(-1.0F, -10.5F, -1.0F, 2.0F, 11.0F, 2.0F, new CubeDeformation(0.25F)),
+                PartPose.offsetAndRotation(-3.0F, 0.0F, 0.0F, -0.25F, -0.15F, -0.55F));
+        antlers.addOrReplaceChild("antler_r2", CubeListBuilder.create()
+                        .texOffs(40, 59).addBox(-1.0F, -7.0F, -1.0F, 2.0F, 7.0F, 2.0F, new CubeDeformation(0.1F)),
+                PartPose.offsetAndRotation(-5.5F, -6.5F, 0.5F, -0.15F, -0.25F, -0.12F));
+
+        // --- ЭКСКЛЮЗИВ КОЛОССА: Парящий за спиной венец из 5 замшелых рунных монолитов ---
+        PartDefinition colossusHalo = torso.addOrReplaceChild("colossus_halo", CubeListBuilder.create(),
+                PartPose.offset(0.0F, -11.0F, 7.5F));
+        colossusHalo.addOrReplaceChild("halo_mid", CubeListBuilder.create()
+                        .texOffs(66, 89).addBox(-2.5F, -5.5F, -2.5F, 5.0F, 11.0F, 5.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.0F, -14.0F, 0.0F, 0.15F, 0.0F, 0.0F));
+        colossusHalo.addOrReplaceChild("halo_l1", CubeListBuilder.create()
+                        .texOffs(66, 89).addBox(-2.5F, -5.0F, -2.5F, 5.0F, 10.0F, 5.0F, new CubeDeformation(-0.2F)),
+                PartPose.offsetAndRotation(11.0F, -9.0F, -0.5F, 0.10F, 0.12F, 0.58F));
+        colossusHalo.addOrReplaceChild("halo_r1", CubeListBuilder.create()
+                        .texOffs(66, 89).mirror().addBox(-2.5F, -5.0F, -2.5F, 5.0F, 10.0F, 5.0F, new CubeDeformation(-0.2F)),
+                PartPose.offsetAndRotation(-11.0F, -9.0F, -0.5F, 0.10F, -0.12F, -0.58F));
+        colossusHalo.addOrReplaceChild("halo_l2", CubeListBuilder.create()
+                        .texOffs(34, 89).addBox(-1.5F, -5.0F, -1.5F, 3.0F, 10.0F, 3.0F, new CubeDeformation(0.2F)),
+                PartPose.offsetAndRotation(16.5F, 0.0F, -1.0F, 0.05F, 0.20F, 1.12F));
+        colossusHalo.addOrReplaceChild("halo_r2", CubeListBuilder.create()
+                        .texOffs(34, 89).mirror().addBox(-1.5F, -5.0F, -1.5F, 3.0F, 10.0F, 3.0F, new CubeDeformation(0.2F)),
+                PartPose.offsetAndRotation(-16.5F, 0.0F, -1.0F, 0.05F, -0.20F, -1.12F));
+
+        // --- ГОЛЕМ-ЧАРОДЕЙ: Парящие рунические обелиски ---
+        PartDefinition obelisks = torso.addOrReplaceChild("caster_obelisks", CubeListBuilder.create(),
+                PartPose.offset(0.0F, -11.0F, 2.0F));
         obelisks.addOrReplaceChild("obelisk_left", CubeListBuilder.create()
-                        .texOffs(70, 40).addBox(-1.5F, -7.0F, -1.5F, 3.0F, 10.0F, 3.0F, new CubeDeformation(0.0F))
-                        .texOffs(84, 40).addBox(-1.0F, -10.5F, -1.0F, 2.0F, 4.0F, 2.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(9.8F, -2.0F, 0.5F, 0.14F, 0.0F, 0.22F));
+                        .texOffs(34, 89).addBox(-1.5F, -6.0F, -1.5F, 3.0F, 10.0F, 3.0F, new CubeDeformation(0.0F))
+                        .texOffs(50, 59).addBox(-1.2F, -9.5F, -1.2F, 2.4F, 3.0F, 2.4F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(11.5F, -4.0F, 0.0F, 0.10F, 0.0F, 0.25F));
         obelisks.addOrReplaceChild("obelisk_right", CubeListBuilder.create()
-                        .texOffs(70, 40).mirror().addBox(-1.5F, -7.0F, -1.5F, 3.0F, 10.0F, 3.0F, new CubeDeformation(0.0F))
-                        .texOffs(84, 40).addBox(-1.0F, -10.5F, -1.0F, 2.0F, 4.0F, 2.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(-9.8F, -2.0F, 0.5F, 0.14F, 0.0F, -0.22F));
-        obelisks.addOrReplaceChild("obelisk_top", CubeListBuilder.create()
-                        .texOffs(84, 40).addBox(-1.2F, -2.5F, -1.2F, 2.4F, 5.0F, 2.4F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(0.0F, -13.0F, 0.5F, 0.0F, 0.785F, 0.0F));
+                        .texOffs(34, 89).mirror().addBox(-1.5F, -6.0F, -1.5F, 3.0F, 10.0F, 3.0F, new CubeDeformation(0.0F))
+                        .texOffs(50, 59).addBox(-1.2F, -9.5F, -1.2F, 2.4F, 3.0F, 2.4F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(-11.5F, -4.0F, 0.0F, 0.10F, 0.0F, -0.25F));
 
-        // 3. ОСКОЛОЧНЫЙ ГОЛЕМ: 3 веером торчащих из каменной спины сияющих рунных кристалла!
-        PartDefinition backShards = body.addOrReplaceChild("back_rune_shards", CubeListBuilder.create(),
-                PartPose.offset(0.0F, -5.0F, 5.4F));
-        backShards.addOrReplaceChild("shard_mid", CubeListBuilder.create()
-                        .texOffs(0, 70).addBox(-2.0F, -8.5F, -2.0F, 4.0F, 10.0F, 4.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, -0.45F, 0.0F, 0.0F));
-        backShards.addOrReplaceChild("shard_l", CubeListBuilder.create()
-                        .texOffs(0, 70).addBox(-1.6F, -6.5F, -1.6F, 3.2F, 8.0F, 3.2F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(3.4F, 0.5F, 0.4F, -0.35F, 0.25F, 0.48F));
-        backShards.addOrReplaceChild("shard_r", CubeListBuilder.create()
-                        .texOffs(0, 70).addBox(-1.6F, -6.5F, -1.6F, 3.2F, 8.0F, 3.2F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(-3.4F, 0.5F, 0.4F, -0.35F, -0.25F, -0.48F));
+        // --- ОСКОЛОЧНЫЙ ГОЛЕМ: Изумрудные рунные кристаллы, торчащие из спины ---
+        PartDefinition backShards = torso.addOrReplaceChild("back_rune_shards", CubeListBuilder.create(),
+                PartPose.offset(0.0F, -7.5F, 5.5F));
+        backShards.addOrReplaceChild("sh_mid", CubeListBuilder.create()
+                        .texOffs(48, 89).addBox(-2.0F, -8.5F, -2.0F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, -0.52F, 0.0F, 0.0F));
+        backShards.addOrReplaceChild("sh_l", CubeListBuilder.create()
+                        .texOffs(48, 89).addBox(-1.6F, -6.5F, -1.6F, 3.2F, 7.5F, 3.2F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(3.5F, 0.5F, 0.2F, -0.42F, 0.25F, 0.52F));
+        backShards.addOrReplaceChild("sh_r", CubeListBuilder.create()
+                        .texOffs(48, 89).addBox(-1.6F, -6.5F, -1.6F, 3.2F, 7.5F, 3.2F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(-3.5F, 0.5F, 0.2F, -0.42F, -0.25F, -0.52F));
 
         // =====================================================================
-        // 4. СКУЛЬПТУРНАЯ КАМЕННАЯ ГОЛОВА (глубокая бровь + челюсть + каменный гребень!)
+        // 3. ПРАВАЯ РУКА-ДУБИНА (колоссальное мшистое плечо + корни + гигантское предплечье!)
         // =====================================================================
-        PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create()
-                        .texOffs(90, 0).addBox(-4.0F, -9.0F, -4.5F, 8.0F, 9.0F, 8.0F, new CubeDeformation(0.0F))
-                        // Массивная нависающая надглазничная каменная бровь
-                        .texOffs(0, 22).addBox(-4.8F, -8.0F, -5.6F, 9.6F, 3.0F, 2.2F, new CubeDeformation(0.12F))
-                        // Выступающая тяжёлая каменная челюсть / подбородок
-                        .texOffs(0, 106).addBox(-3.2F, -2.8F, -5.2F, 6.4F, 3.0F, 4.0F, new CubeDeformation(0.05F))
-                        // Неровный мшистый каменный нарост на макушке
-                        .texOffs(88, 86).addBox(-3.0F, -10.6F, -2.5F, 6.0F, 2.0F, 5.5F, new CubeDeformation(0.0F)),
-                PartPose.offset(0.0F, -6.0F, -1.2F));
+        PartDefinition rightArm = torso.addOrReplaceChild("right_arm", CubeListBuilder.create()
+                        // Основной массивный валун правого плеча (выше головы!)
+                        .texOffs(54, 21).addBox(-8.2F, -5.8F, -4.8F, 9.0F, 8.0F, 9.0F, new CubeDeformation(0.25F))
+                        // Более узкое каменное плечо-перемычка
+                        .texOffs(0, 39).addBox(-6.2F, 1.8F, -2.8F, 5.0F, 8.0F, 5.0F, new CubeDeformation(0.0F))
+                        // ОГРОМНОЕ ДУБИНООБРАЗНОЕ КАМЕННОЕ ПРЕДПЛЕЧЬЕ (как на референсе!)
+                        .texOffs(22, 39).addBox(-7.8F, 8.8F, -4.4F, 8.2F, 10.2F, 8.2F, new CubeDeformation(0.25F))
+                        // Тяжёлый когтистый каменный кулак
+                        .texOffs(56, 39).addBox(-7.2F, 18.6F, -3.8F, 7.0F, 6.0F, 7.0F, new CubeDeformation(0.15F)),
+                PartPose.offsetAndRotation(-7.4F, -9.2F, -0.5F, -0.26F, 0.08F, 0.14F));
 
-        // Величественная 5-каменная храмовая корона Колосса и Стража!
-        head.addOrReplaceChild("colossus_crown", CubeListBuilder.create()
-                        .texOffs(18, 70).addBox(-6.2F, -14.2F, -2.2F, 3.0F, 7.0F, 3.0F, new CubeDeformation(0.15F))
-                        .texOffs(18, 70).mirror().addBox(3.2F, -14.2F, -2.2F, 3.0F, 7.0F, 3.0F, new CubeDeformation(0.15F))
-                        .texOffs(0, 86).addBox(-1.8F, -16.8F, -1.8F, 3.6F, 8.0F, 3.6F, new CubeDeformation(0.0F))
-                        .texOffs(88, 86).addBox(-5.2F, -10.5F, -4.8F, 10.4F, 2.5F, 3.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.10F, 0.0F, 0.0F));
+        // Скошенный верхний пик-валун на правом плече + перекрученные ветви-корни!
+        rightArm.addOrReplaceChild("r_shldr_peak", CubeListBuilder.create()
+                        .texOffs(92, 21).addBox(-3.5F, -4.5F, -3.5F, 6.5F, 6.5F, 6.5F, new CubeDeformation(0.2F)),
+                PartPose.offsetAndRotation(-4.5F, -5.5F, -0.4F, 0.18F, 0.24F, -0.34F));
+        rightArm.addOrReplaceChild("r_shldr_root1", CubeListBuilder.create()
+                        .texOffs(30, 59).addBox(-1.0F, -10.0F, -1.0F, 2.0F, 11.0F, 2.0F, new CubeDeformation(0.05F)),
+                PartPose.offsetAndRotation(-6.5F, -4.5F, -1.5F, 0.22F, -0.20F, -0.58F));
+        rightArm.addOrReplaceChild("r_forearm_root", CubeListBuilder.create()
+                        .texOffs(40, 59).addBox(-1.0F, -6.5F, -1.0F, 2.0F, 7.0F, 2.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(-7.6F, 10.5F, 1.5F, -0.30F, 0.15F, -0.42F));
 
-        // =====================================================================
-        // 5. ПРАВАЯ РУКА (ступенчатые валуны на плече + массивный наруч + кулак!)
-        // =====================================================================
-        PartDefinition rightArm = root.addOrReplaceChild("right_arm", CubeListBuilder.create()
-                        .texOffs(24, 22).addBox(-6.4F, -3.5F, -4.2F, 7.4F, 6.5F, 8.4F, new CubeDeformation(0.25F))
-                        .texOffs(56, 22).addBox(-5.0F, 2.8F, -3.0F, 5.0F, 11.0F, 6.0F, new CubeDeformation(0.0F))
-                        // Выступающий каменный наруч на предплечье!
-                        .texOffs(56, 86).addBox(-5.8F, 9.2F, -3.6F, 6.8F, 5.2F, 7.2F, new CubeDeformation(0.12F))
-                        // Громоздкий каменный кулак-глыба
-                        .texOffs(80, 22).addBox(-5.8F, 14.0F, -3.8F, 6.6F, 7.2F, 7.6F, new CubeDeformation(0.22F)),
-                PartPose.offset(-8.2F, -4.0F, 0.0F));
+        // Гигантский каменный утёс-наплечник Колосса
+        rightArm.addOrReplaceChild("colossus_right_spire", CubeListBuilder.create()
+                        .texOffs(66, 89).addBox(-2.5F, -11.0F, -2.5F, 5.0F, 11.0F, 5.0F, new CubeDeformation(0.3F)),
+                PartPose.offsetAndRotation(-5.8F, -5.8F, 0.6F, -0.18F, 0.15F, -0.52F));
 
-        // Наклонный валун-нарост поверх плеча (природный неровный объём!)
-        rightArm.addOrReplaceChild("right_boulder_cap", CubeListBuilder.create()
-                        .texOffs(88, 86).addBox(-3.5F, -4.2F, -3.2F, 6.5F, 5.0F, 6.5F, new CubeDeformation(0.15F)),
-                PartPose.offsetAndRotation(-3.4F, -2.5F, 0.0F, 0.08F, 0.14F, -0.26F));
-
-        // Эксклюзив Колосса: гигантский наклонный шпиль-монолит на правом плече + осадный шип на руке!
-        PartDefinition colR = rightArm.addOrReplaceChild("colossus_right_spire", CubeListBuilder.create()
-                        .texOffs(0, 86).addBox(-2.2F, -11.5F, -2.2F, 4.4F, 12.5F, 4.4F, new CubeDeformation(0.25F)),
-                PartPose.offsetAndRotation(-4.6F, -3.2F, 0.5F, -0.15F, 0.12F, -0.46F));
-        colR.addOrReplaceChild("colossus_r_elbow", CubeListBuilder.create()
-                        .texOffs(88, 86).addBox(-3.0F, -2.5F, -3.0F, 6.0F, 5.0F, 6.0F, new CubeDeformation(0.2F)),
-                PartPose.offsetAndRotation(-1.2F, 14.5F, 3.2F, 0.35F, 0.0F, -0.25F));
-
-        // Каменный боевой молот Стража (многослойный боёк)
+        // Боевой каменный молот Стража
         rightArm.addOrReplaceChild("stone_maul", CubeListBuilder.create()
-                        .texOffs(28, 40).addBox(-1.0F, -2.0F, -10.0F, 2.0F, 16.0F, 2.0F, new CubeDeformation(0.0F))
-                        .texOffs(38, 40).addBox(-3.2F, -6.8F, -13.8F, 6.4F, 6.4F, 9.6F, new CubeDeformation(0.20F))
-                        .texOffs(88, 86).addBox(-2.4F, -7.8F, -12.0F, 4.8F, 8.4F, 6.0F, new CubeDeformation(0.10F)),
-                PartPose.offsetAndRotation(-2.5F, 18.0F, 0.0F, 1.5708F, 0.0F, 0.0F));
+                        .texOffs(94, 59).addBox(-1.0F, -2.0F, -10.0F, 2.0F, 16.0F, 2.0F, new CubeDeformation(0.0F))
+                        .texOffs(0, 89).addBox(-3.5F, -6.5F, -13.5F, 7.0F, 6.0F, 9.0F, new CubeDeformation(0.25F)),
+                PartPose.offsetAndRotation(-3.8F, 21.5F, 0.0F, 1.5708F, 0.0F, 0.0F));
 
         // =====================================================================
-        // 6. ЛЕВАЯ РУКА + ОБЪЁМНЫЙ МОНОЛИТНЫЙ ЩИТ СТРАЖА
+        // 4. ЛЕВАЯ РУКА-ДУБИНА (асимметричный гигантский валун-предплечье + корни!)
         // =====================================================================
-        PartDefinition leftArm = root.addOrReplaceChild("left_arm", CubeListBuilder.create()
-                        .texOffs(24, 22).mirror().addBox(-1.0F, -3.5F, -4.2F, 7.4F, 6.5F, 8.4F, new CubeDeformation(0.25F))
-                        .texOffs(56, 22).mirror().addBox(0.0F, 2.8F, -3.0F, 5.0F, 11.0F, 6.0F, new CubeDeformation(0.0F))
-                        .texOffs(56, 86).mirror().addBox(-1.0F, 9.2F, -3.6F, 6.8F, 5.2F, 7.2F, new CubeDeformation(0.12F))
-                        .texOffs(80, 22).mirror().addBox(-0.8F, 14.0F, -3.8F, 6.6F, 7.2F, 7.6F, new CubeDeformation(0.22F)),
-                PartPose.offset(8.2F, -4.0F, 0.0F));
+        PartDefinition leftArm = torso.addOrReplaceChild("left_arm", CubeListBuilder.create()
+                        .texOffs(54, 21).mirror().addBox(-0.8F, -6.2F, -4.8F, 9.0F, 8.2F, 9.0F, new CubeDeformation(0.30F))
+                        .texOffs(0, 39).mirror().addBox(1.2F, 1.8F, -2.8F, 5.0F, 8.0F, 5.0F, new CubeDeformation(0.0F))
+                        .texOffs(22, 39).mirror().addBox(-0.4F, 8.8F, -4.4F, 8.2F, 10.2F, 8.2F, new CubeDeformation(0.28F))
+                        .texOffs(56, 39).mirror().addBox(0.2F, 18.6F, -3.8F, 7.0F, 6.0F, 7.0F, new CubeDeformation(0.15F)),
+                PartPose.offsetAndRotation(7.4F, -9.2F, -0.5F, -0.26F, -0.08F, -0.14F));
 
-        leftArm.addOrReplaceChild("left_boulder_cap", CubeListBuilder.create()
-                        .texOffs(88, 86).mirror().addBox(-3.0F, -4.2F, -3.2F, 6.5F, 5.0F, 6.5F, new CubeDeformation(0.15F)),
-                PartPose.offsetAndRotation(3.4F, -2.5F, 0.0F, 0.08F, -0.14F, 0.26F));
+        leftArm.addOrReplaceChild("l_shldr_peak", CubeListBuilder.create()
+                        .texOffs(92, 21).mirror().addBox(-3.0F, -4.5F, -3.5F, 6.5F, 6.5F, 6.5F, new CubeDeformation(0.25F)),
+                PartPose.offsetAndRotation(4.5F, -5.8F, -0.2F, 0.16F, -0.22F, 0.36F));
+        leftArm.addOrReplaceChild("l_shldr_root1", CubeListBuilder.create()
+                        .texOffs(30, 59).addBox(-1.0F, -10.0F, -1.0F, 2.0F, 11.0F, 2.0F, new CubeDeformation(0.05F)),
+                PartPose.offsetAndRotation(6.8F, -4.5F, -1.2F, 0.24F, 0.20F, 0.62F));
+        leftArm.addOrReplaceChild("l_forearm_root", CubeListBuilder.create()
+                        .texOffs(40, 59).addBox(-1.0F, -6.5F, -1.0F, 2.0F, 7.0F, 2.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(7.8F, 10.5F, 1.5F, -0.32F, -0.15F, 0.45F));
 
-        PartDefinition colL = leftArm.addOrReplaceChild("colossus_left_spire", CubeListBuilder.create()
-                        .texOffs(0, 86).mirror().addBox(-2.2F, -11.5F, -2.2F, 4.4F, 12.5F, 4.4F, new CubeDeformation(0.25F)),
-                PartPose.offsetAndRotation(4.6F, -3.2F, 0.5F, -0.15F, -0.12F, 0.46F));
-        colL.addOrReplaceChild("colossus_l_elbow", CubeListBuilder.create()
-                        .texOffs(88, 86).mirror().addBox(-3.0F, -2.5F, -3.0F, 6.0F, 5.0F, 6.0F, new CubeDeformation(0.2F)),
-                PartPose.offsetAndRotation(1.2F, 14.5F, 3.2F, 0.35F, 0.0F, 0.25F));
+        leftArm.addOrReplaceChild("colossus_left_spire", CubeListBuilder.create()
+                        .texOffs(66, 89).mirror().addBox(-2.5F, -11.0F, -2.5F, 5.0F, 11.0F, 5.0F, new CubeDeformation(0.3F)),
+                PartPose.offsetAndRotation(5.8F, -5.8F, 0.6F, -0.18F, -0.15F, 0.52F));
 
-        // Многослойный рельефный каменный щит Стража (плита + выступающая оправа + рунный центр!)
+        // Монолитный рунный щит Стража
         leftArm.addOrReplaceChild("monolith_shield", CubeListBuilder.create()
-                        .texOffs(0, 40).addBox(5.2F, 3.5F, -5.8F, 2.2F, 17.8F, 11.6F, new CubeDeformation(0.18F))
-                        .texOffs(20, 86).addBox(6.6F, 2.8F, -6.2F, 1.8F, 3.0F, 12.4F, new CubeDeformation(0.0F))
-                        .texOffs(20, 86).addBox(6.6F, 18.8F, -6.2F, 1.8F, 3.0F, 12.4F, new CubeDeformation(0.0F))
-                        .texOffs(34, 70).addBox(6.8F, 10.2F, -2.0F, 1.5F, 4.0F, 4.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.0F));
+                        .texOffs(64, 59).addBox(6.8F, 5.0F, -5.5F, 3.0F, 17.0F, 11.0F, new CubeDeformation(0.20F)),
+                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.0F, 0.22F, 0.0F));
 
         // =====================================================================
-        // 7. ТЯЖЁЛЫЕ НОГИ-СТОЛБЫ С НАКОЛЕННИКАМИ И КАМЕННЫМИ СТУПНЯМИ!
+        // 5. МОЩНЫЕ СОГНУТЫЕ НОГИ ИЗ СКАЛЬНЫХ БЛОКОВ (lumbering elemental legs!)
         // =====================================================================
-        root.addOrReplaceChild("right_leg", CubeListBuilder.create()
-                        .texOffs(98, 38).addBox(-3.0F, 0.0F, -3.0F, 6.0F, 13.0F, 6.0F, new CubeDeformation(0.0F))
-                        // Массивный выступающий каменный наколенник
-                        .texOffs(56, 86).addBox(-3.5F, 3.0F, -3.8F, 7.0F, 4.2F, 7.2F, new CubeDeformation(0.10F))
-                        // Широкая тяжёлая ступня-колонна у самой земли
-                        .texOffs(56, 86).addBox(-3.6F, 9.2F, -4.0F, 7.2F, 3.8F, 7.6F, new CubeDeformation(0.12F)),
-                PartPose.offset(-4.2F, 11.0F, 0.0F));
+        PartDefinition rightLeg = root.addOrReplaceChild("right_leg", CubeListBuilder.create()
+                        .texOffs(86, 39).addBox(-3.2F, -1.0F, -3.2F, 6.4F, 8.0F, 6.4F, new CubeDeformation(0.1F))
+                        .texOffs(0, 59).addBox(-3.6F, 5.8F, -3.8F, 7.2F, 9.2F, 7.6F, new CubeDeformation(0.15F)),
+                PartPose.offsetAndRotation(-4.4F, 9.0F, 0.5F, -0.10F, 0.06F, 0.04F));
+        rightLeg.addOrReplaceChild("r_knee_rock", CubeListBuilder.create()
+                        .texOffs(92, 21).addBox(-3.0F, -2.5F, -3.0F, 6.0F, 5.0F, 6.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.0F, 5.5F, -1.2F, 0.18F, 0.10F, 0.0F));
 
-        root.addOrReplaceChild("left_leg", CubeListBuilder.create()
-                        .texOffs(98, 38).mirror().addBox(-3.0F, 0.0F, -3.0F, 6.0F, 13.0F, 6.0F, new CubeDeformation(0.0F))
-                        .texOffs(56, 86).mirror().addBox(-3.5F, 3.0F, -3.8F, 7.0F, 4.2F, 7.2F, new CubeDeformation(0.10F))
-                        .texOffs(56, 86).mirror().addBox(-3.6F, 9.2F, -4.0F, 7.2F, 3.8F, 7.6F, new CubeDeformation(0.12F)),
-                PartPose.offset(4.2F, 11.0F, 0.0F));
+        PartDefinition leftLeg = root.addOrReplaceChild("left_leg", CubeListBuilder.create()
+                        .texOffs(86, 39).mirror().addBox(-3.2F, -1.0F, -3.2F, 6.4F, 8.0F, 6.4F, new CubeDeformation(0.1F))
+                        .texOffs(0, 59).mirror().addBox(-3.6F, 5.8F, -3.8F, 7.2F, 9.2F, 7.6F, new CubeDeformation(0.15F)),
+                PartPose.offsetAndRotation(4.4F, 9.0F, 0.5F, -0.10F, -0.06F, -0.04F));
+        leftLeg.addOrReplaceChild("l_knee_rock", CubeListBuilder.create()
+                        .texOffs(92, 21).mirror().addBox(-3.0F, -2.5F, -3.0F, 6.0F, 5.0F, 6.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.0F, 5.5F, -1.2F, 0.18F, -0.10F, 0.0F));
 
         return LayerDefinition.create(mesh, 128, 128);
     }
@@ -272,52 +286,53 @@ public class ArcaneGolemModel extends HierarchicalModel<ArcaneGolemEntity> {
         this.stoneMaul.visible = (variant == ArcaneGolemEntity.VARIANT_BULWARK);
         this.casterObelisks.visible = (variant == ArcaneGolemEntity.VARIANT_ARTILLERY);
         this.backRuneShards.visible = (variant == ArcaneGolemEntity.VARIANT_KAMIKAZE);
-        this.colossusCrown.visible = (isColossus || variant == ArcaneGolemEntity.VARIANT_BULWARK);
 
-        // Уникальные монументальные детали ТОЛЬКО для Древнего Колосса!
+        this.colossusAntlers.visible = (isColossus || variant == ArcaneGolemEntity.VARIANT_BULWARK);
         this.colossusHalo.visible = isColossus;
-        this.colossusArmor.visible = isColossus;
         this.colossusRightSpire.visible = isColossus;
         this.colossusLeftSpire.visible = isColossus;
 
+        // Голова компенсирует наклон сгорбленного торса (0.24f) и смотрит на цель
         this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
-        this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
+        this.head.xRot = -0.20F + headPitch * ((float) Math.PI / 180.0F) * 0.7f;
 
-        float pulse = 0.7854F + Mth.sin(ageInTicks * (entity.isOverdriven() ? 0.35F : 0.14F)) * 0.12F;
-        this.chestCrystal.zRot = pulse;
+        // Пульсация изумрудного рунного сердца в груди
+        this.runeHeart.zRot = 0.7854F + Mth.sin(ageInTicks * (entity.isOverdriven() ? 0.35F : 0.14F)) * 0.16F;
 
-        if (isColossus) {
-            // Парящий храмовый нимб за плечами Колосса плавно дышит и слегка покачивается!
-            this.colossusHalo.y = -9.5F + Mth.sin(ageInTicks * 0.11F) * 1.4F;
-            this.colossusHalo.zRot = Mth.sin(ageInTicks * 0.06F) * 0.07F;
-        }
-
+        // Тяжёлая перевалка сгорбленного каменного элементаля при ходьбе!
         float walk = Mth.clamp(limbSwingAmount, 0.0F, 1.0F);
-        this.rightLeg.xRot = -1.05F * Mth.triangleWave(limbSwing, 13.0F) * walk;
-        this.leftLeg.xRot = 1.05F * Mth.triangleWave(limbSwing, 13.0F) * walk;
+        float sway = Mth.triangleWave(limbSwing, 13.0F) * walk;
+        this.torsoPivot.zRot = sway * 0.08F;
+        this.torsoPivot.xRot = 0.24F + Math.abs(sway) * 0.05F;
+
+        this.rightLeg.xRot = -0.10F - 0.95F * sway;
+        this.leftLeg.xRot = -0.10F + 0.95F * sway;
 
         int atkTick = entity.getAttackTick();
         if (atkTick > 0 && variant != ArcaneGolemEntity.VARIANT_ARTILLERY) {
             float prog = Mth.triangleWave((float) atkTick, 10.0F);
-            this.rightArm.xRot = -2.0F + 1.5F * prog;
-            this.leftArm.xRot = (variant == ArcaneGolemEntity.VARIANT_BULWARK) ? -0.65F : (-2.0F + 1.5F * prog);
+            this.rightArm.xRot = -2.1F + 1.65F * prog;
+            this.leftArm.xRot = (variant == ArcaneGolemEntity.VARIANT_BULWARK) ? -0.65F : (-2.1F + 1.65F * prog);
+            this.torsoPivot.xRot = 0.24F + 0.18F * prog;
         } else {
-            this.rightArm.xRot = (-0.2F + 1.15F * Mth.triangleWave(limbSwing, 13.0F)) * walk;
+            // Длинные руки-дубины покачиваются в противофазе с тяжёлым шагом
+            this.rightArm.xRot = -0.26F + 0.92F * sway;
             this.leftArm.xRot = (variant == ArcaneGolemEntity.VARIANT_BULWARK)
-                    ? -0.45F + 0.20F * Mth.sin(ageInTicks * 0.10F)
-                    : (-0.2F - 1.15F * Mth.triangleWave(limbSwing, 13.0F)) * walk;
+                    ? -0.45F + 0.15F * Mth.sin(ageInTicks * 0.10F)
+                    : (-0.26F - 0.92F * sway);
+        }
+
+        if (isColossus) {
+            this.colossusHalo.y = -11.0F + Mth.sin(ageInTicks * 0.10F) * 1.4F;
+            this.colossusHalo.zRot = Mth.sin(ageInTicks * 0.05F) * 0.06F;
         }
 
         if (variant == ArcaneGolemEntity.VARIANT_ARTILLERY) {
-            float bobL = Mth.sin(ageInTicks * 0.16F) * 1.2F;
-            float bobR = Mth.sin(ageInTicks * 0.16F + 2.4F) * 1.2F;
             float tiltAttack = atkTick > 0 ? (atkTick / 8.0F) * 0.45F : 0.0F;
-            this.obeliskLeft.y = -2.0F + bobL;
-            this.obeliskRight.y = -2.0F + bobR;
-            this.obeliskLeft.xRot = 0.14F + tiltAttack;
-            this.obeliskRight.xRot = 0.14F + tiltAttack;
-            this.obeliskTop.y = -13.0F + Mth.cos(ageInTicks * 0.18F) * 1.0F;
-            this.obeliskTop.yRot = ageInTicks * 0.08F;
+            this.obeliskLeft.y = -4.0F + Mth.sin(ageInTicks * 0.16F) * 1.2F;
+            this.obeliskRight.y = -4.0F + Mth.sin(ageInTicks * 0.16F + 2.4F) * 1.2F;
+            this.obeliskLeft.xRot = 0.10F + tiltAttack;
+            this.obeliskRight.xRot = 0.10F + tiltAttack;
         }
 
         if (variant == ArcaneGolemEntity.VARIANT_KAMIKAZE) {

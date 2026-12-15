@@ -146,11 +146,11 @@ public class ArcaneGolemEntity extends PathfinderMob {
 
     public float getVisualScale() {
         return switch (getVariant()) {
-            case VARIANT_COLOSSUS -> 1.65f;
-            case VARIANT_BULWARK -> 1.08f;
-            case VARIANT_ARTILLERY -> 0.92f;
-            case VARIANT_KAMIKAZE -> 0.54f;
-            default -> 0.95f;
+            case VARIANT_COLOSSUS -> 1.72f;
+            case VARIANT_BULWARK -> 1.12f;
+            case VARIANT_ARTILLERY -> 0.96f;
+            case VARIANT_KAMIKAZE -> 0.56f;
+            default -> 1.00f;
         };
     }
 

@@ -2279,4 +2279,63 @@ public final class VfxMeshBuilder {
                     0.55f, 0.95f, 1.00f, a * 0.82f);
         }
     }
+
+    // =========================================================================
+    // SCULPTED EARTH CRAG MONOLITHS & JAGGED ROCK CLUSTERS (v0.20.0)
+    // =========================================================================
+
+    /**
+     * Скульптурный 5-гранный скальный монолит со скошенной пирамидальной вершиной,
+     * природной асимметрией граней и резкой светотенью (заменяет скучные прямоугольные коробки!).
+     */
+    public static void drawCragMonolith(PoseStack poseStack, Vec3 base, float radiusBottom, float radiusTop,
+                                        float height, float yawRad, float tiltX, float tiltZ,
+                                        float r, float g, float b, float a) {
+        if (height <= 0.04f || a <= 0.01f) return;
+        int sides = 5;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        float shoulderH = height * 0.76f;
+        float skewX = (float) Math.cos(yawRad * 1.4f) * radiusTop * 0.25f;
+        float skewZ = (float) Math.sin(yawRad * 1.4f) * radiusTop * 0.25f;
+        Vec3 apex = base.add(tiltX * height + skewX, height, tiltZ * height + skewZ);
+
+        for (int i = 0; i < sides; i++) {
+            float a0 = yawRad + (float) (2.0 * Math.PI * i / sides);
+            float a1 = yawRad + (float) (2.0 * Math.PI * (i + 1) / sides);
+            float midAng = (a0 + a1) * 0.5f;
+
+            float asym0 = 0.84f + 0.26f * (float) Math.sin(i * 2.4 + yawRad);
+            float asym1 = 0.84f + 0.26f * (float) Math.sin(((i + 1) % sides) * 2.4 + yawRad);
+            float sh0 = shoulderH * (0.90f + 0.16f * (float) Math.cos(i * 1.8 + yawRad));
+            float sh1 = shoulderH * (0.90f + 0.16f * (float) Math.cos(((i + 1) % sides) * 1.8 + yawRad));
+
+            float nDotL = (float) (Math.cos(midAng) * 0.62 + Math.sin(midAng) * 0.78);
+            float shade = 0.52f + 0.54f * (0.5f + 0.5f * nDotL);
+            if (i % 2 == 0) shade = Math.min(1.06f, shade * 1.07f);
+
+            float fr = Math.min(1f, r * shade);
+            float fg = Math.min(1f, g * shade);
+            float fb = Math.min(1f, b * shade);
+
+            Vec3 b0 = base.add(Math.cos(a0) * radiusBottom * asym0, 0, Math.sin(a0) * radiusBottom * asym0);
+            Vec3 b1 = base.add(Math.cos(a1) * radiusBottom * asym1, 0, Math.sin(a1) * radiusBottom * asym1);
+            Vec3 m0 = base.add(tiltX * sh0 + Math.cos(a0) * radiusTop * asym0, sh0, tiltZ * sh0 + Math.sin(a0) * radiusTop * asym0);
+            Vec3 m1 = base.add(tiltX * sh1 + Math.cos(a1) * radiusTop * asym1, sh1, tiltZ * sh1 + Math.sin(a1) * radiusTop * asym1);
+
+            // Основное тело скалы (темнее у корня в земле)
+            bb.addVertex(mat, (float) b0.x, (float) b0.y, (float) b0.z).setUv(0f, 0f).setColor(fr * 0.68f, fg * 0.68f, fb * 0.68f, a);
+            bb.addVertex(mat, (float) b1.x, (float) b1.y, (float) b1.z).setUv(1f, 0f).setColor(fr * 0.68f, fg * 0.68f, fb * 0.68f, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.75f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.75f).setColor(fr, fg, fb, a);
+
+            // Заострённая скошенная вершина утеса
+            bb.addVertex(mat, (float) m0.x, (float) m0.y, (float) m0.z).setUv(0f, 0.75f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) m1.x, (float) m1.y, (float) m1.z).setUv(1f, 0.75f).setColor(fr, fg, fb, a);
+            bb.addVertex(mat, (float) apex.x, (float) apex.y, (float) apex.z).setUv(0.5f, 1.0f).setColor(Math.min(1f, fr * 1.12f), Math.min(1f, fg * 1.14f), Math.min(1f, fb * 1.08f), a);
+            bb.addVertex(mat, (float) apex.x, (float) apex.y, (float) apex.z).setUv(0.5f, 1.0f).setColor(Math.min(1f, fr * 1.12f), Math.min(1f, fg * 1.14f), Math.min(1f, fb * 1.08f), a);
+        }
+        flush(bb);
+    }
 }
