@@ -14,7 +14,7 @@ float hash(vec2 p) {
     return fract(p.x * p.y);
 }
 
-// Статичный кристаллический Voronoi (жёсткие внутренние сколы и микротрещины твёрдого льда)
+// Тонкие кристаллические грани и внутренние ледяные прожилки (Voronoi)
 float voronoiEdge(vec2 x) {
     vec2 n = floor(x);
     vec2 f = fract(x);
@@ -41,62 +41,52 @@ void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    // 1. Твёрдые НЕПОДВИЖНЫЕ внутренние трещины и кристаллические сколы (лёд не "течёт" как вода!)
-    float cellBig  = voronoiEdge(uv * vec2(3.8, 5.4));
-    float cellFine = voronoiEdge(uv * vec2(9.2, 11.8) + vec2(3.1, 1.7));
-    float crackLine = smoothstep(0.085, 0.0, cellBig) * 0.88 + smoothstep(0.065, 0.0, cellFine) * 0.40;
-    float facetDepth = smoothstep(0.0, 0.55, cellBig);
+    // 1. Деликатные внутренние прожилки и кристаллическая огранка (неподвижные, как у настоящего горного хрусталя)
+    float cellBig  = voronoiEdge(uv * vec2(3.6, 4.8));
+    float cellFine = voronoiEdge(uv * vec2(8.5, 10.5) + vec2(2.7, 1.4));
+    float frostVein = smoothstep(0.08, 0.0, cellBig) * 0.78 + smoothstep(0.06, 0.0, cellFine) * 0.34;
+    float facetDepth = smoothstep(0.0, 0.60, cellBig);
 
-    // 2. Острая бриллиантовая подсветка 3D-рёбер каждой грани и заострённого кончика
+    // 2. Свечение рёбер (Френель по краям каждой грани) и морозное остриё
     float edgeX = min(uv.x, 1.0 - uv.x);
-    float ridgeBevel = smoothstep(0.11, 0.0, edgeX);
-    float ridgeRazor = smoothstep(0.038, 0.0, edgeX);
-    float tipFrost   = smoothstep(0.76, 1.0, uv.y) * 0.65;
-    float baseShadow = smoothstep(0.0, 0.24, uv.y);
+    float edgeGlow  = smoothstep(0.16, 0.0, edgeX);
+    float razorRim  = smoothstep(0.045, 0.0, edgeX);
+    float tipFrost  = smoothstep(0.72, 1.0, uv.y) * 0.55;
 
-    // 3. Острый глянцевый спекулярный блик, плавно скользящий по полированной грани
-    float diag = uv.x * 2.4 + uv.y * 1.8 - t * 0.55;
-    float specBand = pow(max(0.0, sin(diag * 3.14159)), 12.0) * 0.72;
-    float auroraShift = 0.5 + 0.5 * sin(uv.x * 4.0 - uv.y * 3.5 + t * 1.15);
+    // 3. Мягкий перелив северного сияния и стеклянный блик на полированной поверхности
+    float sheen = pow(0.5 + 0.5 * sin(uv.x * 7.5 + uv.y * 5.5 - t * 1.4), 6.0) * 0.65;
+    float auroraWave = 0.5 + 0.5 * sin(uv.x * 4.5 - uv.y * 3.8 + t * 1.3);
 
-    // 4. Редкие чёткие алмазные блёстки инея на гранях
-    vec2 gUv = uv * vec2(12.0, 14.0);
+    // 4. Яркие алмазные блёстки инея на гранях
+    vec2 gUv = uv * vec2(11.0, 13.0);
     vec2 gCell = floor(gUv);
     vec2 gLoc = fract(gUv) - 0.5;
-    float gSeed = hash(gCell + vec2(11.7, 29.3));
-    float gMask = step(0.89, gSeed);
-    float gTwinkle = pow(max(0.0, sin(t * 4.6 + gSeed * 62.83)), 4.0);
-    float gStar = exp(-abs(gLoc.x) * 32.0) * exp(-abs(gLoc.y) * 9.0)
-                + exp(-abs(gLoc.y) * 32.0) * exp(-abs(gLoc.x) * 9.0);
-    float diamondSpark = gMask * gTwinkle * clamp(gStar * 1.1 + exp(-dot(gLoc, gLoc) * 70.0), 0.0, 1.4);
+    float gSeed = hash(gCell + vec2(9.1, 23.7));
+    float gMask = step(0.86, gSeed);
+    float gTwinkle = pow(max(0.0, sin(t * 4.8 + gSeed * 62.83)), 3.0);
+    float gCross = exp(-abs(gLoc.x) * 30.0) * exp(-abs(gLoc.y) * 8.5)
+                 + exp(-abs(gLoc.y) * 30.0) * exp(-abs(gLoc.x) * 8.5);
+    float diamondGlint = gMask * gTwinkle * clamp(gCross * 1.05 + exp(-dot(gLoc, gLoc) * 65.0), 0.0, 1.45);
 
-    // 5. Высококонтрастная глянцевая палитра (глубокий индиго-сапфир -> ледниковый циан -> морозный белый -> алмаз)
-    vec3 colAbyssBlue   = vec3(0.03, 0.14, 0.44);
-    vec3 colDeepSapph   = vec3(0.07, 0.34, 0.78);
-    vec3 colGlacierCyan = vec3(0.24, 0.84, 1.00);
-    vec3 colAuroraMint  = vec3(0.46, 0.98, 0.96);
-    vec3 colIceWhite    = vec3(0.86, 0.98, 1.00);
-    vec3 colDiamond     = vec3(1.00, 1.00, 1.00);
+    // 5. Прозрачная, светящаяся ледниковая палитра (голубой ледник -> ледяной циан -> северная мята -> бриллиантово-белый)
+    vec3 colGlacierBlue  = vec3(0.12, 0.52, 0.94);
+    vec3 colBrightCyan   = vec3(0.28, 0.88, 1.00);
+    vec3 colAuroraMint   = vec3(0.52, 0.99, 0.96);
+    vec3 colFrostWhite   = vec3(0.88, 0.98, 1.00);
+    vec3 colDiamond      = vec3(1.00, 1.00, 1.00);
 
-    // Контраст граней приходит через vertexColor.rgb (светлые и теневые грани кристалла!)
-    float facetLight = dot(vertexColor.rgb, vec3(0.30, 0.55, 0.15));
-    float bodyTone = clamp(0.18 + facetDepth * 0.28 + facetLight * 0.42 + tipFrost * 0.25, 0.0, 1.0);
+    float lightTone = clamp(0.28 + facetDepth * 0.30 + tipFrost * 0.30 + sheen * 0.35, 0.0, 1.0);
+    vec3 rgb = mix(colGlacierBlue, colBrightCyan, smoothstep(0.10, 0.62, lightTone));
+    rgb = mix(rgb, mix(colFrostWhite, colAuroraMint, auroraWave * 0.45), smoothstep(0.50, 0.92, lightTone));
+    rgb = mix(rgb, colFrostWhite, clamp(frostVein * 0.72 + edgeGlow * 0.48, 0.0, 0.92));
+    rgb = mix(rgb, colDiamond, clamp(razorRim * 0.90 + diamondGlint * 0.95, 0.0, 1.0));
 
-    vec3 bodyRgb = mix(colAbyssBlue, colDeepSapph, smoothstep(0.05, 0.45, bodyTone * baseShadow + 0.15));
-    bodyRgb = mix(bodyRgb, colGlacierCyan, smoothstep(0.38, 0.82, bodyTone));
-    bodyRgb = mix(bodyRgb, mix(colGlacierCyan, colAuroraMint, auroraShift), 0.22);
+    // Лёгкий светотеневой объём без затемнения в грязь
+    vec3 finalRgb = rgb * mix(vec3(0.82, 0.92, 1.00), vertexColor.rgb * 1.15, 0.45);
+    finalRgb += colDiamond * (razorRim * 0.30 + diamondGlint * 0.70);
 
-    // Накладываем внутренние трещины, скользящий блик и острые белые рёбра граней!
-    vec3 rgb = bodyRgb;
-    rgb = mix(rgb, colIceWhite, clamp(crackLine * 0.72 + specBand * 0.55 + tipFrost * 0.42, 0.0, 0.92));
-    rgb = mix(rgb, colDiamond, clamp(ridgeBevel * 0.48 + ridgeRazor * 0.92 + diamondSpark * 0.95, 0.0, 1.0));
-
-    // Аккуратно сохраняем светотеневой контраст каждой 3D-грани из vertexColor
-    vec3 shaded = rgb * mix(vec3(0.62, 0.76, 0.96), vertexColor.rgb * 1.18, 0.65);
-    shaded += colDiamond * (ridgeRazor * 0.35 + diamondSpark * 0.65);
-
-    // Плотный объёмный лёд: не выглядит как пустая плёнка!
-    float alpha = clamp((0.68 + crackLine * 0.22 + ridgeBevel * 0.28 + specBand * 0.20 + diamondSpark * 0.35) * vertexColor.a, 0.0, 1.0);
+    // Прозрачное хрустальное тело (0.32..0.46) + яркие непрозрачные рёбра, трещины и искры (до 0.95)!
+    float alpha = clamp((0.32 + frostVein * 0.34 + edgeGlow * 0.36 + razorRim * 0.25 + sheen * 0.18 + diamondGlint * 0.45) * vertexColor.a, 0.0, 0.96);
     if (alpha < 0.01) discard;
-    fragColor = vec4(shaded, alpha) * ColorModulator;
+    fragColor = vec4(finalRgb, alpha) * ColorModulator;
 }

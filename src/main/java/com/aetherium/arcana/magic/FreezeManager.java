@@ -3,36 +3,42 @@ package com.aetherium.arcana.magic;
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.network.FreezeSyncPayload;
 import com.aetherium.arcana.network.VfxPayload;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Серверная система полной статуйной заморозки существ во льду:
- * - Отключает ИИ мобов (setNoAi(true)) с сохранением исходного состояния
- * - Жёстко фиксирует координаты, скорость, повороты головы и тела каждый тик
- * - Поддерживает управляемое смещение глыбы (Ледяной Пьедестал / Ледяной Боулинг)
- * - Защита от урона от падения для мага после Пьедестала и Инеевого Моста
+ * Серверная система полной статуйной заморозки существ во льду + управление
+ * временными коллизиями ледяных построек (Инеевый Мост и Ледяной Пьедестал).
  */
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class FreezeManager {
 
     private static final Map<UUID, FrozenEntry> FROZEN = new HashMap<>();
     private static final Map<UUID, Integer> ICE_FALL_SAFE = new HashMap<>();
+    private static final Map<ResourceKey<Level>, Set<BlockPos>> TEMP_BARRIERS = new HashMap<>();
 
     private static class FrozenEntry {
         final ServerLevel level;
@@ -64,6 +70,29 @@ public class FreezeManager {
     public static void grantFallProtection(LivingEntity entity, int ticks) {
         if (ticks > 0) {
             ICE_FALL_SAFE.merge(entity.getUUID(), ticks, Math::max);
+        }
+    }
+
+    /**
+     * Ставит невидимый блок опоры ТОЛЬКО в пустой воздух (не затирает существующие блоки!),
+     * чтобы игрок мог свободно ходить, бегать и прыгать по Инеевому Мосту и Пьедесталу.
+     */
+    public static boolean placeTemporaryBarrier(ServerLevel level, BlockPos pos) {
+        if (!level.isInWorldBounds(pos)) return false;
+        if (!level.getBlockState(pos).isAir()) return false;
+        BlockPos imm = pos.immutable();
+        level.setBlock(imm, Blocks.BARRIER.defaultBlockState(), 3);
+        TEMP_BARRIERS.computeIfAbsent(level.dimension(), k -> new HashSet<>()).add(imm);
+        return true;
+    }
+
+    public static void clearTemporaryBarriers(ServerLevel level, Collection<BlockPos> positions) {
+        Set<BlockPos> global = TEMP_BARRIERS.get(level.dimension());
+        for (BlockPos pos : positions) {
+            if (level.isInWorldBounds(pos) && level.getBlockState(pos).is(Blocks.BARRIER)) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            }
+            if (global != null) global.remove(pos);
         }
     }
 
@@ -130,6 +159,21 @@ public class FreezeManager {
         PacketDistributor.sendToPlayersNear(entry.level, null, entry.x, entry.y, entry.z, 96.0,
                 new FreezeSyncPayload(entry.entity.getId(), entry.remainingTicks,
                         entry.yRot, entry.xRot, entry.yHeadRot, entry.yBodyRot));
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        for (Map.Entry<ResourceKey<Level>, Set<BlockPos>> entry : TEMP_BARRIERS.entrySet()) {
+            ServerLevel sl = event.getServer().getLevel(entry.getKey());
+            if (sl != null) {
+                for (BlockPos pos : entry.getValue()) {
+                    if (sl.isInWorldBounds(pos) && sl.getBlockState(pos).is(Blocks.BARRIER)) {
+                        sl.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+        TEMP_BARRIERS.clear();
     }
 
     @SubscribeEvent

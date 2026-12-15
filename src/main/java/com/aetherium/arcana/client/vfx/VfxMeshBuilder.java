@@ -134,9 +134,9 @@ public final class VfxMeshBuilder {
         Matrix4f mat = poseStack.last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        appendFacetedCrystal(bb, mat, base, radiusBottom * 0.56f, radiusMid * 0.52f, height * 0.80f,
+        appendFacetedCrystal(bb, mat, base, radiusBottom * 0.48f, radiusMid * 0.44f, height * 0.78f,
                 n, yawRad + 0.35f, tiltX, tiltZ,
-                r * 0.22f, g * 0.44f, Math.min(1f, b * 0.85f), Math.min(1f, a * 0.96f), true);
+                r * 0.36f, g * 0.68f, Math.min(1f, b * 0.95f), a * 0.55f, true);
 
         appendFacetedCrystal(bb, mat, base, radiusBottom, radiusMid, height,
                 n, yawRad, tiltX, tiltZ, r, g, b, a, false);
@@ -167,8 +167,8 @@ public final class VfxMeshBuilder {
 
             float nDotL = (float) (Math.cos(midAng) * lightX + Math.sin(midAng) * lightZ);
             float facetShade = isCore
-                    ? (0.58f + 0.28f * (0.5f + 0.5f * nDotL))
-                    : (0.44f + 0.62f * (0.5f + 0.5f * nDotL));
+                    ? (0.72f + 0.22f * (0.5f + 0.5f * nDotL))
+                    : (0.70f + 0.36f * (0.5f + 0.5f * nDotL));
             if (!isCore && (i % 2 == 0)) facetShade = Math.min(1.08f, facetShade * 1.09f);
 
             float fr = Math.min(1f, r * facetShade);
@@ -215,8 +215,8 @@ public final class VfxMeshBuilder {
         float mainH = 2.65f * heightScale;
         float mainRB = 0.56f * scale;
         float mainRM = 0.44f * scale;
-        appendFacetedCrystal(bb, mat, base, mainRB * 0.55f, mainRM * 0.52f, mainH * 0.80f,
-                6, yawRad + 0.35f, leanX, leanZ, r * 0.22f, g * 0.45f, Math.min(1f, b * 0.85f), Math.min(1f, a * 0.96f), true);
+        appendFacetedCrystal(bb, mat, base, mainRB * 0.48f, mainRM * 0.44f, mainH * 0.78f,
+                6, yawRad + 0.35f, leanX, leanZ, r * 0.36f, g * 0.68f, Math.min(1f, b * 0.95f), a * 0.55f, true);
         appendFacetedCrystal(bb, mat, base, mainRB, mainRM, mainH,
                 6, yawRad, leanX, leanZ, r, g, b, a, false);
 
@@ -235,8 +235,8 @@ public final class VfxMeshBuilder {
             float srb = mainRB * rFrac;
             float srm = mainRM * rFrac * 0.88f;
 
-            appendFacetedCrystal(bb, mat, subBase, srb * 0.55f, srm * 0.50f, sh * 0.78f,
-                    5, ang + 0.4f, sx, sz, r * 0.20f, g * 0.42f, Math.min(1f, b * 0.84f), Math.min(1f, a * 0.92f), true);
+            appendFacetedCrystal(bb, mat, subBase, srb * 0.46f, srm * 0.42f, sh * 0.76f,
+                    5, ang + 0.4f, sx, sz, r * 0.36f, g * 0.68f, Math.min(1f, b * 0.95f), a * 0.52f, true);
             appendFacetedCrystal(bb, mat, subBase, srb, srm, sh,
                     5, ang, sx, sz, Math.min(1f, r + 0.12f), Math.min(1f, g + 0.04f), b, a * 0.95f, false);
         }
@@ -457,10 +457,10 @@ public final class VfxMeshBuilder {
             float yTip = isCore ? totalHeight * 0.06f : 0.0f;
             float yMid = bladeLen * 0.24f;
 
-            float lr = isCore ? r * 0.18f : r;
-            float lg = isCore ? g * 0.42f : g;
-            float lb = isCore ? Math.min(1f, b * 0.86f) : b;
-            float la = isCore ? Math.min(1f, a * 0.98f) : a * 0.90f;
+            float lr = isCore ? r * 0.36f : r;
+            float lg = isCore ? g * 0.70f : g;
+            float lb = isCore ? Math.min(1f, b * 0.96f) : b;
+            float la = isCore ? a * 0.58f : a * 0.86f;
 
             Vec3 pTip = tipPos.add(0, yTip, 0);
             Vec3[] ringMid = {

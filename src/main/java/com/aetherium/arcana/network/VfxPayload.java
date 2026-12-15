@@ -192,6 +192,7 @@ public record VfxPayload(
     public static final int TYPE_ICE_DOMINO_VEIN = 149;
     public static final int TYPE_ICE_BRIDGE = 150;
     public static final int TYPE_ICE_HALBERD_SWEEP = 151;
+    public static final int TYPE_ICE_BARRAGE_PORTALS = 152;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

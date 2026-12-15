@@ -101,6 +101,7 @@ public class VfxEngine {
             case VfxPayload.TYPE_ICE_DOMINO_VEIN -> EFFECTS.add(new IceDominoVeinEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_ICE_BRIDGE -> EFFECTS.add(new FrostBridgeEffect(pos, dir, (int) p.scale()));
             case VfxPayload.TYPE_ICE_HALBERD_SWEEP -> EFFECTS.add(new FrostHalberdSweepEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_ICE_BARRAGE_PORTALS -> EFFECTS.add(new IceBarragePortalsEffect((int) p.dx(), (int) p.dy()));
             // Epic Slime School VFX
             case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
             case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
@@ -460,7 +461,7 @@ public class VfxEngine {
 
             VfxMeshBuilder.drawIceCluster(poseStack, base.add(0, -0.06, 0),
                     w * 1.65f, h * 0.49f, yawSeed, 0.04f, -0.03f, 4,
-                    0.56f, 0.92f, 1.0f, 0.78f * fadeOut);
+                    0.62f, 0.94f, 1.0f, 0.62f * fadeOut);
         }
         VfxMeshBuilder.endAdditive();
     }
@@ -1592,6 +1593,119 @@ public class VfxEngine {
         }
     }
 
+    // ICE VFX: «ЛЕДЯНОЙ ОБСТРЕЛ» — 7 вращающихся крио-порталов за спиной, выпускающих 14 острых сосулек!
+    private static class IceBarragePortalsEffect implements VfxEffect {
+        final int casterId, maxAge;
+        int age = 0;
+
+        private static final double[][] PORTAL_OFFSETS = {
+                {-1.55, 0.35, -0.75},
+                { 1.55, 0.35, -0.75},
+                {-2.10, 1.25, -0.95},
+                { 2.10, 1.25, -0.95},
+                {-1.25, 2.05, -1.15},
+                { 1.25, 2.05, -1.15},
+                { 0.00, 2.35, -1.25}
+        };
+
+        IceBarragePortalsEffect(int casterId, int duration) {
+            this.casterId = casterId;
+            this.maxAge = Math.max(24, duration);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && age < maxAge - 4) {
+                Entity ent = mc.level.getEntity(casterId);
+                if (ent != null && ent.isAlive()) {
+                    Vec3 look = ent.getLookAngle().normalize();
+                    Vec3 flat = new Vec3(look.x, 0, look.z);
+                    flat = flat.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : flat.normalize();
+                    Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
+                    Vec3 base = ent.position().add(0, 1.15, 0);
+
+                    int idx = age % PORTAL_OFFSETS.length;
+                    double[] off = PORTAL_OFFSETS[idx];
+                    Vec3 pPos = base.add(right.scale(off[0])).add(0, off[1], 0).add(flat.scale(off[2]));
+                    spawnEmber(pPos.add((RNG.nextDouble() - 0.5) * 0.5, (RNG.nextDouble() - 0.5) * 0.5, (RNG.nextDouble() - 0.5) * 0.5),
+                            look.scale(0.06).add(0, 0.03, 0), 0.11f, 14, 0.65f, 0.96f, 1.0f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return;
+            Entity ent = mc.level.getEntity(casterId);
+            if (ent == null || !ent.isAlive()) return;
+
+            float cur = age + partialTick;
+            float open = Math.min(1f, cur / 4.5f);
+            float close = cur > (maxAge - 7f) ? Math.max(0f, 1f - (cur - (maxAge - 7f)) / 7.0f) : 1f;
+            float env = open * close;
+
+            double px = ent.xo + (ent.getX() - ent.xo) * partialTick;
+            double py = ent.yo + (ent.getY() - ent.yo) * partialTick;
+            double pz = ent.zo + (ent.getZ() - ent.zo) * partialTick;
+
+            Vec3 look = ent.getViewVector(partialTick).normalize();
+            Vec3 flat = new Vec3(look.x, 0, look.z);
+            flat = flat.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : flat.normalize();
+            Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
+            Vec3 base = new Vec3(px, py + 1.15, pz);
+
+            // 1. 7 вращающихся крио-магических кругов за плечами мага!
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            for (int i = 0; i < PORTAL_OFFSETS.length; i++) {
+                double[] off = PORTAL_OFFSETS[i];
+                float delay = i * 0.45f;
+                if (cur < delay) continue;
+                float pPop = Math.min(1f, (cur - delay) / 3.5f) * env;
+                Vec3 portalPos = base
+                        .add(right.scale(off[0]))
+                        .add(0, off[1] + Math.sin(timeSec * 3.5 + i) * 0.06, 0)
+                        .add(flat.scale(off[2]));
+                float spinDir = (i % 2 == 0) ? 1.0f : -1.0f;
+
+                VfxMeshBuilder.drawMagicRing(poseStack, portalPos, look, 0.78f * pPop,
+                        timeSec * 3.6f * spinDir + i, 0.24f, 0.90f, 1.00f, 0.95f * close);
+                VfxMeshBuilder.drawMagicRing(poseStack, portalPos.add(look.scale(0.06)), look, 0.48f * pPop,
+                        -timeSec * 5.2f * spinDir + i, 0.84f, 0.99f, 1.00f, 0.90f * close);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 2. Резные 3D-снежинки внутри каждого портала + выдвигающиеся из кругов острые сосульки перед выстрелом!
+            VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+            for (int i = 0; i < PORTAL_OFFSETS.length; i++) {
+                double[] off = PORTAL_OFFSETS[i];
+                float delay = i * 0.45f;
+                if (cur < delay) continue;
+                float pPop = Math.min(1f, (cur - delay) / 3.5f) * env;
+                Vec3 portalPos = base
+                        .add(right.scale(off[0]))
+                        .add(0, off[1] + Math.sin(timeSec * 3.5 + i) * 0.06, 0)
+                        .add(flat.scale(off[2]));
+                float spinDir = (i % 2 == 0) ? 1.0f : -1.0f;
+
+                VfxMeshBuilder.drawFrostSnowflake(poseStack, portalPos, look, 0.64f * pPop,
+                        timeSec * 2.8f * spinDir + i, 0.74f, 0.98f, 1.00f, 0.88f * close);
+
+                // Заряжающаяся сосулька, выдвигающаяся из центра вращающегося круга перед залпом
+                if (cur < maxAge - 6f) {
+                    float chargePhase = ((cur + i * 2.0f) % 14.0f) / 14.0f;
+                    Vec3 iciclePos = portalPos.add(look.scale(0.15 + chargePhase * 0.45));
+                    VfxMeshBuilder.drawIceLance(poseStack, iciclePos, look, 1.15f * pPop, 0.16f * pPop,
+                            timeSec * 8.0f + i, 0.78f, 0.98f, 1.00f, 0.92f * close);
+                }
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
     private static class FrostBridgeEffect implements VfxEffect {
         final Vec3[] tiles = new Vec3[7];
         final float yawRad;
@@ -1603,7 +1717,9 @@ public class VfxEngine {
             this.yawRad = (float) Math.atan2(d.z, d.x);
             this.maxAge = Math.max(40, duration);
             for (int i = 0; i < 7; i++) {
-                tiles[i] = start.add(d.scale(i * 2.15));
+                Vec3 raw = start.add(d.scale(i * 2.15));
+                double topY = Math.floor(raw.y - 0.55) + 1.02;
+                tiles[i] = new Vec3(raw.x, topY, raw.z);
             }
         }
 
