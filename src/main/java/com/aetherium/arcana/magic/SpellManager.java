@@ -1075,28 +1075,28 @@ public class SpellManager {
                         new VfxPayload(VfxPayload.TYPE_RUNE_WORD_OF_POWER, target.x, target.y, target.z, 0, 62, 0, 10.5f));
             }
 
-            // ==================== SECRET GOLEMANCY SCHOOL SPELLS (REAL 3D ENTITIES!) ====================
+            // ==================== SECRET GOLEMANCY SCHOOL SPELLS (ANCIENT STONE GOLEMS!) ====================
             case GOLEM_BRAWLER -> {
                 Vec3 spot = snapToSurface(level, player.position().add(flatDirection(look).scale(2.8)));
                 GolemManager.spawnRealGolem(level, player.getUUID(), GolemManager.KIND_BRAWLER, spot, player.getYRot(), 400);
-                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.95f, 0.95f);
-                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.IRON_GOLEM_ATTACK, SoundSource.PLAYERS, 1.0f, 1.05f);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.35f, 0.65f);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.3f, 0.72f);
                 PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.8, spot.z, 96.0,
                         new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spot.x, spot.y + 0.8, spot.z, 0, 1, 0, 1.5f));
             }
             case GOLEM_TURRET -> {
                 Vec3 spot = snapToSurface(level, raycastGround(level, player, 16.0));
                 GolemManager.spawnRealGolem(level, player.getUUID(), GolemManager.KIND_TURRET, spot, player.getYRot(), 320);
-                level.playSound(null, spot.x, spot.y + 0.8, spot.z, SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 1.15f, 0.85f);
-                level.playSound(null, spot.x, spot.y + 0.8, spot.z, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.9f, 1.15f);
+                level.playSound(null, spot.x, spot.y + 0.8, spot.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.25f, 0.88f);
+                level.playSound(null, spot.x, spot.y + 0.8, spot.z, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.25f, 0.78f);
                 PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.7, spot.z, 96.0,
                         new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spot.x, spot.y + 0.7, spot.z, 0, 1, 0, 1.4f));
             }
             case GOLEM_BULWARK -> {
                 Vec3 spot = snapToSurface(level, player.position().add(flatDirection(look).scale(3.0)));
                 GolemManager.spawnRealGolem(level, player.getUUID(), GolemManager.KIND_BULWARK, spot, player.getYRot(), 320);
-                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.3f, 0.65f);
-                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.0f, 0.75f);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.25f, 0.62f);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.35f, 0.58f);
                 PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.8, spot.z, 96.0,
                         new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spot.x, spot.y + 0.8, spot.z, 0, 1, 0, 1.8f));
             }
@@ -1104,45 +1104,43 @@ public class SpellManager {
                 int boosted = GolemManager.overdriveOwnerGolems(level, player.getUUID(), player.position(), 160, 160);
                 GolemManager.applyExoArmor(level, player, 100);
                 player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1, false, true));
-                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 1.45f);
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 1.25f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.25f, 1.10f);
                 if (boosted > 0) {
-                    player.displayClientMessage(Component.literal("⚙ Овердрайв! Усилено големов: " + boosted + " (+8с, +50% урона, 2x скорость)")
+                    player.displayClientMessage(Component.literal("✦ Пробуждение Рун! Усилено каменных големов: " + boosted + " (+8с, +50% урона, 2x скорость)")
                             .withStyle(ChatFormatting.GOLD), true);
                 } else {
-                    // Если големов нет — сразу собираем разогнанного Заводного Бойца прямо перед собой!
                     Vec3 spot = snapToSurface(level, player.position().add(flatDirection(look).scale(2.8)));
                     var g = GolemManager.spawnRealGolem(level, player.getUUID(), GolemManager.KIND_BRAWLER, spot, player.getYRot(), 360);
                     if (g != null) g.activateOverdrive(60, 160);
-                    player.displayClientMessage(Component.literal("⚙ Собран Голем-Боец в режиме Овердрайва!").withStyle(ChatFormatting.GOLD), true);
+                    player.displayClientMessage(Component.literal("✦ Из камня высечен пробуждённый Голем!").withStyle(ChatFormatting.GOLD), true);
                 }
             }
             case GOLEM_DETONATE -> {
                 int count = GolemManager.triggerDetonateAll(level, player.getUUID(), player.position());
                 if (count > 0) {
-                    level.playSound(null, player.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 1.3f, 1.45f);
-                    player.displayClientMessage(Component.literal("⚙ КОМАНДА КАМИКАДЗЕ! Големов в атаке: " + count)
+                    level.playSound(null, player.blockPosition(), SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.4f, 0.72f);
+                    player.displayClientMessage(Component.literal("✦ РАСКОЛ ГОЛЕМОВ! В натиск бросились: " + count)
                             .withStyle(ChatFormatting.GOLD), true);
                 } else {
-                    // Без активных големов — выпускает 2 быстрых Мини-Големов-Камикадзе!
                     Vec3 flat = flatDirection(look);
                     Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
                     for (int s = -1; s <= 1; s += 2) {
                         Vec3 spot = snapToSurface(level, player.position().add(flat.scale(2.2)).add(right.scale(s * 1.2)));
                         GolemManager.spawnRealGolem(level, player.getUUID(), GolemManager.KIND_KAMIKAZE, spot, player.getYRot(), 140);
                     }
-                    level.playSound(null, player.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 1.2f, 1.55f);
+                    level.playSound(null, player.blockPosition(), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 1.3f, 0.85f);
                 }
             }
             case GOLEM_TITAN_PUNCH -> {
                 GolemManager.applyExoArmor(level, player, 120);
                 Vec3 flat = flatDirection(look);
-                // Реактивный рывок вперёд + гигантский удар титанового кулака!
                 player.setDeltaMovement(flat.x * 1.15, 0.24, flat.z * 1.15);
                 player.fallDistance = 0.0f;
                 player.hurtMarked = true;
                 Vec3 end = castOrigin.add(flat.scale(9.0));
                 level.playSound(null, player.blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.PLAYERS, 1.5f, 0.62f);
-                level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.25f, 0.78f);
+                level.playSound(null, player.blockPosition(), SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.5f, 0.58f);
                 PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 128.0,
                         new VfxPayload(VfxPayload.TYPE_GOLEM_TITAN_PUNCH, castOrigin.x, castOrigin.y, castOrigin.z,
                                 end.x, end.y, end.z, 1.45f));
@@ -1162,7 +1160,7 @@ public class SpellManager {
             }
             case GOLEM_FACTORY -> {
                 Vec3 spot = snapToSurface(level, raycastGround(level, player, 18.0));
-                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.35f, 0.68f);
+                level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.5f, 0.56f);
                 level.playSound(null, spot.x, spot.y + 1.0, spot.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1f, 0.92f);
                 scheduleTask(new GolemFactoryTask(level, player.getUUID(), spot));
                 PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y, spot.z, 140.0,
@@ -1172,7 +1170,7 @@ public class SpellManager {
                 Vec3 spot = snapToSurface(level, raycastGround(level, player, 20.0));
                 GolemManager.spawnRealGolem(level, player.getUUID(), GolemManager.KIND_COLOSSUS, spot, player.getYRot(), 360);
                 level.playSound(null, spot.x, spot.y + 2.0, spot.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.25f, 0.58f);
-                level.playSound(null, spot.x, spot.y + 2.0, spot.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.6f, 0.50f);
+                level.playSound(null, spot.x, spot.y + 2.0, spot.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.7f, 0.48f);
                 PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.2, spot.z, 140.0,
                         new VfxPayload(VfxPayload.TYPE_GOLEM_STOMP, spot.x, spot.y + 0.2, spot.z, 0, 1, 0, 7.2f));
             }
@@ -6179,7 +6177,7 @@ public class SpellManager {
                 double ang = (age / 48.0) * 1.6;
                 Vec3 spawn = snapToSurface(level, center.add(Math.cos(ang) * 2.2, 0, Math.sin(ang) * 2.2));
                 GolemManager.spawnRealGolem(level, casterId, GolemManager.KIND_KAMIKAZE, spawn, (float) Math.toDegrees(ang), 140);
-                level.playSound(null, spawn.x, spawn.y + 0.6, spawn.z, SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 1.05f, 1.35f);
+                level.playSound(null, spawn.x, spawn.y + 0.6, spawn.z, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.25f, 0.72f);
                 PacketDistributor.sendToPlayersNear(level, null, spawn.x, spawn.y + 0.5, spawn.z, 112.0,
                         new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spawn.x, spawn.y + 0.5, spawn.z, 0, 1, 0, 1.15f));
             }

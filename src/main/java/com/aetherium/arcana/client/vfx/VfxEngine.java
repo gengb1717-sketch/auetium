@@ -7530,7 +7530,7 @@ public class VfxEngine {
             VfxMeshBuilder.endAdditive();
         }
 
-        // 2. Экзо-Броня Голема (вращающиеся бронзовые 3D-шестерни за спиной мага!)
+        // 2. Руническая Каменная Защита Голема (3 парящие резные мшистые каменные плиты-щиты вокруг мага!)
         for (ClientGolemStatusManager.GolemClientEntry ge : ClientGolemStatusManager.getAll()) {
             Entity ent = mc.level.getEntity(ge.entityId);
             if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
@@ -7541,13 +7541,19 @@ public class VfxEngine {
             double z = living.zo + (living.getZ() - living.zo) * partialTick;
             float fade = Math.min(1f, ge.exoTicks / 12f);
 
-            double bodyYaw = Math.toRadians(living.yBodyRotO + (living.yBodyRot - living.yBodyRotO) * partialTick);
-            Vec3 back = new Vec3(Math.sin(bodyYaw), 0, -Math.cos(bodyYaw));
-            Vec3 center = new Vec3(x, y + 1.15, z).add(back.scale(0.42));
-
             VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
-            VfxMeshBuilder.drawGearRing(poseStack, center, back, 0.78f * fade, timeSec * 2.4f, 0.92f, 0.62f, 0.30f, 0.92f * fade);
-            VfxMeshBuilder.drawGearRing(poseStack, center.add(0, 0.35, 0), back, 0.44f * fade, -timeSec * 3.8f, 0.24f, 0.92f, 1.00f, 0.92f * fade);
+            for (int k = 0; k < 3; k++) {
+                double ang = timeSec * 1.45 + k * (Math.PI * 2.0 / 3.0);
+                Vec3 out = new Vec3(Math.cos(ang), 0, Math.sin(ang));
+                Vec3 slabPos = new Vec3(x + out.x * 1.05, y + 1.05 + Math.sin(timeSec * 2.6 + k * 2.1) * 0.14, z + out.z * 1.05);
+                VfxMeshBuilder.drawStoneSlab(poseStack, slabPos, out, new Vec3(0, 1, 0),
+                        0.38f * fade, 0.56f * fade, 0.14f * fade, 0.85f, 0.88f, 0.90f, 0.94f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.08, z), new Vec3(0, 1, 0),
+                    1.35f * fade, timeSec * 1.1f, 1.00f, 0.78f, 0.28f, 0.72f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }
@@ -7860,72 +7866,107 @@ public class VfxEngine {
 
     // --- GOLEMANCY SCHOOL 3D VFX (supporting the REAL 3D ArcaneGolemEntity mobs!) ---
     private static class GolemBurstEffect implements VfxEffect {
-        final Vec3 center; final boolean major; final float scale; int age = 0;
+        final Vec3 center; final boolean major; final float scale; final float seed; int age = 0;
         GolemBurstEffect(Vec3 center, boolean major, float scale) {
-            this.center = center; this.major = major; this.scale = scale;
-            int cnt = Math.min(54, (int) (20 * scale));
+            this.center = center; this.major = major; this.scale = scale; this.seed = RNG.nextFloat() * 10.0f;
+            int cnt = Math.min(54, (int) (22 * scale));
             for (int i = 0; i < cnt; i++) {
                 double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.14 + RNG.nextDouble() * 0.28) * Math.min(2.2, scale);
-                boolean cyan = (i % 3 == 0);
-                spawnEmber(center, new Vec3(Math.cos(a) * sp, 0.16 + RNG.nextDouble() * 0.30, Math.sin(a) * sp),
-                        0.14f, 20, cyan ? 0.26f : 0.96f, cyan ? 0.92f : 0.64f, cyan ? 1.00f : 0.26f);
+                boolean moss = (i % 4 == 0);
+                spawnEmber(center, new Vec3(Math.cos(a) * sp, 0.18 + RNG.nextDouble() * 0.30, Math.sin(a) * sp),
+                        0.14f, 20, moss ? 0.36f : 1.00f, moss ? 0.78f : 0.76f, moss ? 0.34f : 0.24f);
             }
         }
-        @Override public boolean tick() { return ++age < 24; }
+        @Override public boolean tick() { return ++age < 26; }
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float t = (age + partialTick) / 24f, expand = 1f - (1f - t) * (1f - t), fade = Math.max(0f, 1f - t * t);
+            float t = (age + partialTick) / 26f, expand = 1f - (1f - t) * (1f - t), fade = Math.max(0f, 1f - t * t);
             VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
-            VfxMeshBuilder.drawGearRing(poseStack, center, new Vec3(0, 1, 0), (0.8f + 2.2f * expand) * scale,
-                    timeSec * 4.5f, 0.94f, 0.64f, 0.28f, fade * 0.92f);
+            int rocks = major ? 8 : 5;
+            for (int i = 0; i < rocks; i++) {
+                double a = seed + i * (Math.PI * 2.0 / rocks);
+                double rad = (0.35 + 1.95 * expand) * scale;
+                double arcY = Math.sin(t * Math.PI) * (1.25 + (i % 2) * 0.55) * Math.min(2.0, scale);
+                Vec3 rp = center.add(Math.cos(a) * rad, 0.15 + arcY, Math.sin(a) * rad);
+                VfxMeshBuilder.drawRockBoulder(poseStack, rp, (0.30f + (i % 3) * 0.08f) * Math.min(1.8f, scale) * fade,
+                        timeSec * 4.2f + i, timeSec * 3.0f + i, seed + i * 1.7f, 0.84f, 0.86f, 0.88f, 0.96f * fade);
+            }
             VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
+            VfxMeshBuilder.drawSeismicDisc(poseStack, center.add(0, -0.5, 0), (1.0f + 2.4f * expand) * scale,
+                    seed, 1.00f, 0.78f, 0.26f, fade * 0.88f);
+            VfxMeshBuilder.endAdditive();
+
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.7f + 2.8f * expand) * scale,
-                    -timeSec * 4.0f, 0.28f, 0.92f, 1.00f, fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.7f + 2.7f * expand) * scale,
+                    -timeSec * 3.0f, 1.00f, 0.78f, 0.28f, fade);
             VfxMeshBuilder.endAdditive();
         }
     }
 
+    // Снаряд Голема-Чародея: летящий заряженный рунный осколок камня с золотым шлейфом!
     private static class GolemBoltEffect implements VfxEffect {
         final Vec3 start, end; final float scale; int age = 0;
-        GolemBoltEffect(Vec3 start, Vec3 end, float scale) { this.start = start; this.end = end; this.scale = scale; }
+        GolemBoltEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start; this.end = end; this.scale = scale;
+            for (int i = 0; i < 8; i++) {
+                Vec3 p = start.lerp(end, RNG.nextDouble());
+                spawnEmber(p, new Vec3(0, 0.04, 0), 0.11f, 12, 1.00f, 0.80f, 0.30f);
+            }
+        }
         @Override public boolean tick() { return ++age < 10; }
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 10f, fade = Math.max(0f, 1f - t * t);
-            VfxMeshBuilder.beginAdditive(ModShaders.FIRE_PLASMA);
-            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.20f * scale * fade, 0.96f, 0.66f, 0.24f, fade);
+            Vec3 cur = start.lerp(end, Math.min(1f, t * 1.65f));
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            VfxMeshBuilder.drawConstellationLine(poseStack, start, cur, camPos, 0.18f * scale * fade, 1.00f, 0.78f, 0.26f, fade);
             VfxMeshBuilder.endAdditive();
-            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
-            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.09f * scale * fade, 0.30f, 0.94f, 1.00f, fade);
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
+            VfxMeshBuilder.drawRockBoulder(poseStack, cur, 0.34f * scale * fade, timeSec * 9.0f, timeSec * 6.5f,
+                    scale * 3.0f, 0.96f, 0.82f, 0.45f, 0.96f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }
 
+    // Кулак Титана: массивный рунический каменный кулак с костяшками и ударным кольцом!
     private static class GolemTitanPunchEffect implements VfxEffect {
-        final Vec3 start, end, dir; final float scale; int age = 0;
+        final Vec3 start, end, dir, right; final float scale; int age = 0;
         GolemTitanPunchEffect(Vec3 start, Vec3 end, float scale) {
             this.start = start; this.end = end;
             Vec3 d = end.subtract(start);
             this.dir = d.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : d.normalize();
+            Vec3 r = this.dir.cross(new Vec3(0, 1, 0));
+            this.right = r.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : r.normalize();
             this.scale = scale;
         }
-        @Override public boolean tick() { return ++age < 14; }
+        @Override public boolean tick() { return ++age < 15; }
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float t = (age + partialTick) / 14f, fade = Math.max(0f, 1f - t * t);
-            Vec3 fist = start.lerp(end, Math.min(1f, t * 2.2f));
+            float t = (age + partialTick) / 15f, fade = Math.max(0f, 1f - t * t);
+            Vec3 fist = start.lerp(end, Math.min(1f, t * 2.1f));
+
             VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
-            VfxMeshBuilder.drawStoneSlab(poseStack, fist, dir, new Vec3(0, 1, 0), 0.95f * scale, 0.95f * scale, 1.15f * scale,
-                    0.96f, 0.66f, 0.28f, 0.96f * fade);
+            // Основная каменная глыба-кулак + 3 вытесанные костяшки спереди
+            VfxMeshBuilder.drawStoneSlab(poseStack, fist, dir, new Vec3(0, 1, 0), 0.92f * scale, 0.88f * scale, 1.05f * scale,
+                    0.86f, 0.88f, 0.90f, 0.96f * fade);
+            for (int k = -1; k <= 1; k++) {
+                Vec3 knuckle = fist.add(dir.scale(0.95 * scale)).add(right.scale(k * 0.54 * scale));
+                VfxMeshBuilder.drawRockBoulder(poseStack, knuckle, 0.36f * scale, timeSec * 1.5f, k, k * 2.1f,
+                        0.96f, 0.82f, 0.42f, 0.96f * fade);
+            }
             VfxMeshBuilder.endAdditive();
+
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, fist.subtract(dir.scale(0.8)), dir, (1.2f + 1.4f * t) * scale,
-                    timeSec * 6f, 0.28f, 0.94f, 1.00f, fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, fist.subtract(dir.scale(0.65)), dir, (1.15f + 1.5f * t) * scale,
+                    timeSec * 5.0f, 1.00f, 0.78f, 0.28f, fade);
             VfxMeshBuilder.endAdditive();
         }
     }
 
+    // Алтарь Ваяния (вместо механической Фабрики с шестернями!): 3 древних резных каменных монолита + парящий рунный кристалл!
     private static class GolemFactoryEffect implements VfxEffect {
         final Vec3 center; final int maxAge; int age = 0;
         GolemFactoryEffect(Vec3 center, int duration) { this.center = center; this.maxAge = duration; }
@@ -7933,23 +7974,45 @@ public class VfxEngine {
             age++;
             if (age % 3 == 0) {
                 double a = RNG.nextDouble() * Math.PI * 2.0;
-                spawnEmber(center.add(Math.cos(a) * 1.8, 0.4, Math.sin(a) * 1.8), new Vec3(0, 0.08, 0),
-                        0.12f, 18, age % 6 == 0 ? 0.28f : 0.96f, age % 6 == 0 ? 0.92f : 0.66f, age % 6 == 0 ? 1.00f : 0.28f);
+                boolean moss = (age % 9 == 0);
+                spawnEmber(center.add(Math.cos(a) * 2.0, 0.35, Math.sin(a) * 2.0), new Vec3(0, 0.09, 0),
+                        0.12f, 20, moss ? 0.40f : 1.00f, moss ? 0.84f : 0.80f, moss ? 0.38f : 0.28f);
             }
             return age < maxAge;
         }
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick, env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 12f)));
+
+            // 1. Три древних стоящих рунических монолита вокруг круга ваяния + центральный парящий рунный камень!
             VfxMeshBuilder.beginTranslucent(ModShaders.GOLEM_FORGE);
-            VfxMeshBuilder.drawGearRing(poseStack, center.add(0, 0.25, 0), new Vec3(0, 1, 0), 2.4f * env,
-                    timeSec * 1.6f, 0.92f, 0.62f, 0.28f, 0.94f * env);
-            VfxMeshBuilder.drawGearRing(poseStack, center.add(0, 2.6, 0), new Vec3(0, 1, 0), 1.65f * env,
-                    -timeSec * 2.4f, 0.28f, 0.92f, 1.00f, 0.92f * env);
+            for (int i = 0; i < 3; i++) {
+                double ang = i * (Math.PI * 2.0 / 3.0) + 0.35;
+                Vec3 out = new Vec3(Math.cos(ang), 0, Math.sin(ang));
+                Vec3 pillarPos = center.add(out.scale(2.35)).add(0, 1.55 * env, 0);
+                VfxMeshBuilder.drawStoneSlab(poseStack, pillarPos, out, new Vec3(0, 1, 0),
+                        0.48f * env, 1.65f * env, 0.38f * env, 0.84f, 0.86f, 0.88f, 0.96f * env);
+            }
+            // Парящее сердце-монолит в центре алтаря
+            Vec3 heartPos = center.add(0, 2.35 + Math.sin(timeSec * 2.6) * 0.22, 0);
+            VfxMeshBuilder.drawRockBoulder(poseStack, heartPos, 0.62f * env, timeSec * 1.4f, timeSec * 0.9f, 4.2f,
+                    1.00f, 0.80f, 0.32f, 0.96f * env);
             VfxMeshBuilder.endAdditive();
+
+            // 2. Рунный круг пробуждения и сияющие лучи от монолитов к центру
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            for (int i = 0; i < 3; i++) {
+                double ang = i * (Math.PI * 2.0 / 3.0) + 0.35;
+                Vec3 top = center.add(Math.cos(ang) * 2.35, 3.05 * env, Math.sin(ang) * 2.35);
+                VfxMeshBuilder.drawConstellationLine(poseStack, top, heartPos, camPos, 0.11f * env, 1.00f, 0.80f, 0.30f, 0.88f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0), 2.8f * env,
-                    timeSec * 1.1f, 0.96f, 0.68f, 0.28f, 0.85f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0), 2.95f * env,
+                    timeSec * 0.85f, 1.00f, 0.78f, 0.28f, 0.88f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0), 1.85f * env,
+                    -timeSec * 1.4f, 0.44f, 0.88f, 0.42f, 0.70f * env);
             VfxMeshBuilder.endAdditive();
         }
     }
@@ -7957,16 +8020,16 @@ public class VfxEngine {
     private static class GolemStompEffect implements VfxEffect {
         final Vec3 center; final float radius; int age = 0;
         GolemStompEffect(Vec3 center, float radius) { this.center = center; this.radius = radius; }
-        @Override public boolean tick() { return ++age < 20; }
+        @Override public boolean tick() { return ++age < 22; }
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float t = (age + partialTick) / 20f, fade = Math.max(0f, 1f - t * t), expand = 1f - (1f - t) * (1f - t);
+            float t = (age + partialTick) / 22f, fade = Math.max(0f, 1f - t * t), expand = 1f - (1f - t) * (1f - t);
             VfxMeshBuilder.beginAdditive(ModShaders.SEISMIC_CRACK);
-            VfxMeshBuilder.drawSeismicDisc(poseStack, center, radius * expand, 0.5f, 0.96f, 0.68f, 0.28f, fade * 0.92f);
+            VfxMeshBuilder.drawSeismicDisc(poseStack, center, radius * expand, 0.5f, 1.00f, 0.76f, 0.26f, fade * 0.94f);
             VfxMeshBuilder.endAdditive();
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.06, 0), new Vec3(0, 1, 0), radius * expand,
-                    timeSec * 3.0f, 0.28f, 0.92f, 1.00f, fade);
+                    timeSec * 2.4f, 1.00f, 0.82f, 0.34f, fade * 0.90f);
             VfxMeshBuilder.endAdditive();
         }
     }

@@ -228,7 +228,7 @@ public class ArcaneGolemEntity extends PathfinderMob {
                 if (suicideRush || getVariant() == VARIANT_COLOSSUS || getVariant() == VARIANT_KAMIKAZE) {
                     detonateSelf(sl);
                 } else {
-                    sl.playSound(null, getX(), getY() + 1.0, getZ(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.8f, 0.8f);
+                    sl.playSound(null, getX(), getY() + 1.0, getZ(), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 0.8f, 0.8f);
                     PacketDistributor.sendToPlayersNear(sl, null, getX(), getY() + 0.8, getZ(), 96.0,
                             new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, getX(), getY() + 0.8, getZ(), 0, 1, 0, 1.3f));
                 }
@@ -285,7 +285,7 @@ public class ArcaneGolemEntity extends PathfinderMob {
                     Vec3 muzzle = this.position().add(0, 2.05 * getVisualScale(), 0);
                     Vec3 targetPt = prey.position().add(0, prey.getBbHeight() * 0.55, 0);
 
-                    sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.9f, 1.35f);
+                    sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.9f, 1.35f);
                     PacketDistributor.sendToPlayersNear(sl, null, muzzle.x, muzzle.y, muzzle.z, 112.0,
                             new VfxPayload(VfxPayload.TYPE_GOLEM_BOLT, muzzle.x, muzzle.y, muzzle.z,
                                     targetPt.x, targetPt.y, targetPt.z, 1.15f));
@@ -394,7 +394,7 @@ public class ArcaneGolemEntity extends PathfinderMob {
         float vfxScale = isCol ? 4.8f : (isKami ? 2.2f : 3.1f);
 
         sl.playSound(null, getX(), getY() + 1.0, getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.6f, isCol ? 0.58f : 0.82f);
-        sl.playSound(null, getX(), getY() + 1.0, getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.0f, 0.65f);
+        sl.playSound(null, getX(), getY() + 1.0, getZ(), SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.0f, 0.65f);
         PacketDistributor.sendToPlayersNear(sl, null, getX(), getY() + 0.9, getZ(), 140.0,
                 new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, getX(), getY() + 0.9, getZ(), 1, 1, 0, vfxScale));
 

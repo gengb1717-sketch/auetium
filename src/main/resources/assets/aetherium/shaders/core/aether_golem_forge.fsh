@@ -25,36 +25,57 @@ float noise(vec2 p) {
     );
 }
 
+float voronoiEdge(vec2 x) {
+    vec2 n = floor(x);
+    vec2 f = fract(x);
+    float md1 = 8.0;
+    float md2 = 8.0;
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 o = vec2(hash(n + g), hash(n + g + vec2(19.1, 37.7)));
+            vec2 r = g + o - f;
+            float d = dot(r, r);
+            if (d < md1) {
+                md2 = md1;
+                md1 = d;
+            } else if (d < md2) {
+                md2 = d;
+            }
+        }
+    }
+    return sqrt(md2) - sqrt(md1);
+}
+
 void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    float brushed = noise(vec2(uv.x * 24.0, uv.y * 6.0)) * 0.25 + noise(uv * 10.0) * 0.35;
-    vec2 plate = fract(uv * vec2(3.0, 3.0));
-    float seamX = smoothstep(0.075, 0.015, min(plate.x, 1.0 - plate.x));
-    float seamY = smoothstep(0.075, 0.015, min(plate.y, 1.0 - plate.y));
-    float seam = clamp(seamX + seamY, 0.0, 1.0);
+    // 1. Древний выветренный гранит и глубокие каменные трещины
+    float grain = noise(uv * 16.0) * 0.45 + noise(uv * 32.0) * 0.25;
+    float cracks = smoothstep(0.09, 0.0, voronoiEdge(uv * 4.5));
+    float mossMask = smoothstep(0.56, 0.78, noise(uv * 6.5 + vec2(4.2, 1.8))) * smoothstep(0.25, 0.85, uv.y);
 
-    float corePulse = 0.62 + 0.38 * sin(t * 4.2 + uv.y * 8.0);
-    float reactorGlow = seam * corePulse;
+    // 2. Тёплое пульсирующее золотисто-янтарное свечение древних рун в трещинах камня!
+    float runePulse = 0.62 + 0.38 * sin(t * 3.4 + uv.y * 5.0);
+    float runeGlow = cracks * runePulse;
 
-    vec2 rDist = abs(plate - vec2(0.5)) - vec2(0.34);
-    float rivet = smoothstep(0.06, 0.02, length(rDist));
+    vec3 colSlateDark  = vec3(0.20, 0.22, 0.25);
+    vec3 colGranite    = vec3(0.42, 0.45, 0.49);
+    vec3 colMoss       = vec3(0.24, 0.46, 0.22);
+    vec3 colRuneGold   = vec3(1.00, 0.74, 0.22);
+    vec3 colRuneCore   = vec3(1.00, 0.94, 0.62);
 
-    vec3 colIron   = vec3(0.18, 0.16, 0.17);
-    vec3 colBronze = vec3(0.68, 0.44, 0.22);
-    vec3 colGold   = vec3(0.96, 0.76, 0.38);
-    vec3 colCore   = vec3(0.26, 0.92, 1.00);
+    vec3 stone = mix(colSlateDark, colGranite, smoothstep(0.18, 0.72, grain));
+    stone = mix(stone, colMoss, mossMask * 0.75);
+    stone = mix(stone, stone * vertexColor.rgb * 1.15, 0.38);
 
-    vec3 metal = mix(colIron, colBronze, smoothstep(0.15, 0.65, brushed + 0.22));
-    metal = mix(metal, colGold, rivet * 0.85);
-    metal = mix(metal, metal * vertexColor.rgb * 1.38, 0.55);
+    // Если vertexColor ярко-золотой — это светящийся рунический кристалл-ядро
+    float isCrystal = smoothstep(0.35, 0.75, vertexColor.r - vertexColor.b);
+    vec3 rgb = mix(stone, colRuneGold * 1.15, clamp(runeGlow * 0.72 + isCrystal * 0.82, 0.0, 1.0));
+    rgb += colRuneCore * clamp(runeGlow * 0.32 + isCrystal * runePulse * 0.45, 0.0, 0.9);
 
-    float isCore = smoothstep(0.12, 0.35, vertexColor.b - vertexColor.r);
-    vec3 rgb = mix(metal, colCore * 1.15, clamp(reactorGlow * 0.68 + isCore * 0.95, 0.0, 1.0));
-    rgb += vec3(0.85, 0.98, 1.00) * isCore * corePulse * 0.35;
-
-    float alpha = clamp((0.92 + reactorGlow * 0.08) * vertexColor.a, 0.0, 0.98);
+    float alpha = clamp((0.92 + runeGlow * 0.08) * vertexColor.a, 0.0, 0.98);
     if (alpha < 0.01) discard;
     fragColor = vec4(rgb, alpha) * ColorModulator;
 }
