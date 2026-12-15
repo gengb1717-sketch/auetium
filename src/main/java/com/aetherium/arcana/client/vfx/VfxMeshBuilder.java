@@ -2494,48 +2494,163 @@ public final class VfxMeshBuilder {
     }
 
     /**
-     * Живой анимированный 3D-Призрачный Клон (голографический силуэт мага из переливающегося стекла):
-     * голова с сияющими глазами, плащ/торс, размахивающие в беге руки и ноги + парящая мантия!
+     * Изящный 3D-Призрачный Фантом в развевающейся мантии (заменил угловатого "человечка" из кирпичей!):
+     * - Плавная коническая мантия-силуэт с волнистым подолом из преломляющегося стекла
+     * - Скульптурная зеркальная маска-капюшон с сияющим ореолом
+     * - 2 плавных призрачных рукава-шлейфа и парящая диадема-искра!
      */
     public static void drawPhantomClone(PoseStack poseStack, Vec3 feetPos, float yawRad, float walkPhase,
                                         float scale, float r, float g, float b, float a) {
         if (scale <= 0.05f || a <= 0.01f) return;
         Vec3 fwd = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
         Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
-        Vec3 up = new Vec3(0, 1, 0);
+        float hover = (0.14f + (float) Math.sin(walkPhase * 0.9f) * 0.07f) * scale;
+        Vec3 base = feetPos.add(0, hover, 0);
 
-        float swing = (float) Math.sin(walkPhase) * 0.42f;
-        float bob = Math.abs((float) Math.sin(walkPhase)) * 0.06f * scale;
-        Vec3 base = feetPos.add(0, bob, 0);
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        // 1. Ноги (шагают в противофазе)
-        Vec3 lLegAxis = up.add(fwd.scale(swing)).normalize();
-        Vec3 rLegAxis = up.add(fwd.scale(-swing)).normalize();
-        drawStoneSlab(poseStack, base.add(right.scale(-0.14 * scale)).add(0, 0.38 * scale, 0), fwd, lLegAxis,
-                0.11f * scale, 0.36f * scale, 0.11f * scale, r * 0.85f, g * 0.85f, b, a * 0.88f);
-        drawStoneSlab(poseStack, base.add(right.scale(0.14 * scale)).add(0, 0.38 * scale, 0), fwd, rLegAxis,
-                0.11f * scale, 0.36f * scale, 0.11f * scale, r * 0.85f, g * 0.85f, b, a * 0.88f);
+        // 1. Плавная 8-гранная струящаяся мантия фантома (широкий волнистый подол -> узкие плечи -> капюшон!)
+        int sides = 8;
+        float[] ringY   = {0.00f, 0.58f, 1.18f, 1.56f, 1.98f};
+        float[] ringRad = {0.48f, 0.34f, 0.28f, 0.23f, 0.03f};
+        float[] ringAlp = {0.18f, 0.72f, 0.94f, 0.96f, 0.85f};
+        float[] ringLag = {-0.26f, -0.10f, 0.00f, 0.04f, -0.05f}; // подол чуть отстаёт в полёте!
 
-        // 2. Торс + развевающийся иллюзорный плащ мага
-        drawStoneSlab(poseStack, base.add(0, 1.08 * scale, 0), fwd, up,
-                0.26f * scale, 0.36f * scale, 0.14f * scale, r, g, b, a * 0.94f);
-        Vec3 capeTilt = up.subtract(fwd.scale(0.26 + Math.abs(swing) * 0.25)).normalize();
-        drawStoneSlab(poseStack, base.add(0, 0.88 * scale, 0).subtract(fwd.scale(0.18 * scale)), fwd, capeTilt,
-                0.30f * scale, 0.54f * scale, 0.04f * scale, r * 0.72f, Math.min(1f, g + 0.25f), b, a * 0.72f);
+        for (int s = 0; s < ringY.length - 1; s++) {
+            float y0 = ringY[s] * scale, y1 = ringY[s + 1] * scale;
+            float r0 = ringRad[s] * scale, r1 = ringRad[s + 1] * scale;
+            float a0 = ringAlp[s] * a, a1 = ringAlp[s + 1] * a;
+            Vec3 lag0 = fwd.scale(ringLag[s] * scale);
+            Vec3 lag1 = fwd.scale(ringLag[s + 1] * scale);
 
-        // 3. Руки (правая чуть вытянута вперёд — будто кастует иллюзию!)
-        Vec3 lArmAxis = up.add(fwd.scale(-swing * 0.85f)).normalize();
-        Vec3 rArmAxis = up.add(fwd.scale(0.55f + swing * 0.5f)).normalize();
-        drawStoneSlab(poseStack, base.add(right.scale(-0.36 * scale)).add(0, 1.08 * scale, 0), fwd, lArmAxis,
-                0.09f * scale, 0.34f * scale, 0.09f * scale, r, g, b, a * 0.90f);
-        drawStoneSlab(poseStack, base.add(right.scale(0.36 * scale)).add(fwd.scale(0.12 * scale)).add(0, 1.12 * scale, 0), fwd, rArmAxis,
-                0.09f * scale, 0.34f * scale, 0.09f * scale, r, g, b, a * 0.92f);
+            for (int i = 0; i < sides; i++) {
+                float u0 = (float) i / sides, u1 = (float) (i + 1) / sides;
+                double ang0 = yawRad + 2.0 * Math.PI * u0;
+                double ang1 = yawRad + 2.0 * Math.PI * u1;
 
-        // 4. Голова + остроконечная призрачная корона/капюшон мага!
-        drawStoneSlab(poseStack, base.add(0, 1.66 * scale, 0), fwd, up,
-                0.22f * scale, 0.22f * scale, 0.22f * scale, Math.min(1f, r + 0.15f), Math.min(1f, g + 0.20f), 1.0f, a);
-        drawCrystalPrism(poseStack, base.add(0, 1.84 * scale, 0), 0.26f * scale, 0.16f * scale, 0.42f * scale,
-                5, yawRad, (float) (-fwd.x * 0.18), (float) (-fwd.z * 0.18), 0.76f, 0.94f, 1.00f, a * 0.90f);
+                // Лёгкая призрачная рябь на подоле мантии
+                float w0 = (s == 0 ? (float) Math.sin(walkPhase * 1.6 + i * 1.4) * 0.08f * scale : 0f);
+                float w1 = (s == 0 ? (float) Math.sin(walkPhase * 1.6 + (i + 1) * 1.4) * 0.08f * scale : 0f);
+
+                Vec3 p00 = base.add(lag0).add(Math.cos(ang0) * (r0 + w0), y0, Math.sin(ang0) * (r0 + w0));
+                Vec3 p10 = base.add(lag0).add(Math.cos(ang1) * (r0 + w1), y0, Math.sin(ang1) * (r0 + w1));
+                Vec3 p11 = base.add(lag1).add(Math.cos(ang1) * r1, y1, Math.sin(ang1) * r1);
+                Vec3 p01 = base.add(lag1).add(Math.cos(ang0) * r1, y1, Math.sin(ang0) * r1);
+
+                float sh = 0.78f + 0.24f * (float) Math.cos(ang0 - yawRad);
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, ringY[s] * 0.5f).setColor(r * sh, g * sh, b, a0);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, ringY[s] * 0.5f).setColor(r * sh, g * sh, b, a0);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, ringY[s + 1] * 0.5f).setColor(r * sh, g * sh, b, a1);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, ringY[s + 1] * 0.5f).setColor(r * sh, g * sh, b, a1);
+            }
+        }
+        flush(bb);
+
+        // 2. Скульптурная зеркальная маска-визор на лице фантома + два изящных кристальных крыла-рукава!
+        Vec3 maskPos = base.add(fwd.scale(0.24 * scale)).add(0, 1.56 * scale, 0);
+        drawMirrorGlassPane(poseStack, maskPos, fwd, 0.16f * scale, 0.22f * scale, 0.03f * scale,
+                1.00f, 0.96f, 1.00f, a * 0.96f);
+
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            float sway = (float) Math.sin(walkPhase + sgn * 1.2f) * 0.14f;
+            Vec3 wingPos = base.add(right.scale(sgn * 0.42 * scale)).add(fwd.scale((0.06 + sway) * scale)).add(0, 1.12 * scale, 0);
+            Vec3 wingNorm = right.scale(sgn * 0.72).add(fwd.scale(0.68)).normalize();
+            drawMirrorGlassPane(poseStack, wingPos, wingNorm, 0.14f * scale, 0.48f * scale, 0.025f * scale,
+                    sgn > 0 ? 0.42f : 0.94f, sgn > 0 ? 0.96f : 0.44f, 1.00f, a * 0.85f);
+        }
+    }
+
+    /**
+     * Замысловатая 4D-зрительная иллюзия «КУБ БЕЗ ГРАНЕЙ» (Настоящий 4-мерный Тессеракт)!
+     * - 16 вершин и 32 ребра гиперкуба в 4D (x,y,z,w), непрерывно вращающиеся в плоскостях XW, YW, ZW
+     *   и проецируемые в 3D: внутренний куб плавно выворачивается наизнанку сквозь внешний!
+     * - НОЛЬ сплошных граней — только парящие сияющие грани-рёбра, оптические перекрестья и узлы-искры!
+     */
+    public static void drawImpossibleTesseract(PoseStack poseStack, Vec3 center, float radius,
+                                               float timeSec, float r1, float g1, float b1,
+                                               float r2, float g2, float b2, float a) {
+        if (radius <= 0.05f || a <= 0.01f) return;
+
+        // 1. Генерируем 16 вершин 4D гиперкуба {-1, +1}^4 и вращаем их сразу в 4 плоскостях!
+        Vec3[] v3 = new Vec3[16];
+        float[] wDepth = new float[16];
+        double aXW = timeSec * 0.92;
+        double aYW = timeSec * 0.64;
+        double aXZ = timeSec * 0.55;
+        double aZW = timeSec * 0.42;
+
+        double cXW = Math.cos(aXW), sXW = Math.sin(aXW);
+        double cYW = Math.cos(aYW), sYW = Math.sin(aYW);
+        double cXZ = Math.cos(aXZ), sXZ = Math.sin(aXZ);
+        double cZW = Math.cos(aZW), sZW = Math.sin(aZW);
+
+        for (int i = 0; i < 16; i++) {
+            double x = ((i & 1) == 0) ? -1.0 : 1.0;
+            double y = ((i & 2) == 0) ? -1.0 : 1.0;
+            double z = ((i & 4) == 0) ? -1.0 : 1.0;
+            double w = ((i & 8) == 0) ? -1.0 : 1.0;
+
+            // Вращение в 4D-плоскости XW (выворачивает внутренний куб сквозь внешний!)
+            double nx = x * cXW - w * sXW;
+            double nw = x * sXW + w * cXW;
+            x = nx; w = nw;
+
+            // Вращение в 4D-плоскости YW
+            double ny = y * cYW - w * sYW;
+            nw = y * sYW + w * cYW;
+            y = ny; w = nw;
+
+            // Вращение в 4D-плоскости ZW
+            double nz = z * cZW - w * sZW;
+            nw = z * sZW + w * cZW;
+            z = nz; w = nw;
+
+            // Классическое 3D-вращение в XZ
+            nx = x * cXZ - z * sXZ;
+            nz = x * sXZ + z * cXZ;
+            x = nx; z = nz;
+
+            // Стереографическая проекция 4D -> 3D (расстояние наблюдателя по 4-й оси = 2.65)
+            double proj = 1.65 / (2.65 - w);
+            v3[i] = center.add(x * proj * radius, y * proj * radius, z * proj * radius);
+            wDepth[i] = (float) ((w + 1.5) / 3.0); // 0..1 для перелива цвета!
+        }
+
+        // 2. Рисуем все 32 ребра гиперкуба (пары вершин, отличающиеся ровно на 1 бит!) — БЕЗ СПЛОШНЫХ ГРАНЕЙ!
+        for (int i = 0; i < 16; i++) {
+            for (int bit = 0; bit < 4; bit++) {
+                int j = i | (1 << bit);
+                if (j <= i) continue;
+
+                boolean is4DEdge = (bit == 3); // Соединительные рёбра между "внутренним" и "внешним" кубами
+                float mixT = Math.max(0f, Math.min(1f, (wDepth[i] + wDepth[j]) * 0.5f));
+                float cr = is4DEdge ? 0.98f : (r1 * (1f - mixT) + r2 * mixT);
+                float cg = is4DEdge ? 0.94f : (g1 * (1f - mixT) + g2 * mixT);
+                float cb = is4DEdge ? 1.00f : (b1 * (1f - mixT) + b2 * mixT);
+                float thick = (is4DEdge ? 0.048f : 0.072f) * Math.max(0.65f, radius * 0.55f);
+
+                drawBeam(poseStack, v3[i], v3[j], thick, cr, cg, cb, a * (is4DEdge ? 0.88f : 0.96f));
+            }
+        }
+
+        // 3. Вложенный контр-вращающийся невозможный каркасный октаэдр внутри центра Тессеракта!
+        float innerR = radius * 0.42f;
+        Vec3[] oct = new Vec3[6];
+        double oa = -timeSec * 1.45;
+        double co = Math.cos(oa), so = Math.sin(oa);
+        oct[0] = center.add(0, innerR, 0);
+        oct[1] = center.add(0, -innerR, 0);
+        oct[2] = center.add(co * innerR, 0, so * innerR);
+        oct[3] = center.add(-so * innerR, 0, co * innerR);
+        oct[4] = center.add(-co * innerR, 0, -so * innerR);
+        oct[5] = center.add(so * innerR, 0, -co * innerR);
+        for (int k = 2; k < 6; k++) {
+            int nxt = (k == 5) ? 2 : (k + 1);
+            drawBeam(poseStack, oct[0], oct[k], 0.036f * radius, 1.00f, 0.94f, 1.00f, a * 0.92f);
+            drawBeam(poseStack, oct[1], oct[k], 0.036f * radius, 1.00f, 0.94f, 1.00f, a * 0.92f);
+            drawBeam(poseStack, oct[k], oct[nxt], 0.042f * radius, r2, g2, b2, a * 0.92f);
+        }
     }
 
     /**

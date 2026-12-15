@@ -226,6 +226,8 @@ public record VfxPayload(
     public static final int TYPE_MIND_SHATTER_MIRROR = 177;
     public static final int TYPE_MIRROR_LABYRINTH = 178;
     public static final int TYPE_ILLUSION_STEALTH_PUFF = 179;
+    public static final int TYPE_PHANTOM_BLITZ = 180;
+    public static final int TYPE_TESSERACT_PARADOX = 181;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

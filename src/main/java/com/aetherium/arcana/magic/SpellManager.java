@@ -1356,13 +1356,13 @@ public class SpellManager {
                                 cid, 80, Math.atan2(-flat.x, flat.z), 1.0f));
             }
             case MIND_FOG -> {
-                // 3. «Туман Разума»: 5.5с переливающегося пси-тумана (6.5 бл.) — враги слепнут и дерутся друг с другом, маг невидим!
+                // 3. «Туман Разума»: 6с дурманящего тумана (0 урона!) — враги слепнут, качаются и дерутся друг с другом!
                 Vec3 center = snapToSurface(level, raycastGround(level, player, 18.0));
                 level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 1.35f, 1.45f);
                 level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.30f, 1.15f);
                 scheduleTask(new MindFogTask(level, player.getUUID(), center));
                 PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_MIND_FOG, center.x, center.y, center.z, 0, 110, 0, 6.5f));
+                        new VfxPayload(VfxPayload.TYPE_MIND_FOG, center.x, center.y, center.z, 0, 120, 0, 6.8f));
             }
             case HYPNOTIC_SLUMBER -> {
                 // 4. «Гипнотический Сон»: в небе раскрывается гигантское Всевидящее Око Иллюзий и усыпляет врагов на 5с!
@@ -1399,30 +1399,16 @@ public class SpellManager {
                 }
             }
             case PHANTOM_TROUPE -> {
-                // 6. «Зеркальный Легион»: краткая невидимость (2.5с) + 4 автономных 3D-Клона, атакующих врагов пси-лучами!
+                // 6. «Зеркальный Блиц»: краткая невидимость (2.5с) + 5 фантомов в мантии 3 раза перекрёстно прорезают зону!
+                Vec3 center = snapToSurface(level, raycastGround(level, player, 18.0));
                 IllusionManager.applyStealth(level, player, 50);
-                Vec3 flat = flatDirection(look);
-                Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
-                level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.05f, 1.35f);
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.45f, 1.50f);
+                level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.05f, 1.45f);
+                level.playSound(null, center.x, center.y + 1.2, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.45f, 1.45f);
                 PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.0, player.getZ(), 112.0,
-                        new VfxPayload(VfxPayload.TYPE_ILLUSION_STEALTH_PUFF, player.getX(), player.getY() + 1.0, player.getZ(), 0, 1, 0, 2.0f));
-
-                Vec3[] dirs = {
-                        flat.add(right.scale(0.65)).normalize(),
-                        flat.subtract(right.scale(0.65)).normalize(),
-                        right,
-                        right.scale(-1)
-                };
-                for (int i = 0; i < 4; i++) {
-                    Vec3 d = dirs[i];
-                    Vec3 sp = snapToSurface(level, player.position().add(d.scale(2.0)));
-                    int cid = nextIllusionVfxId++;
-                    scheduleTask(new PhantomCloneTask(level, player.getUUID(), sp, d, cid, 110, true));
-                    PacketDistributor.sendToPlayersNear(level, null, sp.x, sp.y, sp.z, 128.0,
-                            new VfxPayload(VfxPayload.TYPE_PHANTOM_CLONE_SPAWN, sp.x, sp.y, sp.z,
-                                    cid, 110, Math.atan2(-d.x, d.z), 1.0f));
-                }
+                        new VfxPayload(VfxPayload.TYPE_ILLUSION_STEALTH_PUFF, player.getX(), player.getY() + 1.0, player.getZ(), 0, 1, 0, 1.9f));
+                scheduleTask(new PhantomBlitzTask(level, player.getUUID(), center));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 136.0,
+                        new VfxPayload(VfxPayload.TYPE_PHANTOM_BLITZ, center.x, center.y, center.z, 0, 48, 0, 5.6f));
             }
             case MIND_SHATTER -> {
                 // 7. «Раскол Сознания»: позади каждого затуманенного/спящего/запертого врага в 11 бл. взрывается гигантское зеркало!
@@ -1457,14 +1443,15 @@ public class SpellManager {
                 }
             }
             case MIRROR_LABYRINTH -> {
-                // 8. Ульта «Зеркальный Лабиринт»: 6.5с Зал из 8 гигантских зеркал (10 бл.) + Око + 5 клонов + рикошеты и схлопывание!
-                Vec3 center = snapToSurface(level, player.position());
-                IllusionManager.applyStealth(level, player, 60);
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.65f, 1.15f);
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.75f, 1.05f);
-                scheduleTask(new MirrorLabyrinthTask(level, player.getUUID(), center));
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_MIRROR_LABYRINTH, center.x, center.y, center.z, 0, 130, 0, 10.0f));
+                // 8. Ульта «Парадокс Тессеракта»: над головой мага 7.5с вращается 4D-куб без граней (11 бл.) —
+                //    у всех врагов рядом меняется управление, их качает из стороны в сторону и голова сама поворачивается!
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.65f, 1.25f);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.75f, 0.92f);
+                level.playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.75f, 1.55f);
+                scheduleTask(new TesseractParadoxTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 2.5, player.getZ(), 150.0,
+                        new VfxPayload(VfxPayload.TYPE_TESSERACT_PARADOX, player.getX(), player.getY() + 2.5, player.getZ(),
+                                player.getId(), 150, 0, 11.0f));
             }
         }
     }
@@ -7342,14 +7329,14 @@ public class SpellManager {
         }
     }
 
-    // 3. ТУМАН РАЗУМА (5.5с затуманивающего тумана: враги слепнут и дерутся друг с другом, маг внутри невидим!)
+    // 3. ТУМАН РАЗУМА (6с чистого затуманивания разума — 0 прямого урона! Слепота, качка, безумие, сброс агра!)
     private static class MindFogTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final Vec3 center;
         private int age = 0;
-        private static final int DURATION = 110;
-        private static final double RADIUS = 6.5;
+        private static final int DURATION = 120;
+        private static final double RADIUS = 6.8;
 
         MindFogTask(ServerLevel level, UUID casterId, Vec3 center) {
             this.level = level;
@@ -7365,19 +7352,55 @@ public class SpellManager {
                 IllusionManager.applyStealth(level, caster, 28);
             }
 
-            if (age % 16 == 2) {
+            if (age % 14 == 2) {
                 List<LivingEntity> inside = level.getEntitiesOfClass(LivingEntity.class,
                         new AABB(center, center).inflate(RADIUS, 4.0, RADIUS),
                         e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= RADIUS);
                 for (LivingEntity e : inside) {
-                    IllusionManager.applyMindHaze(level, e, 70);
-                    if (inside.size() >= 2) {
-                        IllusionManager.applyMindMadness(level, e, casterId, 60);
-                    }
-                    dealIllusionMagicDamage(level, casterId, e, 2.8f, false, false, "mind_fog", 1);
+                    // Никакого прямого урона — только плотное затуманивание разума, потеря цели и галлюцинации!
+                    IllusionManager.applyMindHaze(level, e, 75);
+                    IllusionManager.applyMindMadness(level, e, casterId, 65);
                 }
             }
             return age < DURATION;
+        }
+    }
+
+    // 6. «ЗЕРКАЛЬНЫЙ БЛИЦ»: 5 изящных фантомов по кругу 3 раза перекрёстно проносятся сквозь зону!
+    private static class PhantomBlitzTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+        private static final double RADIUS = 5.6;
+
+        PhantomBlitzTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // 3 синхронных перекрёстных рывка фантомов на тиках 12, 26 и 40!
+            if (age == 12 || age == 26 || age == 40) {
+                boolean finalSlash = (age == 40);
+                level.playSound(null, center.x, center.y + 1.2, center.z,
+                        finalSlash ? SoundEvents.GLASS_BREAK : SoundEvents.AMETHYST_CLUSTER_BREAK,
+                        SoundSource.PLAYERS, finalSlash ? 1.55f : 1.25f, finalSlash ? 1.05f : 1.45f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.1, center.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_ILLUSION_BURST, center.x, center.y + 1.1, center.z,
+                                finalSlash ? 1 : 0, 1, 0, finalSlash ? 2.65f : 1.65f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(center, center).inflate(RADIUS, 4.0, RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                    dealIllusionMagicDamage(level, casterId, e, finalSlash ? 9.2f : 5.4f, true, finalSlash, "phantom_troupe", finalSlash ? 3 : 1);
+                    if (e instanceof Mob mob) mob.setTarget(null);
+                }
+            }
+            return age < 48;
         }
     }
 
@@ -7421,91 +7444,71 @@ public class SpellManager {
         }
     }
 
-    // 8. УЛЬТА «ЗЕРКАЛЬНЫЙ ЛАБИРИНТ» (8 зеркальных монолитов, рикошеты пси-лучей + финальное схлопывание внутрь!)
-    private static class MirrorLabyrinthTask implements ActiveSpellInstance {
+    // 8. УЛЬТА «ПАРАДОКС ТЕССЕРАКТА» (7.5с: 4D-куб без граней над головой мага — инверсия управления, качка и поворот голов!)
+    private static class TesseractParadoxTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 center;
         private int age = 0;
-        private static final int SHATTER_TICK = 116;
-        private static final int DURATION = 130;
-        private static final double RADIUS = 10.0;
+        private static final int DURATION = 150;
+        private static final double RADIUS = 11.0;
 
-        MirrorLabyrinthTask(ServerLevel level, UUID casterId, Vec3 center) {
+        TesseractParadoxTask(ServerLevel level, UUID casterId) {
             this.level = level;
             this.casterId = casterId;
-            this.center = center;
         }
 
         @Override
         public boolean tick() {
             age++;
             ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-            if (caster != null && caster.isAlive() && caster.position().distanceTo(center) <= RADIUS && age % 18 == 1) {
-                caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 36, 1, false, false));
-                caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 36, 1, false, false));
+            if (caster == null || !caster.isAlive() || caster.isRemoved() || caster.serverLevel() != level) {
+                return false;
             }
 
-            List<LivingEntity> inside = level.getEntitiesOfClass(LivingEntity.class,
-                    new AABB(center, center).inflate(RADIUS, 6.0, RADIUS),
+            Vec3 center = caster.position();
+            Vec3 cubePos = center.add(0, caster.getBbHeight() + 1.65, 0);
+
+            if (age % 20 == 1) {
+                caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 36, 0, false, false));
+                caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 36, 0, false, false));
+            }
+
+            List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class,
+                    new AABB(center, center).inflate(RADIUS, 6.5, RADIUS),
                     e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= RADIUS);
 
-            // Тик 8: затуманиваем разум и наводим безумие на всех внутри лабиринта!
-            if (age == 8) {
-                for (LivingEntity e : inside) {
-                    IllusionManager.applyMindHaze(level, e, 140);
-                    if (inside.size() >= 2) IllusionManager.applyMindMadness(level, e, casterId, 95);
+            // Постоянно поддерживаем искажение управления, качку и непроизвольный поворот голов у всех вокруг!
+            if (age == 2 || age % 12 == 0) {
+                for (LivingEntity e : victims) {
+                    IllusionManager.applyParadox(level, e, 36);
+                    IllusionManager.applyMindHaze(level, e, 50);
                 }
             }
 
-            // Каждые 14 тиков с 18 по 106 тик — пси-лучи рикошетят от 8 зеркал сквозь врагов внутри!
-            if (age >= 18 && age < SHATTER_TICK - 4 && age % 14 == 4) {
-                int mIdx = (age / 14) % 8;
-                double a1 = mIdx * (Math.PI / 4.0);
-                double a2 = ((mIdx + 3) % 8) * (Math.PI / 4.0);
-                Vec3 p1 = center.add(Math.cos(a1) * (RADIUS - 0.6), 2.4, Math.sin(a1) * (RADIUS - 0.6));
-                Vec3 p2 = center.add(Math.cos(a2) * (RADIUS - 0.6), 2.4, Math.sin(a2) * (RADIUS - 0.6));
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 2.4, center.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_PSYCHIC_BEAM, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 1.45f));
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.25f + mIdx * 0.06f);
-
-                for (LivingEntity e : inside) {
-                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, p1.x, p1.y, p1.z, 140.0,
-                            new VfxPayload(VfxPayload.TYPE_PSYCHIC_BEAM, p1.x, p1.y, p1.z, ep.x, ep.y, ep.z, 1.0f));
-                    dealIllusionMagicDamage(level, casterId, e, 4.4f, true, false, "mirror_labyrinth", 1);
+            // Каждые 25 тиков (1.25с): 4D-Тессеракт стреляет тонкими ментальными лучами в головы врагов!
+            if (age >= 20 && age < DURATION - 10 && age % 25 == 20) {
+                level.playSound(null, cubePos.x, cubePos.y, cubePos.z,
+                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.35f, 1.15f + (age / 300.0f));
+                for (LivingEntity e : victims) {
+                    Vec3 head = e.position().add(0, e.getBbHeight() * 0.82, 0);
+                    PacketDistributor.sendToPlayersNear(level, null, cubePos.x, cubePos.y, cubePos.z, 140.0,
+                            new VfxPayload(VfxPayload.TYPE_PSYCHIC_BEAM, cubePos.x, cubePos.y, cubePos.z,
+                                    head.x, head.y, head.z, 0.95f));
+                    dealIllusionMagicDamage(level, casterId, e, 4.8f, true, false, "mirror_labyrinth", 2);
                 }
             }
 
-            // Удерживаем врагов внутри зеркальных стен лабиринта (мягкий отскок назад при попытке убежать!)
-            if (age < SHATTER_TICK) {
-                for (LivingEntity e : inside) {
-                    double dist = Math.hypot(e.getX() - center.x, e.getZ() - center.z);
-                    if (dist > RADIUS - 1.1) {
-                        Vec3 backIn = center.subtract(e.position());
-                        Vec3 h = new Vec3(backIn.x, 0, backIn.z).normalize();
-                        e.setDeltaMovement(h.x * 0.65, 0.14, h.z * 0.65);
-                        e.hurtMarked = true;
-                    }
+            // Финальный 4D-коллапс Тессеракта (тик 146)!
+            if (age == DURATION - 4) {
+                level.playSound(null, cubePos.x, cubePos.y, cubePos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.85f, 0.72f);
+                level.playSound(null, cubePos.x, cubePos.y, cubePos.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.75f, 1.05f);
+                PacketDistributor.sendToPlayersNear(level, null, cubePos.x, cubePos.y, cubePos.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_ILLUSION_BURST, cubePos.x, cubePos.y, cubePos.z, 1, 1, 0, 3.8f));
+                for (LivingEntity e : victims) {
+                    dealIllusionMagicDamage(level, casterId, e, 15.5f, true, true, "mirror_labyrinth", 8);
                 }
             }
 
-            // Тик 116: ВСЕ 8 ЗЕРКАЛ ОДНОВРЕМЕННО СХЛОПЫВАЮТСЯ ВНУТРЬ КАЛЕЙДОСКОПНЫМ ВЗРЫВОМ!
-            if (age == SHATTER_TICK) {
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.0f, 0.68f);
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.55f, 1.15f);
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.85f, 1.05f);
-
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.8, center.z, 160.0,
-                        new VfxPayload(VfxPayload.TYPE_ILLUSION_BURST, center.x, center.y + 1.8, center.z, 1, 1, 0, 4.6f));
-
-                for (LivingEntity e : inside) {
-                    dealIllusionMagicDamage(level, casterId, e, 21.5f, true, true, "mirror_labyrinth", 12);
-                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 140.0,
-                            new VfxPayload(VfxPayload.TYPE_MIND_SHATTER_MIRROR, ep.x, ep.y, ep.z, 0, 1, 0, 1.5f));
-                }
-            }
             return age < DURATION;
         }
     }

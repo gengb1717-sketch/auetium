@@ -134,6 +134,8 @@ public class VfxEngine {
             case VfxPayload.TYPE_MIND_SHATTER_MIRROR -> EFFECTS.add(new MindShatterMirrorEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_MIRROR_LABYRINTH -> EFFECTS.add(new MirrorLabyrinthEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_ILLUSION_STEALTH_PUFF -> EFFECTS.add(new IllusionStealthPuffEffect(pos, p.scale()));
+            case VfxPayload.TYPE_PHANTOM_BLITZ -> EFFECTS.add(new PhantomBlitzEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_TESSERACT_PARADOX -> EFFECTS.add(new TesseractParadoxEffect((int) p.dx(), (int) p.dy(), p.scale()));
             // Epic Slime School VFX
             case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
             case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
@@ -9026,29 +9028,79 @@ public class VfxEngine {
                 VfxMeshBuilder.endAdditive();
             }
 
-            // 3. ПСИХИЧЕСКАЯ КЛЕТКА: 6 вращающихся 3D-панелей зеркального стекла, запирающих цель внутри!
+            // 3. ПСИХИЧЕСКАЯ КЛЕТКА УЖАСА (подмена восприятия: жертва видит вокруг пылающую бездну и смертельные шипы!)
             if (ie.cageTicks > 0) {
                 float fade = Math.min(1f, ie.cageTicks / 10f);
-                float cageR = Math.max(0.95f, w * 1.15f);
-                float cageH = Math.max(1.15f, h * 0.62f);
-                Vec3 mid = new Vec3(x, y + h * 0.54, z);
+                Vec3 anchor = ie.cageAnchor != null ? ie.cageAnchor : new Vec3(x, y, z);
+                boolean isLocalVictim = (living == mc.player);
 
-                VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
-                for (int i = 0; i < 6; i++) {
-                    double ang = timeSec * 0.95 + i * (Math.PI / 3.0);
-                    Vec3 out = new Vec3(Math.cos(ang), 0, Math.sin(ang));
-                    Vec3 panePos = mid.add(out.scale(cageR));
-                    VfxMeshBuilder.drawMirrorGlassPane(poseStack, panePos, out,
-                            cageR * 0.48f * fade, cageH * fade, 0.05f,
-                            i % 2 == 0 ? 0.94f : 0.46f, i % 2 == 0 ? 0.44f : 0.94f, 1.00f, 0.88f * fade);
+                if (isLocalVictim) {
+                    // ЭКСКЛЮЗИВНОЕ ВОСПРИЯТИЕ ЖЕРТВЫ: пылающая стена иллюзорного пламени, 12 смертельных шипов и бездна прямо вокруг ног!
+                    float trapR = 2.05f;
+                    VfxMeshBuilder.beginAdditive(ModShaders.FIRE_PLASMA);
+                    VfxMeshBuilder.drawPlasmaPillar(poseStack, anchor.add(0, -0.1, 0), 3.1f * fade, trapR,
+                            timeSec * 1.6f, 0.96f, 0.14f, 0.38f, 0.82f * fade);
+                    VfxMeshBuilder.endAdditive();
+
+                    VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+                    for (int k = 0; k < 12; k++) {
+                        double a = k * (Math.PI / 6.0) + Math.sin(timeSec * 2.8 + k) * 0.06;
+                        Vec3 basePt = anchor.add(Math.cos(a) * (trapR + 0.18), -0.05, Math.sin(a) * (trapR + 0.18));
+                        float leanIn = -0.34f - 0.08f * (float) Math.sin(timeSec * 5.0 + k);
+                        VfxMeshBuilder.drawCrystalPrism(poseStack, basePt, 0.32f * fade, 0.18f * fade,
+                                (2.45f + (k % 2) * 0.55f) * fade, 5, (float) a,
+                                (float) (Math.cos(a) * leanIn), (float) (Math.sin(a) * leanIn),
+                                1.00f, 0.16f, 0.42f, 0.90f * fade);
+                    }
+                    VfxMeshBuilder.endAdditive();
+
+                    // Иллюзия мрачной бездны под ногами и зловещие наблюдающие очи сверху
+                    VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                    VfxMeshBuilder.drawMagicRing(poseStack, anchor.add(0, 0.06, 0), new Vec3(0, 1, 0),
+                            trapR * 1.15f * fade, timeSec * 2.4f, 1.00f, 0.12f, 0.32f, 0.95f * fade);
+                    VfxMeshBuilder.drawMagicRing(poseStack, anchor.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                            trapR * 1.85f * fade, -timeSec * 1.6f, 0.52f, 0.06f, 0.28f, 0.85f * fade);
+                    VfxMeshBuilder.endAdditive();
+
+                    VfxMeshBuilder.beginAdditive(ModShaders.MIND_EYE);
+                    VfxMeshBuilder.drawHypnoticEye3D(poseStack, anchor.add(0, 3.6, 0), new Vec3(0, -1, 0),
+                            2.2f * fade, timeSec * 0.8f, 1.00f, 0.20f, 0.48f, 0.90f * fade);
+                    VfxMeshBuilder.endAdditive();
+                } else {
+                    // Вид со стороны: зловещий круг иллюзорного огня и 8 сходящихся внутрь призрачных шипов-челюстей!
+                    float trapR = Math.max(1.30f, w * 1.35f);
+                    VfxMeshBuilder.beginAdditive(ModShaders.FIRE_PLASMA);
+                    VfxMeshBuilder.drawPlasmaPillar(poseStack, anchor, (h * 0.85f + 0.5f) * fade, trapR,
+                            timeSec * 1.8f, 0.96f, 0.18f, 0.46f, 0.56f * fade);
+                    VfxMeshBuilder.endAdditive();
+
+                    VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+                    for (int k = 0; k < 8; k++) {
+                        double a = k * (Math.PI * 0.25) + timeSec * 0.35;
+                        Vec3 basePt = anchor.add(Math.cos(a) * trapR, -0.05, Math.sin(a) * trapR);
+                        float leanIn = -0.30f;
+                        VfxMeshBuilder.drawCrystalPrism(poseStack, basePt, 0.24f * fade, 0.14f * fade,
+                                (h * 1.05f + 0.45f) * fade, 5, (float) a,
+                                (float) (Math.cos(a) * leanIn), (float) (Math.sin(a) * leanIn),
+                                0.98f, 0.22f, 0.52f, 0.82f * fade);
+                    }
+                    VfxMeshBuilder.endAdditive();
+
+                    VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                    VfxMeshBuilder.drawMagicRing(poseStack, anchor.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                            trapR * 1.15f * fade, timeSec * 2.6f, 1.00f, 0.18f, 0.46f, 0.92f * fade);
+                    VfxMeshBuilder.endAdditive();
                 }
-                VfxMeshBuilder.endAdditive();
+            }
 
-                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.09, z), new Vec3(0, 1, 0),
-                        cageR * 1.18f * fade, timeSec * 2.4f, 0.92f, 0.40f, 1.00f, 0.90f * fade);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.42, z), new Vec3(0, 1, 0),
-                        cageR * 0.92f * fade, -timeSec * 3.0f, 0.36f, 0.96f, 1.00f, 0.88f * fade);
+            // 3b. ПАРАДОКС ТЕССЕРАКТА на поражённом враге: миниатюрный 4D-куб без граней вращается вокруг его головы!
+            if (ie.paradoxTicks > 0 && living != mc.player) {
+                float fade = Math.min(1f, ie.paradoxTicks / 10f);
+                Vec3 headP = new Vec3(x, y + h + 0.55, z);
+                VfxMeshBuilder.beginAdditive(ModShaders.ILLUSION_PRISM);
+                VfxMeshBuilder.drawImpossibleTesseract(poseStack, headP, 0.46f * fade,
+                        timeSec * 1.6f + ie.entityId,
+                        0.94f, 0.40f, 1.00f, 0.36f, 0.96f, 1.00f, 0.90f * fade);
                 VfxMeshBuilder.endAdditive();
             }
 
@@ -9495,6 +9547,152 @@ public class VfxEngine {
                         timeSec * 4.0f, 0.94f, 0.44f, 1.00f, wFade * 0.90f);
                 VfxMeshBuilder.endAdditive();
             }
+        }
+    }
+
+    // ILLUSION VFX 10: «ЗЕРКАЛЬНЫЙ БЛИЦ» — 5 изящных фантомов в мантии 3 раза перекрёстно прорезают арену!
+    private static class PhantomBlitzEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius;
+        int age = 0;
+
+        PhantomBlitzEffect(Vec3 center, int duration, float radius) {
+            this.center = center; this.maxAge = duration; this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age % 2 == 0 && age < maxAge - 4) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * radius;
+                spawnEmber(center.add(Math.cos(a) * r, 0.8 + RNG.nextDouble() * 1.4, Math.sin(a) * r),
+                        new Vec3(0, 0.05, 0), 0.12f, 14, age % 4 == 0 ? 0.36f : 0.94f, age % 4 == 0 ? 0.96f : 0.40f, 1.00f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 5f), Math.min(1f, (maxAge - cur) / 8f)));
+
+            // Опорное руническо-зеркальное кольцо арены блица
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    radius * env, timeSec * 1.6f, 0.94f, 0.40f, 1.00f, 0.82f * env);
+            VfxMeshBuilder.endAdditive();
+
+            // 3 фазы перекрёстных рывков (тики 0..16, 16..32, 32..48) — каждый из 5 фантомов проносится сквозь звезду!
+            int phase = Math.min(2, (int) (cur / 14.0f));
+            float phaseLocal = Math.min(1.0f, (cur - phase * 14.0f) / 14.0f);
+            // Стремительный рывок в середине каждой фазы (ease in-out)
+            float dash = phaseLocal < 0.25f ? 0f
+                    : (phaseLocal > 0.85f ? 1f : (phaseLocal - 0.25f) / 0.60f);
+            float dashEase = dash * dash * (3f - 2f * dash);
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.ILLUSION_PRISM);
+            for (int i = 0; i < 5; i++) {
+                double aStart = ((i + phase * 2) % 5) * (Math.PI * 2.0 / 5.0) + phase * 0.42;
+                double aEnd   = ((i + 2 + phase * 2) % 5) * (Math.PI * 2.0 / 5.0) + phase * 0.42;
+
+                Vec3 pStart = center.add(Math.cos(aStart) * radius, 0.0, Math.sin(aStart) * radius);
+                Vec3 pEnd   = center.add(Math.cos(aEnd) * radius, 0.0, Math.sin(aEnd) * radius);
+                Vec3 curPos = pStart.lerp(pEnd, dashEase);
+                Vec3 moveDir = pEnd.subtract(pStart);
+                float yaw = (float) Math.atan2(-moveDir.x, moveDir.z);
+
+                // Сам изящный 3D-фантом в мантии!
+                VfxMeshBuilder.drawPhantomClone(poseStack, curPos, yaw, timeSec * 8.0f + i,
+                        1.02f * env, i % 2 == 0 ? 0.94f : 0.40f, i % 2 == 0 ? 0.44f : 0.96f, 1.00f, 0.90f * env);
+
+                // Яркий перекрёстный росчерк-лента во время стремительного рывка сквозь центр!
+                if (dash > 0.02f && dash < 0.98f) {
+                    Vec3 tail = pStart.lerp(pEnd, Math.max(0f, dashEase - 0.55f));
+                    VfxMeshBuilder.drawBeam(poseStack, tail.add(0, 1.15, 0), curPos.add(0, 1.15, 0),
+                            0.24f * env, i % 2 == 0 ? 0.94f : 0.36f, i % 2 == 0 ? 0.42f : 0.96f, 1.00f, 0.88f * env);
+                }
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // ILLUSION VFX 11: УЛЬТА «ПАРАДОКС ТЕССЕРАКТА» — ЗАМЫСЛОВАТАЯ 4D-ИЛЛЮЗИЯ КУБА БЕЗ ГРАНЕЙ НАД ГОЛОВОЙ МАГА!
+    private static class TesseractParadoxEffect implements VfxEffect {
+        final int casterId, maxAge;
+        final float radius;
+        int age = 0;
+
+        TesseractParadoxEffect(int casterId, int duration, float radius) {
+            this.casterId = casterId;
+            this.maxAge = Math.max(40, duration);
+            this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && age < maxAge - 6) {
+                Entity ent = mc.level.getEntity(casterId);
+                if (ent != null && ent.isAlive()) {
+                    Vec3 cubePos = ent.position().add(0, ent.getBbHeight() + 1.85, 0);
+                    for (int i = 0; i < 3; i++) {
+                        double a = RNG.nextDouble() * Math.PI * 2.0, el = (RNG.nextDouble() - 0.5) * Math.PI;
+                        double r = 1.4 + RNG.nextDouble() * 1.0;
+                        boolean aqua = (i % 2 == 0);
+                        spawnEmber(cubePos.add(Math.cos(a) * Math.cos(el) * r, Math.sin(el) * r, Math.sin(a) * Math.cos(el) * r),
+                                new Vec3(0, 0.03, 0), 0.11f, 18, aqua ? 0.36f : 0.94f, aqua ? 0.96f : 0.40f, 1.00f);
+                    }
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return;
+            Entity ent = mc.level.getEntity(casterId);
+            if (ent == null || !ent.isAlive()) return;
+
+            float cur = age + partialTick;
+            float open = Math.min(1f, cur / 12.0f);
+            float openEase = 1f - (1f - open) * (1f - open);
+            float close = cur > (maxAge - 10f) ? Math.max(0f, 1f - (cur - (maxAge - 10f)) / 10.0f) : 1.0f;
+            float env = openEase * close;
+
+            double px = ent.xo + (ent.getX() - ent.xo) * partialTick;
+            double py = ent.yo + (ent.getY() - ent.yo) * partialTick;
+            double pz = ent.zo + (ent.getZ() - ent.zo) * partialTick;
+
+            Vec3 ground = new Vec3(px, py + 0.10, pz);
+            // Парит высоко прямо над головой игрока (выше камеры 1-го лица, отлично виден в 3-м лице и всем врагам вокруг!)
+            Vec3 cubeCenter = new Vec3(px, py + ent.getBbHeight() + 2.05 + Math.sin(timeSec * 2.2) * 0.18, pz);
+
+            // 1. САМ ЗАМЫСЛОВАТЫЙ 4D-ТЕССЕРАКТ БЕЗ ГРАНЕЙ (32 выворачивающихся ребра гиперкуба + внутренний октаэдр!)
+            VfxMeshBuilder.beginAdditive(ModShaders.ILLUSION_PRISM);
+            VfxMeshBuilder.drawImpossibleTesseract(poseStack, cubeCenter, 1.55f * env, timeSec,
+                    0.94f, 0.38f, 1.00f,
+                    0.34f, 0.96f, 1.00f,
+                    0.96f * close);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. Тонкие гипнотические оптические кольца вокруг Тессеракта + широкое поле искажения восприятия (11 бл.) на земле!
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawArmillarySphere(poseStack, cubeCenter, 2.25f * env, timeSec * 1.1f,
+                    0.82f, 0.56f, 1.00f, 0.55f * close);
+            VfxMeshBuilder.drawMagicRing(poseStack, ground, new Vec3(0, 1, 0),
+                    radius * env, timeSec * 0.45f, 0.92f, 0.40f, 1.00f, 0.78f * close);
+            VfxMeshBuilder.drawMagicRing(poseStack, ground.add(0, 0.06, 0), new Vec3(0, 1, 0),
+                    radius * 0.62f * env, -timeSec * 0.85f, 0.36f, 0.96f, 1.00f, 0.68f * close);
+            VfxMeshBuilder.endAdditive();
+
+            // 3. Деликатное Всевидящее Око прямо внутри ядра Тессеракта (смотрит в камеру!)
+            Vec3 toCam = camPos.subtract(cubeCenter);
+            toCam = toCam.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : toCam.normalize();
+            VfxMeshBuilder.beginAdditive(ModShaders.MIND_EYE);
+            VfxMeshBuilder.drawHypnoticEye3D(poseStack, cubeCenter, toCam, 0.62f * env, 0.0f,
+                    0.96f, 0.52f, 1.00f, 0.92f * close);
+            VfxMeshBuilder.endAdditive();
         }
     }
 }
