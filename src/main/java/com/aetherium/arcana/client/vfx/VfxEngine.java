@@ -9,6 +9,7 @@ import com.aetherium.arcana.client.ClientVoidStatusManager;
 import com.aetherium.arcana.client.ClientStarStatusManager;
 import com.aetherium.arcana.client.ClientRuneStatusManager;
 import com.aetherium.arcana.client.ClientGolemStatusManager;
+import com.aetherium.arcana.client.ClientLightningStatusManager;
 import com.aetherium.arcana.client.ClientGravityManager;
 import com.aetherium.arcana.client.ClientSlimeStatusManager;
 import com.aetherium.arcana.client.ModShaders;
@@ -102,6 +103,19 @@ public class VfxEngine {
             case VfxPayload.TYPE_ICE_BRIDGE -> EFFECTS.add(new FrostBridgeEffect(pos, dir, (int) p.scale()));
             case VfxPayload.TYPE_ICE_HALBERD_SWEEP -> EFFECTS.add(new FrostHalberdSweepEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_ICE_BARRAGE_PORTALS -> EFFECTS.add(new IceBarragePortalsEffect((int) p.dx(), (int) p.dy()));
+            // Rare Lightning School VFX (v0.19.0)
+            case VfxPayload.TYPE_CAST_SIGIL_LIGHTNING -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 11));
+            case VfxPayload.TYPE_ALTAR_RITUAL_LIGHTNING -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 11));
+            case VfxPayload.TYPE_LIGHTNING_BURST -> EFFECTS.add(new LightningBurstEffect(pos, p.dx() > 0.5, p.scale()));
+            case VfxPayload.TYPE_LIGHTNING_ARC_BEAM -> EFFECTS.add(new LightningArcBeamEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_THUNDER_JAVELIN -> EFFECTS.add(new ThunderJavelinEffect(pos, dir));
+            case VfxPayload.TYPE_VOLT_STEP_TRAIL -> EFFECTS.add(new VoltStepTrailEffect(pos, dir, (int) p.scale()));
+            case VfxPayload.TYPE_TESLA_PYLON -> EFFECTS.add(new TeslaPylonEffect(pos, (int) p.dy()));
+            case VfxPayload.TYPE_RAILGUN_SURGE -> EFFECTS.add(new RailgunSurgeEffect(pos, dir));
+            case VfxPayload.TYPE_MAGNETIC_POLARITY -> EFFECTS.add(new MagneticPolarityEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_BALL_LIGHTNING -> EFFECTS.add(new BallLightningEffect(pos, dir, (int) p.scale()));
+            case VfxPayload.TYPE_JUDGMENT_SPEARS -> EFFECTS.add(new JudgmentSpearsEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_THUNDER_DRAGON -> EFFECTS.add(new ThunderDragonEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
             // Epic Slime School VFX
             case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
             case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
@@ -345,7 +359,7 @@ public class VfxEngine {
                 || ModShaders.EARTH_STONE == null || ModShaders.SEISMIC_CRACK == null
                 || ModShaders.VOID_RIFT == null || ModShaders.VOID_TEAR == null || ModShaders.VOID_DIMENSION == null || ModShaders.VOID_FLOOR == null
                 || ModShaders.STAR_LIGHT == null || ModShaders.CONSTELLATION == null || ModShaders.STAR_NEBULA == null
-                || ModShaders.RUNE_GLYPH == null || ModShaders.GOLEM_FORGE == null
+                || ModShaders.RUNE_GLYPH == null || ModShaders.GOLEM_FORGE == null || ModShaders.LIGHTNING_ARC == null
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             return;
@@ -393,6 +407,7 @@ public class VfxEngine {
         renderVoidStatuses(poseStack, partialTick, timeSec);
         renderStarStatuses(poseStack, camPos, partialTick, timeSec);
         renderRuneAndGolemStatuses(poseStack, camPos, partialTick, timeSec);
+        renderLightningStatuses(poseStack, camPos, partialTick, timeSec);
         renderArchmageEquipmentAuras(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
@@ -554,6 +569,9 @@ public class VfxEngine {
             } else if (schoolMode == 10) {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.2f, 0.92f, 0.60f, 0.28f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.68f, -t * 3.8f, 0.30f, 0.92f, 1.00f, alpha * 0.92f);
+            } else if (schoolMode == 11) {
+                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 3.4f, 0.22f, 0.86f, 1.00f, alpha);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.20)), normal, radius * 0.66f, -t * 5.2f, 0.82f, 0.72f, 1.00f, alpha * 0.95f);
             } else {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 1.0f, 0.55f, 0.12f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 1.0f, 0.9f, 0.45f, alpha * 0.85f);
@@ -572,9 +590,9 @@ public class VfxEngine {
             this.center = center;
             this.scale = scale;
             this.schoolMode = schoolMode;
-            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : 1.0f)))))))));
-            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : (schoolMode == 9 ? 0.96f : (schoolMode == 10 ? 0.60f : 0.72f)))))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : (schoolMode == 9 ? 0.69f : (schoolMode == 10 ? 0.30f : 0.20f)))))))));
+            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : 1.0f))))))))));
+            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : (schoolMode == 9 ? 0.96f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : 0.72f))))))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : (schoolMode == 9 ? 0.69f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : 0.20f))))))))));
             for (int i = 0; i < 36; i++) {
                 double ang = RNG.nextDouble() * Math.PI * 2.0, spd = 0.08 + RNG.nextDouble() * 0.16;
                 spawnEmber(center.add(Math.cos(ang) * 0.4, 0, Math.sin(ang) * 0.4),
@@ -588,9 +606,9 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 44f, alpha = (float) Math.sin(t * Math.PI);
-            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : 1.0f)))))))));
-            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : (schoolMode == 9 ? 0.95f : (schoolMode == 10 ? 0.60f : 0.65f)))))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : (schoolMode == 9 ? 0.68f : (schoolMode == 10 ? 0.30f : 0.15f)))))))));
+            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : 1.0f))))))))));
+            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : (schoolMode == 9 ? 0.95f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : 0.65f))))))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : (schoolMode == 9 ? 0.68f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : 0.15f))))))))));
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.2 + t * 2.4, 0), new Vec3(0, 1, 0),
@@ -599,7 +617,7 @@ public class VfxEngine {
                     (0.8f + 2.4f * t) * scale, -timeSec * 4.5f, Math.min(1f, r + 0.4f), Math.min(1f, g + 0.1f), Math.min(1f, b + 0.3f), alpha * 0.85f);
             VfxMeshBuilder.endAdditive();
 
-            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : (schoolMode == 8 ? ModShaders.STAR_LIGHT : (schoolMode == 9 ? ModShaders.RUNE_GLYPH : (schoolMode == 10 ? ModShaders.GOLEM_FORGE : ModShaders.FIRE_PLASMA)))))))));
+            var shader = schoolMode == 1 ? ModShaders.FROST_CRYSTAL : (schoolMode == 2 ? ModShaders.SLIME_GEL : (schoolMode == 3 ? ModShaders.GRAVITY_WARP : (schoolMode == 4 ? ModShaders.ASH_SMOKE : (schoolMode == 5 ? ModShaders.CLOUD_FLUFF : (schoolMode == 6 ? ModShaders.EARTH_STONE : (schoolMode == 7 ? ModShaders.VOID_RIFT : (schoolMode == 8 ? ModShaders.STAR_LIGHT : (schoolMode == 9 ? ModShaders.RUNE_GLYPH : (schoolMode == 10 ? ModShaders.GOLEM_FORGE : (schoolMode == 11 ? ModShaders.LIGHTNING_ARC : ModShaders.FIRE_PLASMA))))))))));
             VfxMeshBuilder.beginAdditive(shader);
             VfxMeshBuilder.drawVortexFunnel(poseStack, center.add(0, -0.35, 0), 3.6f * scale,
                     0.35f * scale, 1.15f * scale, timeSec * 1.5f, r, g, b, alpha * 0.75f);
@@ -8031,6 +8049,617 @@ public class VfxEngine {
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.06, 0), new Vec3(0, 1, 0), radius * expand,
                     timeSec * 2.4f, 1.00f, 0.82f, 0.34f, fade * 0.90f);
             VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // =========================================================================
+    // RARE LIGHTNING SCHOOL 3D VFX (v0.19.0):
+    // СТАТИЧЕСКИЙ ЗАРЯД, ГРОМОВОЕ КОПЬЁ, ШАГ МОЛНИИ, КАТУШКА ТЕСЛЫ, РЕЛЬСОТРОН,
+    // МАГНИТНЫЙ ПОЛЮС, ШАРОВАЯ МОЛНИЯ, СУД ГРОМОВЕРЖЦА И 3D-ГРОЗОВОЙ ДРАКОН!
+    // =========================================================================
+
+    private static void renderLightningStatuses(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var list = ClientLightningStatusManager.getAll();
+        if (list.isEmpty()) return;
+
+        for (ClientLightningStatusManager.LightningClientEntry le : list) {
+            Entity ent = mc.level.getEntity(le.entityId);
+            if (!(ent instanceof LivingEntity living) || !living.isAlive()) continue;
+
+            double x = living.xo + (living.getX() - living.xo) * partialTick;
+            double y = living.yo + (living.getY() - living.yo) * partialTick;
+            double z = living.zo + (living.getZ() - living.zo) * partialTick;
+            float h = living.getBbHeight();
+            float w = Math.max(0.65f, living.getBbWidth());
+
+            // 1..2 стака Статического Заряда: живые потрескивающие дуги тока вокруг тела цели!
+            if (le.chargeTicks > 0 && le.chargeStacks > 0) {
+                float fade = Math.min(1f, le.chargeTicks / 8f);
+                int bolts = Math.min(3, le.chargeStacks + 1);
+                VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+                for (int k = 0; k < bolts; k++) {
+                    double a0 = timeSec * 4.2 + k * (Math.PI * 2.0 / bolts) + le.entityId;
+                    double a1 = a0 + 1.85;
+                    Vec3 p0 = new Vec3(x + Math.cos(a0) * (w * 0.85), y + h * 0.22, z + Math.sin(a0) * (w * 0.85));
+                    Vec3 p1 = new Vec3(x + Math.cos(a1) * (w * 0.85), y + h * 0.88, z + Math.sin(a1) * (w * 0.85));
+                    VfxMeshBuilder.drawLightningBolt(poseStack, p0, p1, camPos, 0.08f * fade, 5,
+                            (long) (timeSec * 22) + k * 31L + le.entityId,
+                            0.24f, 0.88f, 1.00f, 0.90f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.09, z), new Vec3(0, 1, 0),
+                        w * (0.95f + le.chargeStacks * 0.18f), timeSec * 3.5f, 0.24f, 0.88f, 1.00f, 0.65f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // Электрическое Оглушение: белое коротящее кольцо-корона над головой!
+            if (le.stunTicks > 0) {
+                float fade = Math.min(1f, le.stunTicks / 6f);
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.35, z), new Vec3(0, 1, 0),
+                        w * 0.92f, -timeSec * 6.5f, 0.84f, 0.72f, 1.00f, 0.95f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // LIGHTNING VFX 1: Электрический взрыв / Перегрузка (радиальные ветвящиеся молнии + электро-купол!)
+    private static class LightningBurstEffect implements VfxEffect {
+        final Vec3 center; final boolean overload; final float scale; final long seed; int age = 0;
+
+        LightningBurstEffect(Vec3 center, boolean overload, float scale) {
+            this.center = center; this.overload = overload; this.scale = scale; this.seed = RNG.nextLong();
+            int cnt = Math.min(64, (int) (24 * scale));
+            for (int i = 0; i < cnt; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.16 + RNG.nextDouble() * 0.34) * Math.min(2.2, scale);
+                boolean violet = (i % 3 == 0);
+                spawnEmber(center, new Vec3(Math.cos(a) * sp, (RNG.nextDouble() - 0.25) * 0.36, Math.sin(a) * sp),
+                        0.14f, 16 + RNG.nextInt(12), violet ? 0.78f : 0.24f, violet ? 0.56f : 0.92f, 1.00f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < 22; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 22f, expand = 1f - (1f - t) * (1f - t), fade = Math.max(0f, 1f - t * t);
+            long jitter = seed + (age / 2) * 37L;
+
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            if (overload) {
+                VfxMeshBuilder.drawShockwaveDome(poseStack, center.add(0, -0.4, 0), (0.6f + 2.2f * expand) * scale, 0.65f,
+                        timeSec * 4.5f, 0.30f, 0.86f, 1.00f, fade * 0.72f);
+            }
+            int arcs = overload ? 8 : 5;
+            for (int i = 0; i < arcs; i++) {
+                double a = i * (Math.PI * 2.0 / arcs) + 0.3;
+                Vec3 end = center.add(Math.cos(a) * (1.2 + 2.4 * expand) * scale,
+                        Math.sin(i * 1.7) * 0.9 * scale,
+                        Math.sin(a) * (1.2 + 2.4 * expand) * scale);
+                VfxMeshBuilder.drawLightningBolt(poseStack, center, end, camPos, 0.16f * Math.min(1.8f, scale) * fade,
+                        6, jitter + i * 19L, i % 2 == 0 ? 0.24f : 0.78f, i % 2 == 0 ? 0.90f : 0.62f, 1.00f, fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.7f + 2.9f * expand) * scale,
+                    t * 4.5f, 0.24f, 0.90f, 1.00f, fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0.3, 0.9, -0.25), (0.5f + 2.2f * expand) * scale,
+                    -t * 5.5f, 0.80f, 0.68f, 1.00f, fade * 0.85f);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // LIGHTNING VFX 2: Живая ветвящаяся дуга высокого напряжения между A и B!
+    private static class LightningArcBeamEffect implements VfxEffect {
+        final Vec3 start, end; final float scale; final long seed; int age = 0;
+        LightningArcBeamEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start; this.end = end; this.scale = scale; this.seed = RNG.nextLong();
+        }
+        @Override public boolean tick() { return ++age < 11; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 11f, fade = Math.max(0f, 1f - t * t);
+            long jitter = seed + (age / 2) * 29L;
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            VfxMeshBuilder.drawLightningBolt(poseStack, start, end, camPos, 0.24f * scale * fade, 9, jitter,
+                    0.22f, 0.86f, 1.00f, fade * 0.95f);
+            VfxMeshBuilder.drawLightningBolt(poseStack, start, end, camPos, 0.10f * scale * fade, 9, jitter,
+                    0.96f, 0.98f, 1.00f, fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // LIGHTNING VFX 3: ГРОМОВОЕ КОПЬЁ (полёт 3D-копья молнии -> вонзённый в землю Громоотвод на 4с!)
+    private static class ThunderJavelinEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel, dir;
+        boolean planted = false;
+        Vec3 rodBase;
+        int age = 0, plantedAge = 0;
+        final List<Vec3> trail = new ArrayList<>();
+
+        ThunderJavelinEffect(Vec3 origin, Vec3 vel) {
+            this.pos = origin; this.prevPos = origin; this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+            trail.add(origin);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (!planted) {
+                prevPos = pos;
+                Vec3 next = pos.add(vel);
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.level != null && !mc.level.getBlockState(BlockPos.containing(next)).isAir()) {
+                    planted = true;
+                    rodBase = pos;
+                } else {
+                    pos = next;
+                    trail.add(pos);
+                    if (trail.size() > 12) trail.remove(0);
+                    spawnEmber(pos, vel.scale(-0.1), 0.12f, 10, 0.30f, 0.92f, 1.00f);
+                    if (age >= 12) { planted = true; rodBase = pos; }
+                }
+                return true;
+            }
+            plantedAge++;
+            if (plantedAge % 3 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                spawnEmber(rodBase.add(Math.cos(a) * 0.5, 1.5 + RNG.nextDouble(), Math.sin(a) * 0.5),
+                        new Vec3(0, 0.06, 0), 0.11f, 14, 0.36f, 0.94f, 1.00f);
+            }
+            return plantedAge < 80;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            if (!planted) {
+                Vec3 cur = prevPos.lerp(pos, partialTick);
+                VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+                if (trail.size() >= 2) {
+                    VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.24f, 0.24f, 0.88f, 1.00f, 0.92f);
+                }
+                VfxMeshBuilder.drawThunderJavelin(poseStack, cur, dir, 2.4f, 0.18f, timeSec * 14f, 0.42f, 0.94f, 1.00f, 0.98f);
+                VfxMeshBuilder.endAdditive();
+            } else {
+                float fade = plantedAge > 70 ? Math.max(0f, 1f - (plantedAge - 70 + partialTick) / 10f) : 1f;
+                Vec3 rodCenter = rodBase.add(0, 1.25, 0);
+                VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+                VfxMeshBuilder.drawThunderJavelin(poseStack, rodCenter, new Vec3(0, -1, 0), 2.5f, 0.18f, timeSec * 4.5f,
+                        0.32f, 0.92f, 1.00f, 0.96f * fade);
+                VfxMeshBuilder.drawLightningBolt(poseStack, rodBase.add(0, 2.3, 0),
+                        rodBase.add(Math.cos(timeSec * 7.0) * 0.7, 0.1, Math.sin(timeSec * 7.0) * 0.7),
+                        camPos, 0.09f * fade, 5, (long) (timeSec * 20), 0.78f, 0.68f, 1.00f, 0.85f * fade);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, rodBase.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                        1.45f * fade, timeSec * 3.8f, 0.24f, 0.88f, 1.00f, 0.85f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // LIGHTNING VFX 4: ШАГ МОЛНИИ (2.5с живая стена из переплетающихся высоковольтных молний на пути рывка!)
+    private static class VoltStepTrailEffect implements VfxEffect {
+        final Vec3 start, end; final int maxAge; final long seed; int age = 0;
+
+        VoltStepTrailEffect(Vec3 start, Vec3 end, int duration) {
+            this.start = start; this.end = end; this.maxAge = Math.max(20, duration); this.seed = RNG.nextLong();
+            for (int i = 0; i < 24; i++) {
+                Vec3 p = start.lerp(end, RNG.nextDouble());
+                spawnEmber(p, new Vec3((RNG.nextDouble() - 0.5) * 0.16, 0.08 + RNG.nextDouble() * 0.12, (RNG.nextDouble() - 0.5) * 0.16),
+                        0.13f, 18, i % 2 == 0 ? 0.24f : 0.80f, i % 2 == 0 ? 0.90f : 0.64f, 1.00f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float fade = cur < maxAge - 12f ? 1.0f : Math.max(0f, 1f - (cur - (maxAge - 12f)) / 12f);
+            long jitter = seed + (age / 2) * 31L;
+
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            // 3 параллельных этажа стены молний (нижний, средний и верхний разряд!)
+            for (int row = 0; row < 3; row++) {
+                double yOff = (row - 1) * 0.68;
+                VfxMeshBuilder.drawLightningBolt(poseStack, start.add(0, yOff, 0), end.add(0, yOff, 0), camPos,
+                        (row == 1 ? 0.24f : 0.14f) * fade, 11, jitter + row * 41L,
+                        row == 1 ? 0.30f : 0.78f, row == 1 ? 0.92f : 0.62f, 1.00f, 0.92f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            Vec3 dir = end.subtract(start);
+            VfxMeshBuilder.drawMagicRing(poseStack, start, dir, 1.15f * fade, timeSec * 5.0f, 0.26f, 0.88f, 1.00f, 0.85f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, end, dir, 1.35f * fade, -timeSec * 5.0f, 0.82f, 0.68f, 1.00f, 0.85f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // LIGHTNING VFX 5: КАТУШКА ТЕСЛЫ (парящий 3D-пилон-резонатор с плазменной сферой и 3 кольцами намотки!)
+    private static class TeslaPylonEffect implements VfxEffect {
+        final Vec3 base; final int maxAge; int age = 0;
+
+        TeslaPylonEffect(Vec3 base, int duration) {
+            this.base = base; this.maxAge = duration;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age % 2 == 0 && age < maxAge - 6) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                spawnEmber(base.add(Math.cos(a) * 0.9, 2.6 + (RNG.nextDouble() - 0.5) * 0.6, Math.sin(a) * 0.9),
+                        new Vec3(0, 0.05, 0), 0.11f, 14, age % 4 == 0 ? 0.80f : 0.24f, age % 4 == 0 ? 0.64f : 0.90f, 1.00f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 10f)));
+            Vec3 orb = base.add(0, 2.75 + Math.sin(timeSec * 4.0) * 0.14, 0);
+
+            // 1. Хрустально-рунический шпиль основания + плазменная сфера Теслы наверху!
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            VfxMeshBuilder.drawCrystalPrism(poseStack, base, 0.42f * env, 0.24f * env, 2.35f * env,
+                    6, timeSec * 1.4f, 0, 0, 0.22f, 0.84f, 1.00f, 0.86f * env);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, orb, 0.42f * env, 10, 14, timeSec * 4.5f,
+                    0.50f, 0.94f, 1.00f, 0.98f * env);
+            // 3 дуги коронного разряда от сферы к земле вокруг пилона!
+            for (int k = 0; k < 3; k++) {
+                double a = timeSec * 3.0 + k * (Math.PI * 2.0 / 3.0);
+                Vec3 groundPt = base.add(Math.cos(a) * 1.45, 0.12, Math.sin(a) * 1.45);
+                VfxMeshBuilder.drawLightningBolt(poseStack, orb, groundPt, camPos, 0.08f * env, 6,
+                        (long) (timeSec * 22) + k * 23L, 0.78f, 0.66f, 1.00f, 0.82f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 2. 3 вращающихся кольца катушки по высоте + широкий радиус захвата на земле
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            for (int r = 0; r < 3; r++) {
+                VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.85 + r * 0.62, 0), new Vec3(0, 1, 0),
+                        (1.15f - r * 0.16f) * env, timeSec * (r % 2 == 0 ? 3.5f : -4.2f),
+                        r == 1 ? 0.80f : 0.24f, r == 1 ? 0.66f : 0.90f, 1.00f, 0.88f * env);
+            }
+            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    2.05f * env, -timeSec * 1.5f, 0.24f, 0.88f, 1.00f, 0.76f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // LIGHTNING VFX 6: ЭЛЕКТРОМАГНИТНЫЙ РЕЛЬСОТРОН (5 магнитных колец ускорения -> гиперзвуковой луч!)
+    private static class RailgunSurgeEffect implements VfxEffect {
+        final Vec3 start, end, dir, right, up;
+        int age = 0;
+        static final int FIRE_TICK = 8;
+        static final int MAX_AGE = 26;
+
+        RailgunSurgeEffect(Vec3 start, Vec3 end) {
+            this.start = start; this.end = end;
+            Vec3 d = end.subtract(start);
+            this.dir = d.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : d.normalize();
+            Vec3 ref = Math.abs(dir.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            this.right = dir.cross(ref).normalize();
+            this.up = right.cross(dir).normalize();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == FIRE_TICK) {
+                for (int i = 0; i < 36; i++) {
+                    Vec3 p = start.lerp(end, RNG.nextDouble());
+                    spawnEmber(p, new Vec3((RNG.nextDouble() - 0.5) * 0.24, (RNG.nextDouble() - 0.5) * 0.24, (RNG.nextDouble() - 0.5) * 0.24),
+                            0.14f, 16, i % 3 == 0 ? 0.82f : 0.28f, i % 3 == 0 ? 0.66f : 0.94f, 1.00f);
+                }
+            }
+            return age < MAX_AGE;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float fade = cur < FIRE_TICK ? 1.0f : Math.max(0f, 1f - (cur - FIRE_TICK) / (MAX_AGE - FIRE_TICK));
+
+            // 1. 5 выстроенных в линию электромагнитных колец-ускорителей перед магом!
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            for (int i = 0; i < 5; i++) {
+                float appear = i * 1.1f;
+                if (cur < appear) continue;
+                float pop = Math.min(1f, (cur - appear) / 2.2f);
+                Vec3 rPos = start.add(dir.scale(0.8 + i * 1.15));
+                float rSize = (1.35f - i * 0.14f) * pop * (cur >= FIRE_TICK ? (1.0f + (1f - fade) * 0.45f) : 1.0f);
+                VfxMeshBuilder.drawMagicRing(poseStack, rPos, dir, rSize,
+                        timeSec * (i % 2 == 0 ? 6.5f : -6.5f),
+                        i % 2 == 0 ? 0.24f : 0.82f, i % 2 == 0 ? 0.90f : 0.68f, 1.00f, 0.94f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 2. Тонкий луч прицеливания до выстрела -> КОЛОССАЛЬНЫЙ ГИПЕРЗВУКОВОЙ ЗАЛП РЕЛЬСОТРОНА!
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            if (cur < FIRE_TICK) {
+                float ch = cur / FIRE_TICK;
+                VfxMeshBuilder.drawBeam(poseStack, start, end, 0.04f + 0.08f * ch, 0.36f, 0.92f, 1.00f, 0.65f);
+                VfxMeshBuilder.drawPlasmaSphere(poseStack, start.add(dir.scale(0.6)), 0.22f + 0.48f * ch, 8, 12,
+                        timeSec * 6f, 0.72f, 0.96f, 1.00f, 0.95f);
+            } else {
+                VfxMeshBuilder.drawBeam(poseStack, start, end, 0.78f * fade, 0.22f, 0.86f, 1.00f, 0.92f * fade);
+                VfxMeshBuilder.drawBeam(poseStack, start, end, 0.30f * fade, 0.96f, 0.99f, 1.00f, fade);
+                VfxMeshBuilder.drawLightningBolt(poseStack, start, end, camPos, 0.32f * fade, 14,
+                        (long) (timeSec * 28), 0.82f, 0.66f, 1.00f, 0.95f * fade);
+
+                // Спиральная волна Маха вокруг гиперзвукового луча!
+                List<Vec3> helix = new ArrayList<>(26);
+                for (int s = 0; s <= 24; s++) {
+                    double f = s / 24.0;
+                    double a = f * Math.PI * 10.0 - timeSec * 20.0;
+                    double rad = 0.78 * fade;
+                    helix.add(start.lerp(end, f).add(right.scale(Math.cos(a) * rad)).add(up.scale(Math.sin(a) * rad)));
+                }
+                VfxMeshBuilder.drawRibbon(poseStack, helix, camPos, 0.22f * fade, 0.42f, 0.94f, 1.00f, 0.86f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // LIGHTNING VFX 7: МАГНИТНЫЙ ПОЛЮС (схлопывающееся биполярное магнитное поле голубого и сиреневого тока!)
+    private static class MagneticPolarityEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+
+        MagneticPolarityEffect(Vec3 center, int duration, float radius) {
+            this.center = center; this.maxAge = duration; this.radius = radius;
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float pull = Math.min(1f, cur / 12.0f);
+            float fade = cur < 13f ? 1.0f : Math.max(0f, 1f - (cur - 13f) / (maxAge - 13f));
+            float rNow = radius * (1.0f - pull * 0.82f);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0), rNow,
+                    timeSec * 4.5f, 0.22f, 0.88f, 1.00f, 0.95f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.35, 0), new Vec3(0, 1, 0), rNow * 0.76f,
+                    -timeSec * 6.0f, 0.84f, 0.52f, 1.00f, 0.92f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            for (int k = 0; k < 6; k++) {
+                double a = k * (Math.PI / 3.0) + timeSec * 1.8;
+                Vec3 outer = center.add(Math.cos(a) * rNow, 0.8, Math.sin(a) * rNow);
+                VfxMeshBuilder.drawLightningBolt(poseStack, outer, center.add(0, 1.0, 0), camPos,
+                        0.12f * fade, 5, (long) (timeSec * 24) + k * 19L,
+                        k % 2 == 0 ? 0.24f : 0.82f, k % 2 == 0 ? 0.90f : 0.54f, 1.00f, 0.92f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // LIGHTNING VFX 8: ШАРОВАЯ МОЛНИЯ (пульсирующая плазменная сфера с 3 гиро-кольцами и дикими дугами!)
+    private static class BallLightningEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel;
+        final int maxAge;
+        int age = 0;
+
+        BallLightningEffect(Vec3 start, Vec3 vel, int duration) {
+            this.pos = start; this.prevPos = start; this.vel = vel; this.maxAge = duration;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            Vec3 next = pos.add(vel);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null || mc.level.getBlockState(BlockPos.containing(next)).isAir()) {
+                pos = next;
+            }
+            if (age % 2 == 0) {
+                double th = RNG.nextDouble() * Math.PI * 2.0, ph = (RNG.nextDouble() - 0.5) * Math.PI;
+                spawnEmber(pos.add(Math.cos(th) * Math.cos(ph) * 0.9, Math.sin(ph) * 0.9, Math.sin(th) * Math.cos(ph) * 0.9),
+                        new Vec3(0, 0.04, 0), 0.12f, 12, age % 4 == 0 ? 0.80f : 0.24f, age % 4 == 0 ? 0.64f : 0.92f, 1.00f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float t = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, t / 6f), Math.min(1f, (maxAge - t) / 6f)));
+            float charge = t / maxAge;
+            float pulse = (0.82f + charge * 0.45f + 0.12f * (float) Math.sin(timeSec * 18.0)) * env;
+
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, cur, 0.72f * pulse, 12, 16, timeSec * 5.0f,
+                    0.92f, 0.98f, 1.00f, 0.98f * env);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, cur, 1.15f * pulse, 10, 14, -timeSec * 3.5f,
+                    0.24f, 0.86f, 1.00f, 0.62f * env);
+            for (int k = 0; k < 5; k++) {
+                double a = timeSec * 5.5 + k * (Math.PI * 2.0 / 5.0);
+                double el = Math.sin(timeSec * 7.0 + k * 2.1);
+                Vec3 tip = cur.add(Math.cos(a) * 2.2 * pulse, el * 1.4 * pulse, Math.sin(a) * 2.2 * pulse);
+                VfxMeshBuilder.drawLightningBolt(poseStack, cur, tip, camPos, 0.11f * env, 5,
+                        (long) (timeSec * 24) + k * 29L, k % 2 == 0 ? 0.30f : 0.80f, k % 2 == 0 ? 0.92f : 0.64f, 1.00f, 0.90f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawArmillarySphere(poseStack, cur, 1.38f * pulse, timeSec * 2.8f,
+                    0.34f, 0.90f, 1.00f, 0.78f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // LIGHTNING VFX 9: СУД ГРОМОВЕРЖЦА (7 небесных копий молнии парят в небе и по очереди падают в арену!)
+    private static class JudgmentSpearsEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+
+        JudgmentSpearsEffect(Vec3 center, int duration, float radius) {
+            this.center = center; this.maxAge = duration; this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age % 2 == 0 && age < maxAge - 6) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                spawnEmber(center.add(Math.cos(a) * r, 0.3, Math.sin(a) * r), new Vec3(0, 0.25, 0),
+                        0.13f, 18, 0.32f, 0.92f, 1.00f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 10f)));
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0), radius * env,
+                    timeSec * 0.9f, 0.24f, 0.88f, 1.00f, 0.90f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 12.0, 0), new Vec3(0, 1, 0), radius * 0.85f * env,
+                    -timeSec * 1.4f, 0.80f, 0.66f, 1.00f, 0.86f * env);
+            VfxMeshBuilder.endAdditive();
+
+            // 7 гигантских 3D-Копий Молнии в небе, срывающихся вниз по очереди (на тиках 12, 18, 24, 30, 36, 42, 48)!
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            for (int i = 0; i < 7; i++) {
+                float dropTick = 12f + i * 6f;
+                double a = (i + 1) * (Math.PI * 2.0 / 7.0);
+                double rad = (i == 6) ? 0.0 : (radius * 0.62);
+                Vec3 land = center.add(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+
+                float yNow;
+                if (cur < dropTick - 4f) {
+                    yNow = 12.2f + (float) Math.sin(timeSec * 4.0 + i) * 0.35f;
+                } else if (cur < dropTick) {
+                    float f = (cur - (dropTick - 4f)) / 4.0f;
+                    yNow = 12.2f * (1f - f * f) + 1.8f * (f * f);
+                } else {
+                    yNow = 1.8f;
+                }
+                VfxMeshBuilder.drawThunderJavelin(poseStack, land.add(0, yNow, 0), new Vec3(0, -1, 0),
+                        4.2f * env, 0.30f * env, timeSec * 5.0f + i, 0.34f, 0.92f, 1.00f, 0.96f * env);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // LIGHTNING VFX 10: УЛЬТА «ГНЕВ ГРОЗОВОГО ДРАКОНА» — КОЛОССАЛЬНЫЙ 3D-ДРАКОН ИЗ ЧИСТОЙ МОЛНИИ ПИКИРУЕТ С НЕБЕС!
+    private static class ThunderDragonEffect implements VfxEffect {
+        final Vec3 target, flatDir, right;
+        final int maxAge;
+        final float radius;
+        static final int IMPACT_TICK = 34;
+        int age = 0;
+
+        ThunderDragonEffect(Vec3 target, Vec3 flatDir, int duration, float radius) {
+            this.target = target;
+            Vec3 f = new Vec3(flatDir.x, 0, flatDir.z);
+            this.flatDir = f.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : f.normalize();
+            this.right = this.flatDir.cross(new Vec3(0, 1, 0)).normalize();
+            this.maxAge = Math.max(46, duration);
+            this.radius = radius;
+        }
+
+        private Vec3 dragonCurve(float u) {
+            // u in [0..1]: от небесного разрыва позади-сверху (18м назад, 18м вверх) величественной S-дугой прямо в target!
+            Vec3 skyStart = target.subtract(flatDir.scale(19.0)).add(0, 18.5, 0);
+            double ease = u * u * 0.38 + u * 0.62;
+            Vec3 base = skyStart.lerp(target, ease);
+            double archY = Math.sin(u * Math.PI) * 4.2;
+            double snakeX = Math.sin(u * Math.PI * 2.6) * 3.6 * Math.sin(u * Math.PI);
+            return base.add(right.scale(snakeX)).add(0, archY, 0);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age <= IMPACT_TICK) {
+                float p = Math.min(1f, age / (float) IMPACT_TICK);
+                Vec3 head = dragonCurve(p);
+                for (int i = 0; i < 6; i++) {
+                    boolean violet = (i % 3 == 0);
+                    spawnEmber(head.add((RNG.nextDouble() - 0.5) * 2.5, (RNG.nextDouble() - 0.5) * 2.0, (RNG.nextDouble() - 0.5) * 2.5),
+                            new Vec3((RNG.nextDouble() - 0.5) * 0.18, 0.08, (RNG.nextDouble() - 0.5) * 0.18),
+                            0.18f, 18, violet ? 0.80f : 0.24f, violet ? 0.64f : 0.92f, 1.00f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float fade = cur < IMPACT_TICK ? 1.0f : Math.max(0f, 1f - (cur - IMPACT_TICK) / (maxAge - IMPACT_TICK));
+
+            // 1. Небесные врата призыва Дракона + целевой грозовой круг на земле
+            Vec3 skyGate = dragonCurve(0.0f);
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, skyGate, flatDir.add(0, -0.7, 0).normalize(),
+                    6.2f * fade, timeSec * 2.4f, 0.26f, 0.88f, 1.00f, 0.92f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, target.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                    radius * Math.min(1f, cur / 12f), -timeSec * 1.8f, 0.24f, 0.88f, 1.00f, 0.90f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, target.add(0, 0.24, 0), new Vec3(0, 1, 0),
+                    radius * 0.62f * Math.min(1f, cur / 12f), timeSec * 3.0f, 0.82f, 0.68f, 1.00f, 0.85f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. САМ КОЛОССАЛЬНЫЙ 3D-ГРОЗОВОЙ ДРАКОН (пикирует с 0 по 34 тик, затем растворяется вспышкой!)
+            if (cur <= IMPACT_TICK + 6f) {
+                float headU = Math.min(1.0f, cur / (float) IMPACT_TICK);
+                float tailU = Math.max(0.0f, headU - 0.56f);
+                float dragonAlpha = cur <= IMPACT_TICK ? 1.0f : Math.max(0f, 1f - (cur - IMPACT_TICK) / 6.0f);
+
+                if (headU - tailU > 0.04f) {
+                    int segs = 20;
+                    List<Vec3> spine = new ArrayList<>(segs + 1);
+                    for (int i = 0; i <= segs; i++) {
+                        float f = (float) i / segs;
+                        float u = tailU + (headU - tailU) * f;
+                        Vec3 pt = dragonCurve(u);
+                        // Живое змеевидное извивание тела дракона в полёте!
+                        double slither = Math.sin(f * Math.PI * 3.0 - timeSec * 14.0) * 0.55 * Math.sin(f * Math.PI);
+                        spine.add(pt.add(right.scale(slither)));
+                    }
+
+                    VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+                    VfxMeshBuilder.drawLightningDragon(poseStack, spine, camPos, 1.35f, timeSec,
+                            0.26f, 0.90f, 1.00f, 0.98f * dragonAlpha);
+                    // Вторая яркая белая спинная молния вдоль всего хребта дракона
+                    VfxMeshBuilder.drawRibbon(poseStack, spine, camPos, 0.55f, 0.88f, 0.96f, 1.00f, 0.86f * dragonAlpha);
+                    VfxMeshBuilder.endAdditive();
+                }
+            }
+
+            // 3. Пост-ударный электромагнитный купол и столб небесного грома (тики 34..56)!
+            if (cur >= IMPACT_TICK) {
+                float pt = (cur - IMPACT_TICK) / (maxAge - IMPACT_TICK);
+                float pFade = Math.max(0f, 1f - pt * pt);
+                float expand = 1f - (1f - pt) * (1f - pt);
+
+                VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+                VfxMeshBuilder.drawShockwaveDome(poseStack, target, 1.5f + radius * 1.15f * expand, 0.72f,
+                        -timeSec * 4.0f, 0.26f, 0.88f, 1.00f, pFade * 0.88f);
+                VfxMeshBuilder.drawPlasmaPillar(poseStack, target, 16.0f, 2.2f * pFade, timeSec * 3.5f,
+                        0.45f, 0.94f, 1.00f, pFade * 0.90f);
+                VfxMeshBuilder.endAdditive();
+            }
         }
     }
 }

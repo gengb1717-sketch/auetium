@@ -33,6 +33,7 @@ public class ModShaders {
     public static ShaderInstance STAR_NEBULA;
     public static ShaderInstance RUNE_GLYPH;
     public static ShaderInstance GOLEM_FORGE;
+    public static ShaderInstance LIGHTNING_ARC;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -137,6 +138,11 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_golem_forge"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> GOLEM_FORGE = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_lightning_arc"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> LIGHTNING_ARC = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

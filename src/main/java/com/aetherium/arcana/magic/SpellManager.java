@@ -52,6 +52,7 @@ public class SpellManager {
     private static int nextCloudVfxId = 1;
     private static int nextStarVfxId = 1;
     private static int nextIceVfxId = 1;
+    private static final List<TeslaPylonTask> ACTIVE_PYLONS = new ArrayList<>();
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
         Vec3 look = player.getLookAngle().normalize();
@@ -62,8 +63,8 @@ public class SpellManager {
 
         float sigilScale = switch (spell) {
             case INFERNO_VORTEX, PILLARS_OF_GEHENNA, STALACTITE_HAIL, SHATTER_RESONANCE -> 1.45f;
-            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST, EARTHQUAKE_FAULT, MONOLITH_CATACLYSM, RIFT_STORM, REALITY_COLLAPSE, CELESTIAL_ORRERY, SUPERNOVA_CONSTELLATION, RUNE_SANCTUM, RUNE_WORD_OF_POWER, GOLEM_FACTORY, GOLEM_COLOSSUS -> 1.85f;
-            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL, STONE_AEGIS, EARTHEN_RAMPART, BURROW_SURGE, GAIA_HAMMER, DIMENSIONAL_EXILE, NULL_MIRROR, RIFT_TURRET, ANNIHILATION_RAY, CONSTELLATION_BIND, POLARIS_BEACON, ASTRAL_SHIFT, STELLAR_AEGIS, ZODIAC_ALIGNMENT, RUNE_SILENCE, RUNE_WAYPOINT, RUNE_OVERCHARGE, RUNE_RESONANCE, GOLEM_BULWARK, GOLEM_OVERDRIVE, GOLEM_DETONATE, GOLEM_TITAN_PUNCH -> 1.40f;
+            case METEOR_CATACLYSM, SOLAR_CROWN, GLACIAL_RIFT, WINTERS_DOMAIN, SWARM_OF_LEECHES, GELATINOUS_TITAN, SINGULARITY_WELL, SKY_INVERSION, PYROCLASTIC_FALL, ASHEN_REBIRTH, STARRY_SLUMBER, SUPERCELL_TEMPEST, EARTHQUAKE_FAULT, MONOLITH_CATACLYSM, RIFT_STORM, REALITY_COLLAPSE, CELESTIAL_ORRERY, SUPERNOVA_CONSTELLATION, RUNE_SANCTUM, RUNE_WORD_OF_POWER, GOLEM_FACTORY, GOLEM_COLOSSUS, JUDGMENT_SPEARS, THUNDER_DRAGON_WRATH -> 1.85f;
+            case SUPERNOVA_RING, GLACIAL_BASTION, CRYO_TETHER, VISCOUS_EMBRACE, ADHESIVE_MIRE, ELASTIC_TRAMPOLINE, ORBITAL_TETHER, ZERO_G_SANCTUARY, GRAVITY_CRUSH, SATURN_RINGS, ASHEN_VEIL, SUFFOCATING_FOG, ASHEN_DECOY, LULLABY_DRIFT, THUNDERHEAD, SUNBREAK_BLESSING, CLOUD_ANVIL, STONE_AEGIS, EARTHEN_RAMPART, BURROW_SURGE, GAIA_HAMMER, DIMENSIONAL_EXILE, NULL_MIRROR, RIFT_TURRET, ANNIHILATION_RAY, CONSTELLATION_BIND, POLARIS_BEACON, ASTRAL_SHIFT, STELLAR_AEGIS, ZODIAC_ALIGNMENT, RUNE_SILENCE, RUNE_WAYPOINT, RUNE_OVERCHARGE, RUNE_RESONANCE, GOLEM_BULWARK, GOLEM_OVERDRIVE, GOLEM_DETONATE, GOLEM_TITAN_PUNCH, TESLA_PYLON, RAILGUN_SURGE, MAGNETIC_POLARITY, BALL_LIGHTNING -> 1.40f;
             default -> 1.0f;
         };
         int sigilType = switch (spell.getSchool()) {
@@ -77,6 +78,7 @@ public class SpellManager {
             case STARS -> VfxPayload.TYPE_CAST_SIGIL_STARS;
             case RUNES -> VfxPayload.TYPE_CAST_SIGIL_RUNES;
             case GOLEM -> VfxPayload.TYPE_CAST_SIGIL_GOLEM;
+            case LIGHTNING -> VfxPayload.TYPE_CAST_SIGIL_LIGHTNING;
             default -> VfxPayload.TYPE_CAST_SIGIL;
         };
         PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 80.0,
@@ -1174,6 +1176,98 @@ public class SpellManager {
                 PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y + 0.2, spot.z, 140.0,
                         new VfxPayload(VfxPayload.TYPE_GOLEM_STOMP, spot.x, spot.y + 0.2, spot.z, 0, 1, 0, 7.2f));
             }
+
+            // ==================== RARE LIGHTNING SCHOOL SPELLS (v0.19.0 — 8 ORIGINAL SKILLS!) ====================
+            case THUNDER_JAVELIN -> {
+                // 1. «Громовое Копьё»: 3D-копьё молнии (24 бл.), вонзается как Громоотвод на 4с!
+                level.playSound(null, player.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.75f, 1.65f);
+                level.playSound(null, player.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 1.15f, 1.25f);
+                Vec3 vel = look.scale(2.15);
+                scheduleTask(new ThunderJavelinTask(level, player.getUUID(), castOrigin, vel));
+                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_THUNDER_JAVELIN, castOrigin.x, castOrigin.y, castOrigin.z,
+                                vel.x, vel.y, vel.z, 1.0f));
+            }
+            case VOLT_STEP -> {
+                // 2. «Шаг Молнии»: мгновенный зигзаг-рывок молнией на 11 бл. + 2.5с электрическая стена-след!
+                Vec3 start = player.position();
+                Vec3 dest = findSafeBlinkTarget(level, player, 11.2);
+                LightningManager.grantVoltInvuln(player, 14);
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 50, 1, false, false));
+
+                player.teleportTo(dest.x, dest.y, dest.z);
+                player.fallDistance = 0.0f;
+                player.hurtMarked = true;
+
+                level.playSound(null, start.x, start.y + 1.0, start.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.85f, 1.55f);
+                level.playSound(null, dest.x, dest.y + 1.0, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.95f, 1.45f);
+
+                scheduleTask(new VoltStepWallTask(level, player.getUUID(), start.add(0, 0.9, 0), dest.add(0, 0.9, 0)));
+                PacketDistributor.sendToPlayersNear(level, null, start.x, start.y + 0.9, start.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_VOLT_STEP_TRAIL,
+                                start.x, start.y + 0.9, start.z,
+                                dest.x, dest.y + 0.9, dest.z, 52.0f));
+            }
+            case TESLA_PYLON -> {
+                // 3. «Катушка Теслы»: парящий 3D-пилон-резонатор (6.5с), связывается дугами с другими пилонами и заряженными врагами!
+                Vec3 spot = snapToSurface(level, raycastGround(level, player, 18.0));
+                level.playSound(null, spot.x, spot.y + 1.5, spot.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.05f, 1.55f);
+                level.playSound(null, spot.x, spot.y + 1.5, spot.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.70f, 1.45f);
+                TeslaPylonTask pylon = new TeslaPylonTask(level, player.getUUID(), spot);
+                ACTIVE_PYLONS.add(pylon);
+                scheduleTask(pylon);
+                PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y, spot.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_TESLA_PYLON, spot.x, spot.y, spot.z, 0, 130, 0, 1.0f));
+            }
+            case RAILGUN_SURGE -> {
+                // 4. «Рельсотрон»: 5 магнитных колец зарядки (0.4с) -> гиперзвуковой пробивающий 24-бл. луч молнии!
+                Vec3 start = eyePos.add(look.scale(1.35)).add(0, -0.10, 0);
+                Vec3 rawEnd = start.add(look.scale(24.0));
+                BlockHitResult bHit = level.clip(new ClipContext(eyePos, rawEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                Vec3 end = bHit.getType() != HitResult.Type.MISS ? bHit.getLocation() : rawEnd;
+
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2f, 1.75f);
+                scheduleTask(new RailgunSurgeTask(level, player.getUUID(), start, end));
+                PacketDistributor.sendToPlayersNear(level, null, start.x, start.y, start.z, 140.0,
+                        new VfxPayload(VfxPayload.TYPE_RAILGUN_SURGE, start.x, start.y, start.z, end.x, end.y, end.z, 1.0f));
+            }
+            case MAGNETIC_POLARITY -> {
+                // 5. «Магнитный Полюс»: разноимённые заряды (+) и (−) с огромной силой сталкивают врагов лбами!
+                Vec3 center = snapToSurface(level, raycastGround(level, player, 18.0));
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.4f, 1.45f);
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.9f, 1.35f);
+                scheduleTask(new MagneticPolarityTask(level, player.getUUID(), center));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_MAGNETIC_POLARITY, center.x, center.y, center.z, 0, 26, 0, 7.2f));
+            }
+            case BALL_LIGHTNING -> {
+                // 6. «Шаровая Молния»: плывущая нестабильная сфера (4.5с) — жжёт снаряды, бьёт дугами в 6.5 бл. и взрывается ЭМИ!
+                Vec3 vel = flatDirection(look).scale(0.18).add(0, Math.max(-0.08, Math.min(0.10, look.y * 0.14)), 0);
+                Vec3 start = castOrigin.add(look.scale(1.0));
+                level.playSound(null, start.x, start.y, start.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 1.65f);
+                scheduleTask(new BallLightningTask(level, player.getUUID(), start, vel));
+                PacketDistributor.sendToPlayersNear(level, null, start.x, start.y, start.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_BALL_LIGHTNING, start.x, start.y, start.z, vel.x, vel.y, vel.z, 90.0f));
+            }
+            case JUDGMENT_SPEARS -> {
+                // 7. «Суд Громовержца»: 7 гигантских Копий Молнии падают по очереди и замыкают единую цепь тока с общим взрывом!
+                Vec3 center = snapToSurface(level, raycastGround(level, player, 22.0));
+                level.playSound(null, center.x, center.y + 5.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.55f, 0.88f);
+                scheduleTask(new JudgmentSpearsTask(level, player.getUUID(), center));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 144.0,
+                        new VfxPayload(VfxPayload.TYPE_JUDGMENT_SPEARS, center.x, center.y, center.z, 0, 76, 0, 9.0f));
+            }
+            case THUNDER_DRAGON_WRATH -> {
+                // 8. Ульта «Гнев Грозового Дракона»: колоссальный 3D-Дракон из чистой молнии пикирует с неба в точку взгляда!
+                Vec3 target = snapToSurface(level, raycastGround(level, player, 26.0));
+                Vec3 flat = flatDirection(look);
+                level.playSound(null, target.x, target.y + 8.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.45f, 1.25f);
+                level.playSound(null, target.x, target.y + 8.0, target.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.85f, 0.72f);
+                scheduleTask(new ThunderDragonTask(level, player.getUUID(), target, flat));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y, target.z, 160.0,
+                        new VfxPayload(VfxPayload.TYPE_THUNDER_DRAGON, target.x, target.y, target.z,
+                                flat.x, 56, flat.z, 11.0f));
+            }
         }
     }
 
@@ -1508,6 +1602,28 @@ public class SpellManager {
         if (target.isAlive() && applyBrand) {
             RuneManager.applyBrand(level, target, 160);
         }
+    }
+
+    private static boolean dealLightningMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
+                                                    int addChargeStacks, boolean consumeCharges, String spellId, int extraComboXp) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
+        int consumed = consumeCharges ? LightningManager.consumeAllCharges(level, target) : 0;
+        float bonusMult = consumeCharges ? (1.0f + consumed * 0.32f) : 1.0f;
+        float dmg = baseAmount * mult * bonusMult;
+
+        boolean wasAlive = target.isAlive();
+        if (caster != null) {
+            target.hurt(level.damageSources().lightningBolt(), dmg);
+            WizardProgressionManager.grantCombatXp(caster, spellId, target, wasAlive && !target.isAlive(),
+                    extraComboXp + (consumed > 0 ? consumed * 2 : 0));
+        } else {
+            target.hurt(level.damageSources().lightningBolt(), dmg);
+        }
+        if (target.isAlive() && addChargeStacks > 0) {
+            return LightningManager.addStaticCharge(level, casterId, target, addChargeStacks, 120);
+        }
+        return false;
     }
 
     private static void dealGolemMagicDamage(ServerLevel level, UUID casterId, LivingEntity target, float baseAmount,
@@ -6182,6 +6298,532 @@ public class SpellManager {
                         new VfxPayload(VfxPayload.TYPE_GOLEM_BURST, spawn.x, spawn.y + 0.5, spawn.z, 0, 1, 0, 1.15f));
             }
             return age < DURATION;
+        }
+    }
+
+    // =========================================================================
+    // RARE LIGHTNING SCHOOL TASKS (v0.19.0 — 8 COMPLETELY ORIGINAL MECHANICS)
+    // =========================================================================
+
+    // 1. ГРОМОВОЕ КОПЬЁ (полёт 24 бл. -> вонзается как Громоотвод на 4с, разряжая ток в округу!)
+    private static class ThunderJavelinTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos;
+        private final Vec3 vel;
+        private boolean planted = false;
+        private Vec3 rodPos;
+        private int age = 0;
+        private int plantedAge = 0;
+
+        ThunderJavelinTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 vel) {
+            this.level = level;
+            this.casterId = casterId;
+            this.pos = origin;
+            this.vel = vel;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (!planted) {
+                Vec3 next = pos.add(vel);
+                List<LivingEntity> hits = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(0.85),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId));
+                if (!hits.isEmpty()) {
+                    LivingEntity target = hits.get(0);
+                    dealLightningMagicDamage(level, casterId, target, 8.2f, 2, false, "thunder_javelin", 2);
+                    plantRod(snapToSurface(level, target.position()));
+                    return true;
+                }
+                BlockHitResult bHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+                if (bHit.getType() != HitResult.Type.MISS) {
+                    plantRod(bHit.getLocation());
+                    return true;
+                }
+                pos = next;
+                if (age >= 12) {
+                    plantRod(snapToSurface(level, pos));
+                }
+                return true;
+            }
+
+            // Громоотвод воткнут (80 тиков = 4с): каждые 16 тиков бьёт током до 2 врагов в 5.5 бл.!
+            plantedAge++;
+            if (plantedAge % 16 == 4) {
+                Vec3 tip = rodPos.add(0, 2.2, 0);
+                List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class, new AABB(rodPos, rodPos).inflate(5.8, 4.0, 5.8),
+                                e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(rodPos) <= 5.8)
+                        .stream()
+                        .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(rodPos)))
+                        .limit(2)
+                        .toList();
+                for (LivingEntity e : nearby) {
+                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
+                    dealLightningMagicDamage(level, casterId, e, 3.8f, 1, false, "thunder_javelin", 1);
+                    level.playSound(null, ep.x, ep.y, ep.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7f, 1.75f);
+                    PacketDistributor.sendToPlayersNear(level, null, tip.x, tip.y, tip.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, tip.x, tip.y, tip.z, ep.x, ep.y, ep.z, 0.9f));
+                }
+            }
+            return plantedAge < 80;
+        }
+
+        private void plantRod(Vec3 loc) {
+            planted = true;
+            rodPos = loc;
+            level.playSound(null, loc.x, loc.y + 0.8, loc.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.75f, 1.55f);
+            PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y + 0.5, loc.z, 112.0,
+                    new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, loc.x, loc.y + 0.5, loc.z, 0, 1, 0, 1.35f));
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(loc, loc).inflate(3.2, 2.8, 3.2),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                dealLightningMagicDamage(level, casterId, e, 4.2f, 1, false, "thunder_javelin", 1);
+            }
+        }
+    }
+
+    // 2. ШАГ МОЛНИИ (мгновенный удар вдоль линии рывка + 2.5с живая стена молнии!)
+    private static class VoltStepWallTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 start, end;
+        private final Map<UUID, Integer> shockCd = new HashMap<>();
+        private int age = 0;
+
+        VoltStepWallTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 end) {
+            this.level = level;
+            this.casterId = casterId;
+            this.start = start;
+            this.end = end;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == 1 || age % 7 == 0) {
+                Vec3 seg = end.subtract(start);
+                double lenSq = Math.max(1e-4, seg.lengthSqr());
+                AABB box = new AABB(start, end).inflate(2.0);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    int readyAt = shockCd.getOrDefault(e.getUUID(), 0);
+                    if (age < readyAt) continue;
+                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                    double t = Math.max(0.0, Math.min(1.0, ep.subtract(start).dot(seg) / lenSq));
+                    if (ep.distanceTo(start.add(seg.scale(t))) <= 1.75) {
+                        shockCd.put(e.getUUID(), age + 18);
+                        dealLightningMagicDamage(level, casterId, e, age == 1 ? 7.8f : 4.2f, 1, false, "volt_step", age == 1 ? 2 : 1);
+                        if (age == 1) LightningManager.applyShockStun(level, e, 10);
+                    }
+                }
+            }
+            return age < 52;
+        }
+    }
+
+    // 3. КАТУШКА ТЕСЛЫ (парящий 3D-пилон 6.5с: дуги между 2 пилонами + токовые разряды по заряженным врагам в 9 бл.!)
+    private static class TeslaPylonTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 base;
+        private int age = 0;
+        private static final int DURATION = 130;
+
+        TeslaPylonTask(ServerLevel level, UUID casterId, Vec3 base) {
+            this.level = level;
+            this.casterId = casterId;
+            this.base = base;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 orb = base.add(0, 2.75, 0);
+
+            // 1. Высоковольтная лазерная дуга между парой пилонов (режет всех, кто проходит между ними!)
+            if (age % 6 == 2) {
+                for (TeslaPylonTask other : ACTIVE_PYLONS) {
+                    if (other == this || other.level != this.level || !other.casterId.equals(this.casterId)) continue;
+                    double dist = other.base.distanceTo(this.base);
+                    if (dist >= 1.5 && dist <= 13.5 && System.identityHashCode(this) < System.identityHashCode(other)) {
+                        Vec3 otherOrb = other.base.add(0, 2.75, 0);
+                        PacketDistributor.sendToPlayersNear(level, null, orb.x, orb.y, orb.z, 128.0,
+                                new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, orb.x, orb.y, orb.z, otherOrb.x, otherOrb.y, otherOrb.z, 1.35f));
+
+                        Vec3 seg = other.base.subtract(this.base);
+                        double lenSq = Math.max(1e-4, seg.lengthSqr());
+                        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(this.base, other.base).inflate(1.8, 3.6, 1.8),
+                                ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                            Vec3 ep = e.position();
+                            double t = Math.max(0.0, Math.min(1.0, ep.subtract(this.base).dot(seg) / lenSq));
+                            Vec3 closest = this.base.add(seg.scale(t));
+                            if (Math.hypot(ep.x - closest.x, ep.z - closest.z) <= 1.45 && Math.abs(ep.y - closest.y) <= 3.4) {
+                                dealLightningMagicDamage(level, casterId, e, 5.2f, 1, false, "tesla_pylon", 2);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Автоматические разряды по врагам в 9 бл. каждые 15 тиков (приоритет заряженным!)
+            if (age % 15 == 6) {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(base, base).inflate(9.0, 5.0, 9.0),
+                                e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(base) <= 9.2)
+                        .stream()
+                        .sorted(Comparator.comparingInt((LivingEntity e) -> -LightningManager.getChargeStacks(e))
+                                .thenComparingDouble(e -> e.distanceToSqr(base)))
+                        .limit(3)
+                        .toList();
+                for (LivingEntity t : targets) {
+                    Vec3 tp = t.position().add(0, t.getBbHeight() * 0.55, 0);
+                    dealLightningMagicDamage(level, casterId, t, 4.4f, 1, false, "tesla_pylon", 1);
+                    level.playSound(null, orb.x, orb.y, orb.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.65f, 1.85f);
+                    PacketDistributor.sendToPlayersNear(level, null, orb.x, orb.y, orb.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, orb.x, orb.y, orb.z, tp.x, tp.y, tp.z, 1.0f));
+                }
+            }
+
+            if (age >= DURATION) {
+                ACTIVE_PYLONS.remove(this);
+                level.playSound(null, orb.x, orb.y, orb.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.75f, 1.4f);
+                PacketDistributor.sendToPlayersNear(level, null, orb.x, orb.y, orb.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, orb.x, orb.y, orb.z, 0, 1, 0, 1.5f));
+                return false;
+            }
+            return true;
+        }
+    }
+
+    // 4. ЭЛЕКТРОМАГНИТНЫЙ РЕЛЬСОТРОН (8 тиков зарядки 5 колец -> гиперзвуковой пробивающий 24-бл. залп!)
+    private static class RailgunSurgeTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 start, end;
+        private int age = 0;
+
+        RailgunSurgeTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 end) {
+            this.level = level;
+            this.casterId = casterId;
+            this.start = start;
+            this.end = end;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == 8) {
+                level.playSound(null, start.x, start.y, start.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.65f, 1.15f);
+                level.playSound(null, start.x, start.y, start.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.15f, 1.55f);
+
+                Vec3 seg = end.subtract(start);
+                double lenSq = Math.max(1e-4, seg.lengthSqr());
+                Vec3 dir = seg.normalize();
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(2.4),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                    double t = Math.max(0.0, Math.min(1.0, ep.subtract(start).dot(seg) / lenSq));
+                    if (ep.distanceTo(start.add(seg.scale(t))) <= 1.95) {
+                        int hadStacks = LightningManager.getChargeStacks(e);
+                        dealLightningMagicDamage(level, casterId, e, 13.5f, 0, true, "railgun_surge", 4);
+                        e.setDeltaMovement(dir.x * 1.15, 0.36, dir.z * 1.15);
+                        e.hurtMarked = true;
+                        if (hadStacks > 0) {
+                            PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 112.0,
+                                    new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, ep.x, ep.y, ep.z, 1, 1, 0, 1.8f));
+                        }
+                    }
+                }
+                PacketDistributor.sendToPlayersNear(level, null, end.x, end.y, end.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, end.x, end.y, end.z, 1, 1, 0, 2.0f));
+                return false;
+            }
+            return age < 10;
+        }
+    }
+
+    // 5. МАГНИТНЫЙ ПОЛЮС (разноимённые заряды + и − притягивают врагов и с грохотом сталкивают лбами!)
+    private static class MagneticPolarityTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private final List<LivingEntity> victims = new ArrayList<>();
+        private int age = 0;
+
+        MagneticPolarityTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+            List<LivingEntity> found = level.getEntitiesOfClass(LivingEntity.class,
+                    new AABB(center, center).inflate(7.5, 4.5, 7.5),
+                    e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= 7.6);
+            found.sort(Comparator.comparingDouble(e -> e.distanceToSqr(center)));
+            for (int i = 0; i < Math.min(8, found.size()); i++) {
+                victims.add(found.get(i));
+            }
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (victims.isEmpty()) return false;
+
+            // Тики 1..11: парное магнитное притяжение (+ тянется к −) прямо к точке столкновения!
+            if (age <= 11) {
+                for (int i = 0; i < victims.size(); i++) {
+                    LivingEntity v = victims.get(i);
+                    if (!v.isAlive()) continue;
+                    Vec3 pullGoal = (victims.size() >= 2)
+                            ? victims.get(i % 2 == 0 ? Math.min(victims.size() - 1, i + 1) : i - 1).position()
+                            : center;
+                    Vec3 delta = pullGoal.subtract(v.position());
+                    double dist = delta.length();
+                    if (dist > 0.65) {
+                        double spd = Math.min(0.95, 0.30 + dist * 0.16);
+                        v.setDeltaMovement(delta.scale(spd / dist).add(0, 0.12, 0));
+                        v.hurtMarked = true;
+                    }
+                    if (age % 3 == 1 && i % 2 == 0 && i + 1 < victims.size() && victims.get(i + 1).isAlive()) {
+                        Vec3 a = v.position().add(0, v.getBbHeight() * 0.55, 0);
+                        Vec3 b = victims.get(i + 1).position().add(0, victims.get(i + 1).getBbHeight() * 0.55, 0);
+                        PacketDistributor.sendToPlayersNear(level, null, a.x, a.y, a.z, 112.0,
+                                new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, a.x, a.y, a.z, b.x, b.y, b.z, 1.1f));
+                    }
+                }
+            }
+
+            // Тик 12: МАГНИТНОЕ СТОЛКНОВЕНИЕ + электромагнитный взрыв и оглушение!
+            if (age == 12) {
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.25f, 1.25f);
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.05f, 1.35f);
+                boolean multi = victims.size() >= 2;
+                for (LivingEntity v : victims) {
+                    if (!v.isAlive()) continue;
+                    Vec3 vp = v.position().add(0, v.getBbHeight() * 0.55, 0);
+                    dealLightningMagicDamage(level, casterId, v, multi ? 11.5f : 8.5f, 2, false, "magnetic_polarity", multi ? 4 : 2);
+                    LightningManager.applyShockStun(level, v, 24);
+                    PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, vp.x, vp.y, vp.z, 1, 1, 0, 1.65f));
+                }
+                return false;
+            }
+            return age < 14;
+        }
+    }
+
+    // 6. ШАРОВАЯ МОЛНИЯ (плывущая нестабильная сфера 4.5с: жжёт снаряды, бьёт дугами в 6.5 бл. и детонирует ЭМИ!)
+    private static class BallLightningTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos;
+        private final Vec3 vel;
+        private int age = 0;
+        private static final int DURATION = 90;
+
+        BallLightningTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 vel) {
+            this.level = level;
+            this.casterId = casterId;
+            this.pos = start;
+            this.vel = vel;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 next = pos.add(vel);
+            BlockHitResult bHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (bHit.getType() == HitResult.Type.MISS) {
+                pos = next;
+            }
+
+            // 1. Испаряет все вражеские снаряды в радиусе 5.5 бл.!
+            AABB projBox = new AABB(pos, pos).inflate(5.5);
+            for (Projectile proj : level.getEntitiesOfClass(Projectile.class, projBox, Projectile::isAlive)) {
+                if (proj.getOwner() != null && proj.getOwner().getUUID().equals(casterId)) continue;
+                Vec3 pp = proj.position();
+                PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, pos.x, pos.y, pos.z, pp.x, pp.y, pp.z, 0.7f));
+                proj.discard();
+            }
+
+            // 2. Каждые 9 тиков беспрерывно бьёт ветвящимися дугами по всем врагам в 6.5 бл.!
+            if (age % 9 == 3 && age < DURATION - 3) {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(6.5, 4.5, 6.5),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(pos) <= 6.8);
+                int hitCount = 0;
+                for (LivingEntity e : targets) {
+                    if (hitCount++ >= 4) break;
+                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
+                    dealLightningMagicDamage(level, casterId, e, 4.2f, 1, false, "ball_lightning", 1);
+                    PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, 112.0,
+                            new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, pos.x, pos.y, pos.z, ep.x, ep.y, ep.z, 1.05f));
+                }
+                if (hitCount > 0) {
+                    level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.75f, 1.85f);
+                }
+            }
+
+            // 3. Финальная ЭМИ-детонация!
+            if (age >= DURATION) {
+                level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.55f, 1.05f);
+                level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.35f, 1.25f);
+                PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, pos.x, pos.y, pos.z, 1, 1, 0, 3.4f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(6.8, 4.5, 6.8),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(pos) <= 7.0)) {
+                    dealLightningMagicDamage(level, casterId, e, 13.0f, 0, true, "ball_lightning", 5);
+                    LightningManager.applyShockStun(level, e, 18);
+                }
+                return false;
+            }
+            return true;
+        }
+    }
+
+    // 7. СУД ГРОМОВЕРЖЦА (7 небесных копий молнии падают по очереди и замыкают цепь тока с общим взрывом!)
+    private static class JudgmentSpearsTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private final List<Vec3> plantedSpears = new ArrayList<>();
+        private int age = 0;
+        private int spearIdx = 0;
+        private static final int DETONATE_TICK = 64;
+
+        JudgmentSpearsTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Каждые 6 тиков с 12 по 48 тик падает 1 гигантское Копьё Молнии (всего 7!)
+            if (spearIdx < 7 && age >= 12 && (age - 12) % 6 == 0) {
+                spearIdx++;
+                List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(9.2, 5.0, 9.2),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= 9.2);
+                Vec3 impact;
+                if (!enemies.isEmpty()) {
+                    LivingEntity pick = enemies.get((spearIdx - 1) % enemies.size());
+                    impact = snapToSurface(level, pick.position());
+                } else {
+                    double a = spearIdx * (Math.PI * 2.0 / 7.0);
+                    double r = (spearIdx == 7) ? 0.0 : 5.2;
+                    impact = snapToSurface(level, center.add(Math.cos(a) * r, 0, Math.sin(a) * r));
+                }
+
+                // Соединяем новое копьё дугой с предыдущим!
+                if (!plantedSpears.isEmpty()) {
+                    Vec3 prev = plantedSpears.get(plantedSpears.size() - 1).add(0, 1.8, 0);
+                    Vec3 cur = impact.add(0, 1.8, 0);
+                    PacketDistributor.sendToPlayersNear(level, null, cur.x, cur.y, cur.z, 144.0,
+                            new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, prev.x, prev.y, prev.z, cur.x, cur.y, cur.z, 1.45f));
+                }
+                plantedSpears.add(impact);
+
+                level.playSound(null, impact.x, impact.y + 1.0, impact.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.15f, 1.15f + spearIdx * 0.06f);
+                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y, impact.z, 144.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, impact.x, impact.y + 13.0, impact.z, impact.x, impact.y + 0.3, impact.z, 1.75f));
+                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y + 0.4, impact.z, 144.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, impact.x, impact.y + 0.4, impact.z, 0, 1, 0, 1.85f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(3.2, 4.0, 3.2),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    dealLightningMagicDamage(level, casterId, e, 7.8f, 1, false, "judgment_spears", 2);
+                }
+            }
+
+            // Тик 64: ЗАМЫКАНИЕ ВСЕХ 7 КОПИЙ И МАССИВНЫЙ ФИНАЛЬНЫЙ ВЗРЫВ!
+            if (age == DETONATE_TICK) {
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.0f, 0.72f);
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.65f, 1.05f);
+                for (int i = 0; i < plantedSpears.size(); i++) {
+                    Vec3 a = plantedSpears.get(i).add(0, 1.8, 0);
+                    Vec3 b = plantedSpears.get((i + 1) % plantedSpears.size()).add(0, 1.8, 0);
+                    PacketDistributor.sendToPlayersNear(level, null, a.x, a.y, a.z, 144.0,
+                            new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM, a.x, a.y, a.z, b.x, b.y, b.z, 2.0f));
+                }
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.0, center.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, center.x, center.y + 1.0, center.z, 1, 1, 0, 4.2f));
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(9.5, 6.0, 9.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= 9.6)) {
+                    dealLightningMagicDamage(level, casterId, e, 16.5f, 0, true, "judgment_spears", 8);
+                    LightningManager.applyShockStun(level, e, 24);
+                }
+                return false;
+            }
+            return age < 76;
+        }
+    }
+
+    // 8. УЛЬТА «ГНЕВ ГРОЗОВОГО ДРАКОНА» (3D-Дракон из молнии пикирует с небес и врезается в землю катаклизмом 11 бл.!)
+    private static class ThunderDragonTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 target, flatDir;
+        private final Set<UUID> pathHit = new HashSet<>();
+        private int age = 0;
+        private static final int IMPACT_TICK = 34;
+
+        ThunderDragonTask(ServerLevel level, UUID casterId, Vec3 target, Vec3 flatDir) {
+            this.level = level;
+            this.casterId = casterId;
+            this.target = target;
+            this.flatDir = flatDir.normalize();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            // Тики 10..33: пикирующий Дракон сечёт током врагов на дуге своего пролёта!
+            if (age >= 10 && age < IMPACT_TICK && age % 3 == 0) {
+                float p = (age - 4) / (float) (IMPACT_TICK - 4);
+                Vec3 startSky = target.subtract(flatDir.scale(18.0)).add(0, 17.5, 0);
+                Vec3 headPos = startSky.lerp(target, p * p * 0.4 + p * 0.6)
+                        .add(0, Math.sin(p * Math.PI) * 3.5, 0);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(headPos, headPos).inflate(4.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (pathHit.add(e.getUUID())) {
+                        dealLightningMagicDamage(level, casterId, e, 10.5f, 2, false, "thunder_dragon_wrath", 4);
+                    }
+                }
+            }
+
+            // Тик 34: КОЛОССАЛЬНЫЙ УДАР ГРОЗОВОГО ДРАКОНА О ЗЕМЛЮ!
+            if (age == IMPACT_TICK) {
+                level.playSound(null, target.x, target.y + 1.5, target.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.0f, 0.55f);
+                level.playSound(null, target.x, target.y + 1.5, target.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.68f);
+                level.playSound(null, target.x, target.y + 1.5, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.35f, 0.85f);
+
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y + 1.0, target.z, 160.0,
+                        new VfxPayload(VfxPayload.TYPE_LIGHTNING_BURST, target.x, target.y + 1.0, target.z, 1, 1, 0, 5.2f));
+
+                // 6 расходящихся радиальных молний от кратера удара Дракона!
+                for (int k = 0; k < 6; k++) {
+                    double a = k * (Math.PI / 3.0) + 0.3;
+                    Vec3 rim = snapToSurface(level, target.add(Math.cos(a) * 10.2, 0, Math.sin(a) * 10.2));
+                    PacketDistributor.sendToPlayersNear(level, null, target.x, target.y + 1.0, target.z, 160.0,
+                            new VfxPayload(VfxPayload.TYPE_LIGHTNING_ARC_BEAM,
+                                    target.x, target.y + 1.4, target.z,
+                                    rim.x, rim.y + 0.5, rim.z, 1.9f));
+                }
+
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(11.0, 7.0, 11.0),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(target) <= 11.2)) {
+                    dealLightningMagicDamage(level, casterId, e, 24.5f, 0, true, "thunder_dragon_wrath", 12);
+                    LightningManager.applyShockStun(level, e, 30);
+                    Vec3 out = e.position().subtract(target);
+                    Vec3 h = new Vec3(out.x, 0, out.z);
+                    h = h.lengthSqr() < 1e-4 ? flatDir : h.normalize();
+                    e.setDeltaMovement(h.x * 1.45, 0.78, h.z * 1.45);
+                    e.hurtMarked = true;
+                }
+                return false;
+            }
+            return age < 56;
         }
     }
 }

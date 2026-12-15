@@ -2137,4 +2137,146 @@ public final class VfxMeshBuilder {
             drawStoneSlab(poseStack, shieldPos.add(fwd.scale(0.15 * sc)), fwd, up, 0.28f * sc, 0.52f * sc, 0.05f * sc, 0.16f, 0.92f, 1.00f, 1.0f);
         }
     }
+
+    // =========================================================================
+    // LIGHTNING SCHOOL 3D GEOMETRY (v0.19.0):
+    // 3D-КОПЬЁ МОЛНИИ, КАТУШКА ТЕСЛЫ И ПРОЦЕДУРНЫЙ 3D-ГРОЗОВОЙ ДРАКОН!
+    // =========================================================================
+
+    /**
+     * Острое гранёное 3D-Копьё Молнии с раздвоенными крыльями-электродами у острия.
+     */
+    public static void drawThunderJavelin(PoseStack poseStack, Vec3 center, Vec3 dir,
+                                          float length, float radius, float rollRad,
+                                          float r, float g, float b, float a) {
+        Vec3 fwd = dir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : dir.normalize();
+        Vec3 ref = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 uAxis = fwd.cross(ref).normalize();
+        Vec3 vAxis = fwd.cross(uAxis).normalize();
+
+        // Центральный стержень-копьё (используем гранёную геометрию копья)
+        drawIceLance(poseStack, center, fwd, length, radius, rollRad, r, g, b, a);
+
+        // Два заострённых электро-крыла гарды, выгнутых вперёд вдоль копья!
+        Vec3 guardBase = center.add(fwd.scale(length * 0.16));
+        Vec3 wingL = guardBase.add(uAxis.scale(radius * 3.8)).add(fwd.scale(length * 0.28));
+        Vec3 wingR = guardBase.subtract(uAxis.scale(radius * 3.8)).add(fwd.scale(length * 0.28));
+        drawBeam(poseStack, guardBase, wingL, radius * 0.45f, 0.78f, 0.62f, 1.00f, a);
+        drawBeam(poseStack, guardBase, wingR, radius * 0.45f, 0.78f, 0.62f, 1.00f, a);
+    }
+
+    /**
+     * Колоссальный процедурный 3D-Грозовой Дракон из чистой молнии для ульты «Гнев Грозового Дракона»!
+     * Состоит из извивающегося сегментированного 3D-тела (сужающаяся 6-гранная трубка-хребет),
+     * скульптурной рогатой головы-дракона, сияющих глаз, двух длинных молниеносных усов и спинных гребней!
+     */
+    public static void drawLightningDragon(PoseStack poseStack, List<Vec3> spine, Vec3 camPos,
+                                           float headRadius, float timeSec,
+                                           float r, float g, float b, float a) {
+        if (spine.size() < 4 || a <= 0.01f) return;
+
+        int n = spine.size();
+        int sides = 6;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        // 1. Сужающееся от мощной груди к острому хвосту 3D-тело дракона (spine[0] = хвост, spine[n-1] = голова!)
+        for (int i = 0; i < n - 1; i++) {
+            float f0 = (float) i / (n - 1);
+            float f1 = (float) (i + 1) / (n - 1);
+
+            Vec3 p0 = spine.get(i);
+            Vec3 p1 = spine.get(i + 1);
+            Vec3 tan0 = (i == 0 ? spine.get(1).subtract(p0) : spine.get(i + 1).subtract(spine.get(i - 1)));
+            Vec3 tan1 = (i + 1 == n - 1 ? p1.subtract(p0) : spine.get(i + 2).subtract(p0));
+            tan0 = tan0.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : tan0.normalize();
+            tan1 = tan1.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : tan1.normalize();
+
+            Vec3 ref0 = Math.abs(tan0.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            Vec3 rA0 = tan0.cross(ref0).normalize();
+            Vec3 rB0 = rA0.cross(tan0).normalize();
+
+            Vec3 ref1 = Math.abs(tan1.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            Vec3 rA1 = tan1.cross(ref1).normalize();
+            Vec3 rB1 = rA1.cross(tan1).normalize();
+
+            // Профиль тела дракона: острый хвост -> широкая грудь (f ~ 0.82) -> шея -> голова!
+            float rad0 = headRadius * (0.14f + 0.86f * (float) Math.sin(Math.pow(f0, 0.72) * Math.PI * 0.88));
+            float rad1 = headRadius * (0.14f + 0.86f * (float) Math.sin(Math.pow(f1, 0.72) * Math.PI * 0.88));
+
+            for (int j = 0; j < sides; j++) {
+                float u0 = (float) j / sides;
+                float u1 = (float) (j + 1) / sides;
+                double a0 = 2.0 * Math.PI * u0 + timeSec * 1.4;
+                double a1 = 2.0 * Math.PI * u1 + timeSec * 1.4;
+
+                Vec3 q00 = p0.add(rA0.scale(Math.cos(a0) * rad0)).add(rB0.scale(Math.sin(a0) * rad0));
+                Vec3 q10 = p0.add(rA0.scale(Math.cos(a1) * rad0)).add(rB0.scale(Math.sin(a1) * rad0));
+                Vec3 q11 = p1.add(rA1.scale(Math.cos(a1) * rad1)).add(rB1.scale(Math.sin(a1) * rad1));
+                Vec3 q01 = p1.add(rA1.scale(Math.cos(a0) * rad1)).add(rB1.scale(Math.sin(a0) * rad1));
+
+                bb.addVertex(mat, (float) q00.x, (float) q00.y, (float) q00.z).setUv(u0, f0 * 4.0f).setColor(r, g, b, a * (0.35f + 0.65f * f0));
+                bb.addVertex(mat, (float) q10.x, (float) q10.y, (float) q10.z).setUv(u1, f0 * 4.0f).setColor(r, g, b, a * (0.35f + 0.65f * f0));
+                bb.addVertex(mat, (float) q11.x, (float) q11.y, (float) q11.z).setUv(u1, f1 * 4.0f).setColor(r, g, b, a * (0.35f + 0.65f * f1));
+                bb.addVertex(mat, (float) q01.x, (float) q01.y, (float) q01.z).setUv(u0, f1 * 4.0f).setColor(r, g, b, a * (0.35f + 0.65f * f1));
+            }
+        }
+        flush(bb);
+
+        // 2. Скульптурная Рогатая Голова Грозового Дракона + длинные искрящиеся рога и усы!
+        Vec3 headPos = spine.get(n - 1);
+        Vec3 neckPos = spine.get(n - 2);
+        Vec3 fwd = headPos.subtract(neckPos);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0, -1, 0) : fwd.normalize();
+        Vec3 ref = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(ref).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        // Вытянутая заострённая морда + нижняя пасть дракона
+        drawIceLance(poseStack, headPos.add(fwd.scale(headRadius * 0.85)), fwd,
+                headRadius * 2.8f, headRadius * 0.82f, 0.4f, 0.82f, 0.96f, 1.00f, a);
+        drawIceLance(poseStack, headPos.add(fwd.scale(headRadius * 0.55)).subtract(up.scale(headRadius * 0.48)),
+                fwd.subtract(up.scale(0.24)).normalize(),
+                headRadius * 2.1f, headRadius * 0.52f, 0.0f, 0.42f, 0.86f, 1.00f, a * 0.92f);
+
+        // Два огромных ветвящихся рога дракона назад и вверх!
+        Vec3 hornDirL = fwd.scale(-0.75).add(up.scale(0.62)).add(right.scale(-0.46)).normalize();
+        Vec3 hornDirR = fwd.scale(-0.75).add(up.scale(0.62)).add(right.scale(0.46)).normalize();
+        drawIceLance(poseStack, headPos.add(up.scale(headRadius * 0.55)).add(right.scale(-headRadius * 0.45)),
+                hornDirL, headRadius * 3.1f, headRadius * 0.28f, 0.2f, 0.86f, 0.72f, 1.00f, a);
+        drawIceLance(poseStack, headPos.add(up.scale(headRadius * 0.55)).add(right.scale(headRadius * 0.45)),
+                hornDirR, headRadius * 3.1f, headRadius * 0.28f, -0.2f, 0.86f, 0.72f, 1.00f, a);
+
+        // Длинные вьющиеся электрические усы-молнии, развевающиеся от морды!
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 wStart = headPos.add(fwd.scale(headRadius * 1.15)).add(right.scale(sgn * headRadius * 0.55));
+            Vec3 wEnd = headPos.subtract(fwd.scale(headRadius * 3.4)).add(right.scale(sgn * headRadius * 2.8))
+                    .add(up.scale(Math.sin(timeSec * 12.0 + sgn) * headRadius * 0.8));
+            drawLightningBolt(poseStack, wStart, wEnd, camPos, headRadius * 0.18f, 6, (long) (timeSec * 18) + sgn * 17L,
+                    0.50f, 0.94f, 1.00f, a * 0.95f);
+        }
+
+        // 3. Два гигантских разрядных крыла-дуги на груди дракона + спинные электрические гребни!
+        int chestIdx = Math.max(1, (int) (n * 0.72));
+        Vec3 chestPos = spine.get(chestIdx);
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            double flap = Math.sin(timeSec * 11.0) * headRadius * 1.1;
+            Vec3 wingTip = chestPos
+                    .add(right.scale(sgn * headRadius * 4.8))
+                    .add(up.scale(headRadius * 1.5 + flap))
+                    .subtract(fwd.scale(headRadius * 1.8));
+            Vec3 wingMid = chestPos
+                    .add(right.scale(sgn * headRadius * 2.5))
+                    .add(up.scale(headRadius * 1.2 + flap * 0.5))
+                    .subtract(fwd.scale(headRadius * 0.4));
+            drawLightningBolt(poseStack, chestPos, wingMid, camPos, headRadius * 0.34f, 5, (long) (timeSec * 20) + sgn * 31L,
+                    0.34f, 0.88f, 1.00f, a * 0.96f);
+            drawLightningBolt(poseStack, wingMid, wingTip, camPos, headRadius * 0.24f, 5, (long) (timeSec * 20) + sgn * 53L,
+                    0.82f, 0.68f, 1.00f, a * 0.92f);
+            // Вторая нижняя дуга пера крыла
+            Vec3 featherEnd = chestPos.add(right.scale(sgn * headRadius * 3.5)).subtract(fwd.scale(headRadius * 3.2)).add(up.scale(flap * 0.6));
+            drawLightningBolt(poseStack, wingMid, featherEnd, camPos, headRadius * 0.16f, 4, (long) (timeSec * 22) + sgn * 71L,
+                    0.55f, 0.95f, 1.00f, a * 0.82f);
+        }
+    }
 }

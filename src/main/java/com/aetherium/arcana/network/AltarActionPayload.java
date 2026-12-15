@@ -59,6 +59,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case STARS -> VfxPayload.TYPE_ALTAR_RITUAL_STARS;
             case RUNES -> VfxPayload.TYPE_ALTAR_RITUAL_RUNES;
             case GOLEM -> VfxPayload.TYPE_ALTAR_RITUAL_GOLEM;
+            case LIGHTNING -> VfxPayload.TYPE_ALTAR_RITUAL_LIGHTNING;
             default -> VfxPayload.TYPE_ALTAR_RITUAL;
         };
     }
@@ -75,6 +76,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case STARS -> ChatFormatting.YELLOW;
             case RUNES -> ChatFormatting.GREEN;
             case GOLEM -> ChatFormatting.GOLD;
+            case LIGHTNING -> ChatFormatting.AQUA;
             default -> ChatFormatting.YELLOW;
         };
     }
@@ -168,6 +170,9 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     } else if (rolled == MagicSchool.SLIME) {
                         level.playSound(null, msg.pos, SoundEvents.SLIME_SQUISH, SoundSource.BLOCKS, 1.2f, 1.0f);
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 0.9f, 1.35f);
+                    } else if (rolled == MagicSchool.LIGHTNING) {
+                        level.playSound(null, msg.pos, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.BLOCKS, 0.9f, 1.35f);
+                        level.playSound(null, msg.pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.2f, 1.65f);
                     } else if (rolled == MagicSchool.CLOUD) {
                         level.playSound(null, msg.pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.1f, 1.35f);
                         level.playSound(null, msg.pos, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.BLOCKS, 0.65f, 1.45f);
@@ -246,6 +251,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         case STARS -> VfxPayload.TYPE_STAR_BURST;
                         case RUNES -> VfxPayload.TYPE_RUNE_BURST;
                         case GOLEM -> VfxPayload.TYPE_GOLEM_BURST;
+                        case LIGHTNING -> VfxPayload.TYPE_LIGHTNING_BURST;
                         default -> VfxPayload.TYPE_ALTAR_RITUAL;
                     };
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,

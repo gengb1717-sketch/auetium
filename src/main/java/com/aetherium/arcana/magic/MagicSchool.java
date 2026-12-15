@@ -28,6 +28,9 @@ public enum MagicSchool {
     CLOUD("cloud", "Школа Облаков", RarityTier.RARE, 9, true, false, "",
             0xBCE4FF, 0.74f, 0.90f, 1.00f),
 
+    LIGHTNING("lightning", "Школа Молний", RarityTier.RARE, 9, true, false, "",
+            0x38D4FF, 0.22f, 0.83f, 1.00f),
+
     SLIME("slime", "Школа Слизи", RarityTier.EPIC, 7, true, false, "",
             0x39E66B, 0.22f, 0.94f, 0.42f),
 

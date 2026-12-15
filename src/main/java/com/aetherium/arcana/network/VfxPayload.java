@@ -194,6 +194,20 @@ public record VfxPayload(
     public static final int TYPE_ICE_HALBERD_SWEEP = 151;
     public static final int TYPE_ICE_BARRAGE_PORTALS = 152;
 
+    // Lightning School VFX (v0.19.0)
+    public static final int TYPE_CAST_SIGIL_LIGHTNING = 153;
+    public static final int TYPE_ALTAR_RITUAL_LIGHTNING = 154;
+    public static final int TYPE_LIGHTNING_BURST = 155;
+    public static final int TYPE_LIGHTNING_ARC_BEAM = 156;
+    public static final int TYPE_THUNDER_JAVELIN = 157;
+    public static final int TYPE_VOLT_STEP_TRAIL = 158;
+    public static final int TYPE_TESLA_PYLON = 159;
+    public static final int TYPE_RAILGUN_SURGE = 160;
+    public static final int TYPE_MAGNETIC_POLARITY = 161;
+    public static final int TYPE_BALL_LIGHTNING = 162;
+    public static final int TYPE_JUDGMENT_SPEARS = 163;
+    public static final int TYPE_THUNDER_DRAGON = 164;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {
