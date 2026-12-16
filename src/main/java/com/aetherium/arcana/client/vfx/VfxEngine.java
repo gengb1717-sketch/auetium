@@ -191,7 +191,8 @@ public class VfxEngine {
             case VfxPayload.TYPE_THUNDERHEAD_STORM -> EFFECTS.add(new ThunderheadStormEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_MEGA_LIGHTNING_STRIKE -> EFFECTS.add(new MegaLightningStrikeEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_LULLABY_MIST_BANK -> EFFECTS.add(new LullabyMistBankEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
-            case VfxPayload.TYPE_SOLAR_DEITY_BEAM -> EFFECTS.add(new SolarDeityBeamEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_SOLAR_DEITY_BEAM -> EFFECTS.add(new SolarDeityBeamEffect((int) p.dx(), pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_SOLAR_DEITY_BEAM_UPDATE -> updateSolarDeityBeam((int) p.dx(), pos);
             case VfxPayload.TYPE_CLOUD_GATE_FIST -> EFFECTS.add(new CloudGateFistEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_SOLAR_APOCALYPSE -> EFFECTS.add(new SolarApocalypseEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_DESCENDING_SKY_BOLT -> EFFECTS.add(new DescendingSkyBoltEffect(pos, dir, (int) p.scale()));
@@ -11031,48 +11032,165 @@ public class VfxEngine {
         }
     }
 
-    // 7. «ЛУЧ БОГА СОЛНЦА» — раздвигающиеся золотые облака в небе + колоссальный Солнечный Столп!
-    private static class SolarDeityBeamEffect implements VfxEffect {
-        final Vec3 ground; final int maxAge; final float radius; int age = 0;
-
-        SolarDeityBeamEffect(Vec3 ground, int duration, float radius) {
-            this.ground = ground; this.maxAge = Math.max(6, duration); this.radius = radius;
-            for (int i = 0; i < 10; i++) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * radius;
-                spawnEmber(ground.add(Math.cos(a) * r, 0.25, Math.sin(a) * r),
-                        new Vec3(0, 0.16 + RNG.nextDouble() * 0.14, 0), 0.13f, 16, 1.00f, 0.92f, 0.46f);
+    private static void updateSolarDeityBeam(int beamId, Vec3 newTarget) {
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof SolarDeityBeamEffect sb && sb.beamId == beamId) {
+                sb.updateTarget(newTarget);
+                return;
             }
         }
+    }
 
-        @Override public boolean tick() { return ++age < maxAge; }
+    // 7. «ЛУЧ БОГА СОЛНЦА» (v0.35.1: ОДИН НЕПРЕРЫВНЫЙ ПЛАВНО СКОЛЬЗЯЩИЙ 28-МЕТРОВЫЙ 9-БЛ. СОЛНЕЧНЫЙ СТОЛП!)
+    private static class SolarDeityBeamEffect implements VfxEffect {
+        final int beamId;
+        final int maxAge;
+        final float radius;
+        Vec3 prevPos, curPos, targetPos;
+        final List<Vec3> scorchedTrail = new ArrayList<>();
+        int age = 0;
+
+        SolarDeityBeamEffect(int beamId, Vec3 startGround, int duration, float radius) {
+            this.beamId = beamId;
+            this.maxAge = Math.max(24, duration);
+            this.radius = radius;
+            this.prevPos = startGround;
+            this.curPos = startGround;
+            this.targetPos = startGround;
+            scorchedTrail.add(startGround.add(0, 0.14, 0));
+        }
+
+        void updateTarget(Vec3 newTarget) {
+            this.targetPos = newTarget;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = curPos;
+            // Шёлковая клиентская интерполяция движения луча к новой цели (0 рывков и телепортов!)
+            curPos = curPos.lerp(targetPos, 0.36);
+
+            // Записываем выжженный солнечный след на земле во время скольжения луча!
+            if (age >= 7 && age < maxAge - 10 && age % 2 == 0) {
+                scorchedTrail.add(curPos.add(0, 0.14, 0));
+                if (scorchedTrail.size() > 14) scorchedTrail.remove(0);
+            }
+
+            // Богатые восходящие солнечные искры и жар вокруг основания + вдоль выжженного следа!
+            if (age < maxAge - 8) {
+                int cnt = age >= 8 ? 5 : 2;
+                for (int i = 0; i < cnt; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0;
+                    double r = Math.sqrt(RNG.nextDouble()) * radius * 1.15;
+                    boolean whiteHot = (i == 0);
+                    spawnEmber(curPos.add(Math.cos(a) * r, 0.20 + RNG.nextDouble() * 0.6, Math.sin(a) * r),
+                            new Vec3(Math.cos(a) * 0.06, 0.24 + RNG.nextDouble() * 0.28, Math.sin(a) * 0.06),
+                            whiteHot ? 0.18f : 0.14f, 18 + RNG.nextInt(10),
+                            1.00f, whiteHot ? 0.98f : 0.84f, whiteHot ? 0.82f : 0.28f);
+                }
+            }
+            return age < maxAge;
+        }
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float t = (age + partialTick) / maxAge;
-            float env = Math.max(0f, Math.min(1f, Math.min(t * 4.0f, (1f - t) * 2.5f)));
-            Vec3 skyTop = ground.add(0, 14.5, 0);
+            Vec3 g = prevPos.lerp(curPos, partialTick);
+            float cur = age + partialTick;
 
-            // Внешний и внутренний сияющий Солнечный Луч!
-            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
-            VfxMeshBuilder.drawSunbeamCone(poseStack, skyTop, ground.add(0, -0.1, 0),
-                    radius * 0.42f, radius * 1.05f, timeSec * 1.8f, 1.00f, 0.86f, 0.34f, 0.78f * env);
-            VfxMeshBuilder.drawSunbeamCone(poseStack, skyTop, ground.add(0, -0.1, 0),
-                    radius * 0.20f, radius * 0.50f, -timeSec * 2.8f, 1.00f, 0.99f, 0.88f, 0.92f * env);
-            VfxMeshBuilder.endAdditive();
+            // 3-фазная непрерывная анимация (раскрытие небес -> взрывное расширение луча -> плавное угасание!)
+            float skyOpen = Math.min(1f, cur / 8.0f);
+            float skyEase = 1f - (1f - skyOpen) * (1f - skyOpen);
+            float fadeOut = cur > (maxAge - 12f) ? Math.max(0f, 1f - (cur - (maxAge - 12f)) / 12.0f) : 1.0f;
+            float fadeEase = fadeOut * fadeOut * (3f - 2f * fadeOut);
 
-            // Кольцо золотых раздвигающихся облаков вокруг истока луча в небе!
+            float beamWidth;
+            if (cur < 6.5f) {
+                // Тонкий прицельный луч-предвестник перед основным залпом!
+                beamWidth = 0.12f + 0.14f * (cur / 6.5f);
+            } else if (cur < 11.5f) {
+                // Взрывное расширение до исполинского 9-блокового столпа!
+                float p = (cur - 6.5f) / 5.0f;
+                beamWidth = 0.26f + 0.74f * (1f - (1f - p) * (1f - p));
+            } else {
+                // Живая пульсация солнечной мощи во время ведения луча!
+                beamWidth = (1.0f + 0.055f * (float) Math.sin(timeSec * 14.0f)) * fadeEase;
+            }
+
+            float skyEnv = skyEase * fadeEase;
+            Vec3 skyTop = g.add(0, 28.0, 0);
+
+            // 1. РАЗДВИНУТЫЕ НЕБЕСА: КОЛЬЦО ИЗ 8 ГИГАНТСКИХ ЗОЛОТИСТЫХ ОБЛАКОВ ВЫСОКО НАД ГОЛОВОЙ (+28 БЛ.)!
             VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
-            for (int k = 0; k < 4; k++) {
-                double a = timeSec * 0.9 + k * (Math.PI * 0.5);
-                Vec3 cp = skyTop.add(Math.cos(a) * (radius * 1.25), -0.6, Math.sin(a) * (radius * 1.25));
-                VfxMeshBuilder.drawCloudPuff(poseStack, cp, 1.65f * env, 0.85f * env, 1.65f * env,
-                        timeSec, k * 1.9f, 1.00f, 0.92f, 0.62f, 0.85f * env);
+            for (int k = 0; k < 8; k++) {
+                double a = timeSec * 0.28 + k * (Math.PI * 0.25);
+                double ringR = radius * (1.25 + 0.65 * skyEase);
+                Vec3 cp = skyTop.add(Math.cos(a) * ringR, -0.4 + Math.sin(timeSec * 1.4 + k) * 0.35, Math.sin(a) * ringR);
+                VfxMeshBuilder.drawCloudPuff(poseStack, cp, 3.2f * skyEnv, 1.55f * skyEnv, 3.2f * skyEnv,
+                        timeSec * 0.7f, k * 2.3f, 1.00f, 0.92f, 0.64f, 0.90f * fadeEase);
             }
             VfxMeshBuilder.endAdditive();
 
+            // 2. ПЫЛАЮЩЕЕ 3D-СОЛНЦЕ И АСТРОЛЯБИЯ В ЦЕНТРЕ РАЗДВИНУТЫХ ОБЛАКОВ!
+            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, skyTop, 2.75f * skyEnv, 12, 16, timeSec * 2.2f,
+                    1.00f, 0.86f, 0.32f, 0.92f * fadeEase);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, skyTop, 1.65f * skyEnv, 10, 14, -timeSec * 3.0f,
+                    1.00f, 0.99f, 0.90f, 0.98f * fadeEase);
+            VfxMeshBuilder.drawArmillarySphere(poseStack, skyTop, 4.4f * skyEnv, timeSec * 1.25f,
+                    1.00f, 0.90f, 0.44f, 0.82f * fadeEase);
+
+            // 3. КОЛОССАЛЬНЫЙ 4-СЛОЙНЫЙ 28-МЕТРОВЫЙ СОЛНЕЧНЫЙ ЛУЧ (ШИРИНА ~9 БЛОКОВ)!
+            float bw = Math.max(0.02f, beamWidth);
+            // Слой А: широчайшая внешняя янтарно-золотая световая оболочка
+            VfxMeshBuilder.drawSunbeamCone(poseStack, skyTop, g.add(0, -0.2, 0),
+                    radius * 0.68f * bw, radius * 1.18f * bw, timeSec * 1.4f, 1.00f, 0.78f, 0.24f, 0.56f * fadeEase);
+            // Слой Б: мощный контр-вращающийся золотисто-солнечный столб плазмы
+            VfxMeshBuilder.drawSunbeamCone(poseStack, skyTop, g.add(0, -0.2, 0),
+                    radius * 0.44f * bw, radius * 0.74f * bw, -timeSec * 2.4f, 1.00f, 0.90f, 0.42f, 0.80f * fadeEase);
+            // Слой В: ослепительное бело-золотое лазерное ядро в самом центре!
+            VfxMeshBuilder.drawSunbeamCone(poseStack, skyTop, g.add(0, -0.2, 0),
+                    radius * 0.20f * bw, radius * 0.34f * bw, timeSec * 3.8f, 1.00f, 0.99f, 0.92f, 0.96f * fadeEase);
+
+            // Слой Г: 3 спиральные ленты солнечного пламени, обвивающие столб от Солнца до самой земли!
+            if (beamWidth > 0.35f) {
+                for (int s = 0; s < 3; s++) {
+                    List<Vec3> spiral = new ArrayList<>(20);
+                    double basePh = timeSec * 3.4 + s * (Math.PI * 2.0 / 3.0);
+                    for (int i = 0; i <= 18; i++) {
+                        float f = i / 18.0f;
+                        double a = basePh + f * Math.PI * 4.0;
+                        double rad = radius * (0.58 + 0.48 * f) * bw;
+                        spiral.add(g.add(Math.cos(a) * rad, (1.0 - f) * 27.5, Math.sin(a) * rad));
+                    }
+                    VfxMeshBuilder.drawRibbon(poseStack, spiral, camPos, 0.48f * bw,
+                            1.00f, s == 0 ? 0.96f : 0.86f, s == 0 ? 0.72f : 0.34f, 0.82f * fadeEase);
+                }
+            }
+
+            // 4. РАСКАЛЁННОЕ ЯДРО УДАРА НА ЗЕМЛЕ + ВЫЖЖЕННЫЙ СОЛНЕЧНЫЙ СЛЕД ЗА ЛУЧОМ!
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, g.add(0, 0.35, 0), radius * 0.42f * bw, 8, 12, timeSec * 4.5f,
+                    1.00f, 0.96f, 0.76f, 0.92f * fadeEase);
+            if (scorchedTrail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, scorchedTrail, camPos, radius * 0.45f * fadeEase,
+                        1.00f, 0.82f, 0.30f, 0.72f * fadeEase);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 5. ДВОЙНЫЕ НЕБЕСНЫЕ РУНИЧЕСКИЕ КОЛЬЦА НА ЗЕМЛЕ И В НЕБЕ + ПУЛЬСИРУЮЩАЯ ВОЛНА ЖАРА!
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, ground.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * 1.15f, timeSec * 2.2f, 1.00f, 0.88f, 0.40f, 0.88f * env);
+            VfxMeshBuilder.drawMagicRing(poseStack, skyTop.add(0, -0.5, 0), new Vec3(0, 1, 0),
+                    radius * 1.55f * skyEnv, -timeSec * 0.9f, 1.00f, 0.90f, 0.44f, 0.75f * fadeEase);
+            VfxMeshBuilder.drawMagicRing(poseStack, g.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    radius * 1.28f * Math.max(0.35f, bw), timeSec * 1.9f, 1.00f, 0.86f, 0.36f, 0.92f * fadeEase);
+            VfxMeshBuilder.drawMagicRing(poseStack, g.add(0, 0.14, 0), new Vec3(0, 1, 0),
+                    radius * 0.82f * Math.max(0.25f, bw), -timeSec * 3.1f, 1.00f, 0.98f, 0.82f, 0.88f * fadeEase);
+            // Периодически расходящаяся волна солнечного жара по земле (каждые 10 тиков!)
+            if (cur >= 8f) {
+                float waveP = ((cur - 8f) % 10f) / 10f;
+                VfxMeshBuilder.drawMagicRing(poseStack, g.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                        radius * (0.65f + waveP * 1.25f), timeSec * 2.5f, 1.00f, 0.92f, 0.48f, (1f - waveP) * 0.72f * fadeEase);
+            }
             VfxMeshBuilder.endAdditive();
         }
     }

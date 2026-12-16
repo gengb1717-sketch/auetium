@@ -62,6 +62,7 @@ public class SpellManager {
     private static int nextRuneVfxId = 1;
     private static int nextIllusionVfxId = 1;
     private static int nextVoodooGroupId = 1;
+    private static int nextSolarBeamId = 1;
     private static final List<TeslaPylonTask> ACTIVE_PYLONS = new ArrayList<>();
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
@@ -1704,10 +1705,15 @@ public class SpellManager {
                         new VfxPayload(VfxPayload.TYPE_LULLABY_MIST_BANK, start.x, start.y, start.z, flat.x, 130, flat.z, 6.5f));
             }
             case AWAKENED_SOLAR_BEAM -> {
-                // 6. «Луч Бога Солнца»: 3с колоссального солнечного столпа с небес, следующего за вашим прицелом (24 бл.)!
-                Vec3 firstAim = snapToSurface(level, raycastGround(level, player, 24.0));
-                level.playSound(null, firstAim.x, firstAim.y + 6.0, firstAim.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.55f, 1.35f);
-                scheduleTask(new AwakenedSolarBeamTask(level, player.getUUID()));
+                // 6. «Луч Бога Солнца» (v0.35.1): единый непрерывный 3.8с исполинский 9-бл. Солнечный Луч, плавно скользящий за прицелом!
+                Vec3 firstAim = snapToSurface(level, raycastGround(level, player, 28.0));
+                int beamId = nextSolarBeamId++;
+                level.playSound(null, firstAim.x, firstAim.y + 8.0, firstAim.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.75f, 1.20f);
+                level.playSound(null, firstAim.x, firstAim.y + 12.0, firstAim.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.15f, 1.15f);
+                PacketDistributor.sendToPlayersNear(level, null, firstAim.x, firstAim.y + 6.0, firstAim.z, 200.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_DEITY_BEAM, firstAim.x, firstAim.y, firstAim.z,
+                                beamId, 76, 0, 4.5f));
+                scheduleTask(new AwakenedSolarBeamTask(level, player.getUUID(), beamId, firstAim));
             }
             case AWAKENED_TEMPEST_FURY -> {
                 // 7. «Шквал Тысячи Кулаков»: 6 небесных врат над зоной 9 бл. -> 18 гигантских облачных кулаков с молниями!
@@ -8253,15 +8259,21 @@ public class SpellManager {
         }
     }
 
-    // 6. ЛУЧ БОГА СОЛНЦА (3с: колоссальный солнечный луч с небес следует за вашим прицелом 24 бл., жжёт врагов и хилит союзников!)
+    // 6. ЛУЧ БОГА СОЛНЦА (v0.35.1: ОДИН непрерывный исполинский 9-бл. луч 3.8с — плавно скользит за прицелом без рывков и телепортов!)
     private static class AwakenedSolarBeamTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
+        private final int beamId;
+        private Vec3 currentPos;
         private int age = 0;
-        private static final int DURATION = 60;
+        private static final int DURATION = 76;
+        private static final double RADIUS = 4.55;
 
-        AwakenedSolarBeamTask(ServerLevel level, UUID casterId) {
-            this.level = level; this.casterId = casterId;
+        AwakenedSolarBeamTask(ServerLevel level, UUID casterId, int beamId, Vec3 startPos) {
+            this.level = level;
+            this.casterId = casterId;
+            this.beamId = beamId;
+            this.currentPos = startPos;
         }
 
         @Override
@@ -8270,30 +8282,62 @@ public class SpellManager {
             ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
             if (caster == null || !caster.isAlive() || caster.isRemoved() || caster.serverLevel() != level) return false;
 
-            Vec3 target = snapToSurface(level, raycastGround(level, caster, 24.0));
-
-            // Отправляем обновление 3D Солнечного Луча каждые 5 тиков для плавного следования за прицелом!
-            if (age == 1 || age % 5 == 0) {
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y + 4.0, target.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_SOLAR_DEITY_BEAM, target.x, target.y, target.z, 0, 9, 0, 2.85f));
+            // Плавно ведём точку удара луча к текущему прицелу (макс. скорость скольжения 1.35 бл./тик — НИКАКИХ телепортов!)
+            Vec3 desired = snapToSurface(level, raycastGround(level, caster, 28.0));
+            Vec3 diff = desired.subtract(currentPos);
+            double horizDist = Math.hypot(diff.x, diff.z);
+            if (horizDist > 0.04) {
+                double step = Math.min(horizDist, Math.max(0.22, horizDist * 0.24));
+                step = Math.min(step, 1.35);
+                double nx = currentPos.x + (diff.x / horizDist) * step;
+                double nz = currentPos.z + (diff.z / horizDist) * step;
+                double ny = currentPos.y + (desired.y - currentPos.y) * 0.30;
+                currentPos = new Vec3(nx, ny, nz);
+            } else {
+                currentPos = currentPos.lerp(desired, 0.35);
             }
 
-            if (age % 6 == 1) {
+            // Каждые 2 тика шлём лёгкий пакет обновления координат в УЖЕ существующий клиентский эффект (0 перезапусков анимации!)
+            if (age % 2 == 0) {
+                PacketDistributor.sendToPlayersNear(level, null, currentPos.x, currentPos.y + 6.0, currentPos.z, 200.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_DEITY_BEAM_UPDATE,
+                                currentPos.x, currentPos.y, currentPos.z, beamId, 0, 0, 0f));
+            }
+
+            // Тик 8: кульминация раскрытия луча — гром и солнечная ударная волна!
+            if (age == 8) {
+                level.playSound(null, currentPos.x, currentPos.y + 2.0, currentPos.z,
+                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.45f, 0.72f);
+                level.playSound(null, currentPos.x, currentPos.y + 2.0, currentPos.z,
+                        SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.45f, 0.75f);
+            }
+
+            // Основная активная фаза луча (тики 8..68): выжигание врагов + мощный хил союзников!
+            if (age >= 8 && age <= DURATION - 8 && age % 5 == 3) {
                 float mult = WizardProgressionManager.getEffectiveDamageMultiplier(caster);
-                level.playSound(null, target.x, target.y + 1.5, target.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 0.70f, 1.35f);
+                level.playSound(null, currentPos.x, currentPos.y + 1.5, currentPos.z,
+                        SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 0.85f, 1.15f);
+
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(target, target).inflate(3.2, 8.0, 3.2),
-                        ent -> ent.isAlive() && Math.hypot(ent.getX() - target.x, ent.getZ() - target.z) <= 3.25)) {
+                        new AABB(currentPos, currentPos).inflate(RADIUS, 12.0, RADIUS),
+                        ent -> ent.isAlive() && Math.hypot(ent.getX() - currentPos.x, ent.getZ() - currentPos.z) <= RADIUS)) {
                     if (e.getUUID().equals(casterId) || e instanceof ServerPlayer) {
-                        e.heal(2.6f);
-                        e.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 40, 1, false, false));
-                        CloudManager.applySunBlessing(level, e, 40);
+                        e.heal(3.0f);
+                        e.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 45, 1, false, false));
+                        CloudManager.applySunBlessing(level, e, 45);
                     } else {
                         boolean wasAlive = e.isAlive();
                         boolean sleeping = CloudManager.isSleeping(e);
-                        e.hurt(level.damageSources().magic(), (sleeping ? 8.2f : 5.5f) * mult);
-                        e.igniteForSeconds(3.0f);
-                        e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 36, 0, false, false));
+                        e.hurt(level.damageSources().magic(), (sleeping ? 10.2f : 6.8f) * mult);
+                        e.igniteForSeconds(3.5f);
+                        e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0, false, false));
+                        if (age == 8) {
+                            Vec3 out = e.position().subtract(currentPos);
+                            Vec3 h = new Vec3(out.x, 0, out.z);
+                            h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+                            e.setDeltaMovement(h.x * 0.45, 0.35, h.z * 0.45);
+                            e.hurtMarked = true;
+                        }
                         WizardProgressionManager.grantCombatXp(caster, "awakened_solar_beam", e, wasAlive && !e.isAlive(), 1);
                     }
                 }
