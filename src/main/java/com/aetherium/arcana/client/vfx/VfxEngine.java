@@ -9773,15 +9773,17 @@ public class VfxEngine {
                 right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
                 Vec3 up = right.cross(fwd).normalize();
 
-                float sz = 0.42f * fade;
-                Vec3 a1 = markPos.add(right.scale(-sz)).add(up.scale(sz));
-                Vec3 a2 = markPos.add(right.scale(sz)).add(up.scale(-sz));
-                Vec3 b1 = markPos.add(right.scale(-sz)).add(up.scale(-sz));
-                Vec3 b2 = markPos.add(right.scale(sz)).add(up.scale(sz));
+                float sz = 0.36f * fade;
+                Vec3 top = markPos.add(up.scale(sz * 1.35f));
+                Vec3 bot = markPos.subtract(up.scale(sz * 1.35f));
+                Vec3 lft = markPos.subtract(right.scale(sz * 0.85f));
+                Vec3 rgt = markPos.add(right.scale(sz * 0.85f));
 
                 VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-                VfxMeshBuilder.drawBeam(poseStack, a1, a2, 0.055f * fade, 0.88f, 0.93f, 1.00f, 0.96f * fade);
-                VfxMeshBuilder.drawBeam(poseStack, b1, b2, 0.055f * fade, 0.88f, 0.93f, 1.00f, 0.96f * fade);
+                VfxMeshBuilder.drawBeam(poseStack, top, rgt, 0.036f * fade, 0.90f, 0.95f, 1.00f, 0.96f * fade);
+                VfxMeshBuilder.drawBeam(poseStack, rgt, bot, 0.036f * fade, 0.90f, 0.95f, 1.00f, 0.96f * fade);
+                VfxMeshBuilder.drawBeam(poseStack, bot, lft, 0.036f * fade, 0.90f, 0.95f, 1.00f, 0.96f * fade);
+                VfxMeshBuilder.drawBeam(poseStack, lft, top, 0.036f * fade, 0.90f, 0.95f, 1.00f, 0.96f * fade);
                 VfxMeshBuilder.endAdditive();
             }
         }

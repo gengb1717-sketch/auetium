@@ -11,11 +11,8 @@ import net.minecraft.world.item.TooltipFlag;
 import java.util.List;
 
 /**
- * Универсальный класс для 4 уникальных 3D магических комплектов (v0.28.0):
- * - ASHEN_LICH (Владыка Пепла): Некромант / Смерть (рогатая корона, рёбра, 3 рваных шлейфа)
- * - SOLAR_SERAPH (Солнечный Серафим): Боевой Маг Света (вращающийся нимб, 3D-крылья света)
- * - ASTRAL_ORACLE (Астральный Звездочёт): Чистый Кастер (кольцо Сатурна, 3D-астролябия, кимоно)
- * - GLACIAL_KNIGHT (Ледниковый Рыцарь): Крио-Танк (ледяной визор, меховой воротник, 3 парящих клинка)
+ * 4 уникальных 2-частных 3D-комплекта магической одежды (Голова + Мантия/Плащ, v0.29.0):
+ * Совместимы с «Сапогами Небесного Зефира»!
  */
 public class MagicalSetArmorItem extends ArmorItem {
 
@@ -39,47 +36,47 @@ public class MagicalSetArmorItem extends ArmorItem {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        Type t = this.getType();
+        boolean isHead = (this.getType() == Type.HELMET);
         switch (setKind) {
             case ASHEN_LICH -> {
-                tooltip.add(Component.literal("✦ Комплект «Владыка Пепла» [3D Броня]").withStyle(ChatFormatting.GRAY));
-                switch (t) {
-                    case HELMET -> tooltip.add(Component.literal(" • +30 Маны • -6% КД • +5% урон магии").withStyle(ChatFormatting.AQUA));
-                    case CHESTPLATE -> tooltip.add(Component.literal(" • +40 Маны • +15% реген • +8% урон магии").withStyle(ChatFormatting.AQUA));
-                    case LEGGINGS -> tooltip.add(Component.literal(" • +20 Маны • +10% реген • -5% КД").withStyle(ChatFormatting.AQUA));
-                    default -> tooltip.add(Component.literal(" • +15 Маны • -4% КД • +4% урон магии").withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.literal("✦ Одеяние Владыки Пепла [3D Сет 2/2]").withStyle(ChatFormatting.GRAY));
+                if (isHead) {
+                    tooltip.add(Component.literal(" • +40 к макс. Мане • +20% реген • -10% КД").withStyle(ChatFormatting.AQUA));
+                } else {
+                    tooltip.add(Component.literal(" • +65 к макс. Мане • +25% реген • +18% урон магии • -10% расход").withStyle(ChatFormatting.AQUA));
                 }
-                tooltip.add(Component.literal("Полный сет (4/4): 8% магический вампиризм + иммунитет к Иссушению").withStyle(ChatFormatting.GOLD));
+                tooltip.add(Component.literal("Комплект (2/2): 10% магический вампиризм, +10% урона и иммунитет к Иссушению")
+                        .withStyle(ChatFormatting.GOLD));
             }
             case SOLAR_SERAPH -> {
-                tooltip.add(Component.literal("✦ Комплект «Солнечный Серафим» [3D Крылья & Нимб]").withStyle(ChatFormatting.YELLOW));
-                switch (t) {
-                    case HELMET -> tooltip.add(Component.literal(" • +25 Маны • +15% реген • -5% КД").withStyle(ChatFormatting.AQUA));
-                    case CHESTPLATE -> tooltip.add(Component.literal(" • +35 Маны • +15% реген • +10% урон магии").withStyle(ChatFormatting.AQUA));
-                    case LEGGINGS -> tooltip.add(Component.literal(" • +20 Маны • +10% реген • +5% урон магии").withStyle(ChatFormatting.AQUA));
-                    default -> tooltip.add(Component.literal(" • +10 Маны • +5% реген • мягкое приземление").withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.literal("✦ Одеяние Солнечного Серафима [3D Крылья & Нимб]").withStyle(ChatFormatting.YELLOW));
+                if (isHead) {
+                    tooltip.add(Component.literal(" • +35 к макс. Мане • +25% реген • -10% КД").withStyle(ChatFormatting.AQUA));
+                } else {
+                    tooltip.add(Component.literal(" • +55 к макс. Мане • +30% реген • +18% урон магии").withStyle(ChatFormatting.AQUA));
                 }
-                tooltip.add(Component.literal("Полный сет (4/4): Парение на [Shift] в воздухе + щит Поглощения каждые 14с").withStyle(ChatFormatting.GOLD));
+                tooltip.add(Component.literal("Комплект (2/2): Парение на [Shift] в воздухе, 0 урона от падения и щит каждые 14с")
+                        .withStyle(ChatFormatting.GOLD));
             }
             case ASTRAL_ORACLE -> {
-                tooltip.add(Component.literal("✦ Комплект «Астральный Звездочёт» [3D Астролябия]").withStyle(ChatFormatting.LIGHT_PURPLE));
-                switch (t) {
-                    case HELMET -> tooltip.add(Component.literal(" • +40 Маны • +15% реген • -6% расход Маны").withStyle(ChatFormatting.AQUA));
-                    case CHESTPLATE -> tooltip.add(Component.literal(" • +50 Маны • +20% реген • -8% расход • -8% КД").withStyle(ChatFormatting.AQUA));
-                    case LEGGINGS -> tooltip.add(Component.literal(" • +35 Маны • +12% реген • -5% КД").withStyle(ChatFormatting.AQUA));
-                    default -> tooltip.add(Component.literal(" • +20 Маны • +8% реген • -5% КД").withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.literal("✦ Одеяние Звёздного Оракула [3D Сет 2/2]").withStyle(ChatFormatting.LIGHT_PURPLE));
+                if (isHead) {
+                    tooltip.add(Component.literal(" • +55 к макс. Мане • +25% реген • -10% расход Маны").withStyle(ChatFormatting.AQUA));
+                } else {
+                    tooltip.add(Component.literal(" • +85 к макс. Мане • +35% реген • -14% расход • -12% КД").withStyle(ChatFormatting.AQUA));
                 }
-                tooltip.add(Component.literal("Полный сет (4/4): Скорость I + 18% шанс вернуть 40% потраченной Маны!").withStyle(ChatFormatting.GOLD));
+                tooltip.add(Component.literal("Комплект (2/2): Скорость I, ещё -8% КД и 22% шанс вернуть 40% потраченной Маны!")
+                        .withStyle(ChatFormatting.GOLD));
             }
             case GLACIAL_KNIGHT -> {
-                tooltip.add(Component.literal("✦ Комплект «Ледниковый Рыцарь» [3D Крио-Броня]").withStyle(ChatFormatting.AQUA));
-                switch (t) {
-                    case HELMET -> tooltip.add(Component.literal(" • +20 Маны • +4% урон магии • защита от холода").withStyle(ChatFormatting.AQUA));
-                    case CHESTPLATE -> tooltip.add(Component.literal(" • +30 Маны • +8% урон магии • -6% получаемого урона").withStyle(ChatFormatting.AQUA));
-                    case LEGGINGS -> tooltip.add(Component.literal(" • +15 Маны • +3% урон магии • -5% получаемого урона").withStyle(ChatFormatting.AQUA));
-                    default -> tooltip.add(Component.literal(" • +15 Маны • -4% получаемого урона").withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.literal("✦ Одеяние Ледникового Архимага [3D Сет 2/2]").withStyle(ChatFormatting.AQUA));
+                if (isHead) {
+                    tooltip.add(Component.literal(" • +35 к макс. Мане • +15% реген • -8% КД • +6% урона").withStyle(ChatFormatting.AQUA));
+                } else {
+                    tooltip.add(Component.literal(" • +50 к макс. Мане • +20% реген • +12% урона • -12% входящего урона").withStyle(ChatFormatting.AQUA));
                 }
-                tooltip.add(Component.literal("Полный сет (4/4): Иммунитет к холоду/замедлению + заморозка атакующих (1.8с)!").withStyle(ChatFormatting.GOLD));
+                tooltip.add(Component.literal("Комплект (2/2): Иммунитет к холоду/замедлению и заморозка атакующих (2с)!")
+                        .withStyle(ChatFormatting.GOLD));
             }
         }
     }

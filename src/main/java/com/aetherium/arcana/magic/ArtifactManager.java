@@ -330,8 +330,6 @@ public class ArtifactManager {
             if (ArcaneEquipmentHelper.hasZephyrBoots(sp) || ArcaneEquipmentHelper.hasFullSolarSeraphSet(sp)) {
                 event.setDamageMultiplier(0.0f);
                 event.setDistance(0.0f);
-            } else if (sp.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(ModItems.SERAPH_SABATONS.get())) {
-                event.setDamageMultiplier(event.getDamageMultiplier() * 0.50f);
             }
         }
     }
@@ -349,7 +347,7 @@ public class ArtifactManager {
                     && !attacker.getUUID().equals(sp.getUUID())
                     && !GLACIAL_COUNTER_ICD.containsKey(sp.getUUID())) {
                 GLACIAL_COUNTER_ICD.put(sp.getUUID(), 100);
-                FreezeManager.freezeEntity(sp.serverLevel(), attacker, 36);
+                FreezeManager.freezeEntity(sp.serverLevel(), attacker, 40);
                 attacker.hurt(sp.serverLevel().damageSources().freeze(), 4.5f);
             }
         }
@@ -363,7 +361,7 @@ public class ArtifactManager {
                 && !event.getEntity().getUUID().equals(sp.getUUID())) {
             float stealRate = 0.0f;
             if (ArcaneEquipmentHelper.hasCrimsonAmulet(sp)) stealRate += 0.10f;
-            if (ArcaneEquipmentHelper.hasFullAshenLichSet(sp)) stealRate += 0.08f;
+            if (ArcaneEquipmentHelper.hasFullAshenLichSet(sp)) stealRate += 0.10f;
             if (stealRate > 0.0f) {
                 String msgId = event.getSource().getMsgId();
                 boolean isMagic = msgId.contains("magic") || msgId.contains("freeze") || msgId.contains("lightning");

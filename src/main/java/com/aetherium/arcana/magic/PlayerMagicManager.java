@@ -71,7 +71,7 @@ public class PlayerMagicManager {
         int effectiveCd = ArcaneEquipmentHelper.getEffectiveCooldownTicks(player, spell);
         if (!player.isCreative()) {
             float paid = effectiveCost;
-        if (ArcaneEquipmentHelper.hasFullAstralOracleSet(player) && player.getRandom().nextFloat() < 0.18f) {
+        if (ArcaneEquipmentHelper.hasFullAstralOracleSet(player) && player.getRandom().nextFloat() < 0.22f) {
             paid = effectiveCost * 0.60f;
         }
         st.mana = Math.max(0.0f, st.mana - paid);

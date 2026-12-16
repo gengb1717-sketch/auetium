@@ -138,9 +138,9 @@ public class DeathManager {
         servant.moveTo(pos.x, pos.y + 0.05, pos.z, yaw, 0.0f);
         servant.initServant(ownerId, variant, durationTicks);
         String name = switch (variant) {
-            case UndeadServantEntity.VARIANT_JUGGERNAUT -> "Костяной Крушитель";
-            case UndeadServantEntity.VARIANT_ARCHER -> "Пепельный Стрелок";
-            default -> "Костяной Воин";
+            case UndeadServantEntity.VARIANT_JUGGERNAUT -> "Страж Пепла";
+            case UndeadServantEntity.VARIANT_ARCHER -> "Пепельный Жрец";
+            default -> "Теневой Рыцарь";
         };
         servant.setCustomName(Component.literal(name).withStyle(ChatFormatting.GRAY));
         servant.setCustomNameVisible(false);

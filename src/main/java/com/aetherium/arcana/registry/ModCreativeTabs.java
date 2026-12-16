@@ -34,20 +34,12 @@ public class ModCreativeTabs {
                         output.accept(ModItems.SEALING_DIAMOND.get());
                         output.accept(ModItems.ASHEN_CROWN.get());
                         output.accept(ModItems.ASHEN_SHROUD.get());
-                        output.accept(ModItems.ASHEN_TASSETS.get());
-                        output.accept(ModItems.ASHEN_GREAVES.get());
                         output.accept(ModItems.SERAPH_HALO.get());
                         output.accept(ModItems.SERAPH_CUIRASS.get());
-                        output.accept(ModItems.SERAPH_FAULDS.get());
-                        output.accept(ModItems.SERAPH_SABATONS.get());
                         output.accept(ModItems.ASTRAL_DIADEM.get());
                         output.accept(ModItems.ASTRAL_MANTLE.get());
-                        output.accept(ModItems.ASTRAL_HAKAMA.get());
-                        output.accept(ModItems.ASTRAL_SLIPPERS.get());
                         output.accept(ModItems.GLACIAL_VISOR.get());
                         output.accept(ModItems.GLACIAL_PLATE.get());
-                        output.accept(ModItems.GLACIAL_CUISSES.get());
-                        output.accept(ModItems.GLACIAL_GREAVES.get());
                     })
                     .build());
 

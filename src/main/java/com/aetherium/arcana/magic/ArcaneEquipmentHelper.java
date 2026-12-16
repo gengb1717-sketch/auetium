@@ -8,10 +8,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Центральный расчёт бонусов всей экипировки и 3D-комплектов брони Aetherium Arcana (v0.28.0):
- * - Шляпа Волшебника & Плащ Архимага (базовый сет мага)
- * - 4 уникальных 3D-комплекта по 4 предмета (Владыка Пепла, Солнечный Серафим, Астральный Звездочёт, Ледниковый Рыцарь)
- * - 8 артефактов Арканной Кузни
+ * Центральный расчёт бонусов всей экипировки Aetherium Arcana (v0.29.0):
+ * - Базовый сет: Шляпа Волшебника + Плащ Архимага (2/2)
+ * - 4 новых 3D-сета по 2 предмета (Голова + Мантия/Плащ, полностью совместимы с Сапогами Зефира!):
+ *   1. Владыка Пепла (2/2)
+ *   2. Солнечный Серафим (2/2)
+ *   3. Звёздный Оракул (2/2)
+ *   4. Ледниковый Архимаг (2/2)
  */
 public final class ArcaneEquipmentHelper {
 
@@ -45,32 +48,28 @@ public final class ArcaneEquipmentHelper {
         return hasWizardHat(player) && hasArchmageCloak(player);
     }
 
-    public static int countSetPieces(Player player, MagicalSetArmorItem.ArmorSetKind kind) {
-        if (player == null) return 0;
-        int cnt = 0;
-        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            ItemStack st = player.getItemBySlot(slot);
-            if (st.getItem() instanceof MagicalSetArmorItem msa && msa.getSetKind() == kind) {
-                cnt++;
-            }
-        }
-        return cnt;
+    public static boolean hasFullRobeSet(Player player, MagicalSetArmorItem.ArmorSetKind kind) {
+        if (player == null) return false;
+        ItemStack head = player.getItemBySlot(EquipmentSlot.HEAD);
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        return head.getItem() instanceof MagicalSetArmorItem h && h.getSetKind() == kind
+                && chest.getItem() instanceof MagicalSetArmorItem c && c.getSetKind() == kind;
     }
 
     public static boolean hasFullAshenLichSet(Player player) {
-        return countSetPieces(player, MagicalSetArmorItem.ArmorSetKind.ASHEN_LICH) >= 4;
+        return hasFullRobeSet(player, MagicalSetArmorItem.ArmorSetKind.ASHEN_LICH);
     }
 
     public static boolean hasFullSolarSeraphSet(Player player) {
-        return countSetPieces(player, MagicalSetArmorItem.ArmorSetKind.SOLAR_SERAPH) >= 4;
+        return hasFullRobeSet(player, MagicalSetArmorItem.ArmorSetKind.SOLAR_SERAPH);
     }
 
     public static boolean hasFullAstralOracleSet(Player player) {
-        return countSetPieces(player, MagicalSetArmorItem.ArmorSetKind.ASTRAL_ORACLE) >= 4;
+        return hasFullRobeSet(player, MagicalSetArmorItem.ArmorSetKind.ASTRAL_ORACLE);
     }
 
     public static boolean hasFullGlacialKnightSet(Player player) {
-        return countSetPieces(player, MagicalSetArmorItem.ArmorSetKind.GLACIAL_KNIGHT) >= 4;
+        return hasFullRobeSet(player, MagicalSetArmorItem.ArmorSetKind.GLACIAL_KNIGHT);
     }
 
     public static boolean hasInHands(Player player, Item item) {
@@ -111,11 +110,7 @@ public final class ArcaneEquipmentHelper {
 
     public static float getGlacialDamageReduction(Player player) {
         if (player == null) return 0.0f;
-        float red = 0.0f;
-        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get())) red += 0.06f;
-        if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.GLACIAL_CUISSES.get())) red += 0.05f;
-        if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.GLACIAL_GREAVES.get())) red += 0.04f;
-        return red;
+        return player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get()) ? 0.12f : 0.0f;
     }
 
     public static float getBonusMaxMana(Player player) {
@@ -126,29 +121,17 @@ public final class ArcaneEquipmentHelper {
         if (hasZephyrBoots(player)) bonus += 15.0f;
         if (hasRingOfAether(player)) bonus += 40.0f;
 
-        // 1. Владыка Пепла (всего +105)
-        if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASHEN_CROWN.get())) bonus += 30.0f;
-        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get())) bonus += 40.0f;
-        if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.ASHEN_TASSETS.get())) bonus += 20.0f;
-        if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.ASHEN_GREAVES.get())) bonus += 15.0f;
+        if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASHEN_CROWN.get())) bonus += 40.0f;
+        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get())) bonus += 65.0f;
 
-        // 2. Солнечный Серафим (всего +90)
-        if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SERAPH_HALO.get())) bonus += 25.0f;
-        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SERAPH_CUIRASS.get())) bonus += 35.0f;
-        if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SERAPH_FAULDS.get())) bonus += 20.0f;
-        if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.SERAPH_SABATONS.get())) bonus += 10.0f;
+        if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SERAPH_HALO.get())) bonus += 35.0f;
+        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SERAPH_CUIRASS.get())) bonus += 55.0f;
 
-        // 3. Астральный Звездочёт (всего +145)
-        if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASTRAL_DIADEM.get())) bonus += 40.0f;
-        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get())) bonus += 50.0f;
-        if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.ASTRAL_HAKAMA.get())) bonus += 35.0f;
-        if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.ASTRAL_SLIPPERS.get())) bonus += 20.0f;
+        if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASTRAL_DIADEM.get())) bonus += 55.0f;
+        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get())) bonus += 85.0f;
 
-        // 4. Ледниковый Рыцарь (всего +80)
-        if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.GLACIAL_VISOR.get())) bonus += 20.0f;
-        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get())) bonus += 30.0f;
-        if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.GLACIAL_CUISSES.get())) bonus += 15.0f;
-        if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.GLACIAL_GREAVES.get())) bonus += 15.0f;
+        if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.GLACIAL_VISOR.get())) bonus += 35.0f;
+        if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get())) bonus += 50.0f;
 
         return bonus;
     }
@@ -165,18 +148,17 @@ public final class ArcaneEquipmentHelper {
             if (hasRingOfAether(player)) mult += 0.25f;
             if (hasPrismaticStaff(player)) mult += 0.15f;
 
-            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get())) mult += 0.15f;
-            if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.ASHEN_TASSETS.get())) mult += 0.10f;
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASHEN_CROWN.get())) mult += 0.20f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get())) mult += 0.25f;
 
-            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SERAPH_HALO.get())) mult += 0.15f;
-            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SERAPH_CUIRASS.get())) mult += 0.15f;
-            if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SERAPH_FAULDS.get())) mult += 0.10f;
-            if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.SERAPH_SABATONS.get())) mult += 0.05f;
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SERAPH_HALO.get())) mult += 0.25f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SERAPH_CUIRASS.get())) mult += 0.30f;
 
-            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASTRAL_DIADEM.get())) mult += 0.15f;
-            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get())) mult += 0.20f;
-            if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.ASTRAL_HAKAMA.get())) mult += 0.12f;
-            if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.ASTRAL_SLIPPERS.get())) mult += 0.08f;
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASTRAL_DIADEM.get())) mult += 0.25f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get())) mult += 0.35f;
+
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.GLACIAL_VISOR.get())) mult += 0.15f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get())) mult += 0.20f;
 
             if (RuneManager.isOvercharged(player.getUUID())) mult *= 2.2f;
         }
@@ -190,18 +172,13 @@ public final class ArcaneEquipmentHelper {
             if (hasFullArchmageSet(player)) mult += SET_EXTRA_DAMAGE;
             if (hasPrismaticStaff(player)) mult += 0.18f;
 
-            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASHEN_CROWN.get())) mult += 0.05f;
-            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get())) mult += 0.08f;
-            if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.ASHEN_GREAVES.get())) mult += 0.04f;
-            if (hasFullAshenLichSet(player)) mult += 0.05f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get())) mult += 0.18f;
+            if (hasFullAshenLichSet(player)) mult += 0.10f;
 
-            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SERAPH_CUIRASS.get())) mult += 0.10f;
-            if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SERAPH_FAULDS.get())) mult += 0.05f;
-            if (hasFullSolarSeraphSet(player)) mult += 0.05f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SERAPH_CUIRASS.get())) mult += 0.18f;
 
-            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.GLACIAL_VISOR.get())) mult += 0.04f;
-            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get())) mult += 0.08f;
-            if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.GLACIAL_CUISSES.get())) mult += 0.03f;
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.GLACIAL_VISOR.get())) mult += 0.06f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get())) mult += 0.12f;
 
             if (ArtifactManager.hasAetherSurgeBuff(player.getUUID())) mult += 0.20f;
             if (RuneManager.isOvercharged(player.getUUID())) mult += 0.35f;
@@ -215,9 +192,9 @@ public final class ArcaneEquipmentHelper {
         if (player != null) {
             if (hasArchmageCloak(player)) mult -= CLOAK_MANA_COST_REDUCTION;
             if (hasRingOfAether(player)) mult -= 0.10f;
-            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASTRAL_DIADEM.get())) mult -= 0.06f;
-            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get())) mult -= 0.08f;
-            if (hasFullAstralOracleSet(player)) mult -= 0.08f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get())) mult -= 0.10f;
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASTRAL_DIADEM.get())) mult -= 0.10f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get())) mult -= 0.14f;
         }
         return Math.max(1, Math.round(spell.getManaCost() * Math.max(0.50f, mult)));
     }
@@ -228,16 +205,11 @@ public final class ArcaneEquipmentHelper {
         if (player != null) {
             if (hasWizardHat(player)) mult -= HAT_CDR_BONUS;
             if (hasFullArchmageSet(player)) mult -= SET_EXTRA_CDR;
-
-            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASHEN_CROWN.get())) mult -= 0.06f;
-            if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.ASHEN_TASSETS.get())) mult -= 0.05f;
-            if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.ASHEN_GREAVES.get())) mult -= 0.04f;
-
-            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SERAPH_HALO.get())) mult -= 0.05f;
-
-            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get())) mult -= 0.08f;
-            if (player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.ASTRAL_HAKAMA.get())) mult -= 0.05f;
-            if (player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.ASTRAL_SLIPPERS.get())) mult -= 0.05f;
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASHEN_CROWN.get())) mult -= 0.10f;
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SERAPH_HALO.get())) mult -= 0.10f;
+            if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get())) mult -= 0.12f;
+            if (hasFullAstralOracleSet(player)) mult -= 0.08f;
+            if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.GLACIAL_VISOR.get())) mult -= 0.08f;
         }
         return Math.max(6, Math.round(spell.getCooldownTicks() * Math.max(0.45f, mult)));
     }

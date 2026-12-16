@@ -104,7 +104,7 @@ public class ClientModEvents {
                 model.animateFor(livingEntity, equipmentSlot);
                 return model;
             }
-        }, ModItems.ASHEN_CROWN.get(), ModItems.ASHEN_SHROUD.get(), ModItems.ASHEN_TASSETS.get(), ModItems.ASHEN_GREAVES.get());
+        }, ModItems.ASHEN_CROWN.get(), ModItems.ASHEN_SHROUD.get());
 
         event.registerItem(new IClientItemExtensions() {
             private SolarSeraphArmorModel<?> model;
@@ -117,7 +117,7 @@ public class ClientModEvents {
                 model.animateFor(livingEntity, equipmentSlot);
                 return model;
             }
-        }, ModItems.SERAPH_HALO.get(), ModItems.SERAPH_CUIRASS.get(), ModItems.SERAPH_FAULDS.get(), ModItems.SERAPH_SABATONS.get());
+        }, ModItems.SERAPH_HALO.get(), ModItems.SERAPH_CUIRASS.get());
 
         event.registerItem(new IClientItemExtensions() {
             private AstralOracleArmorModel<?> model;
@@ -130,7 +130,7 @@ public class ClientModEvents {
                 model.animateFor(livingEntity, equipmentSlot);
                 return model;
             }
-        }, ModItems.ASTRAL_DIADEM.get(), ModItems.ASTRAL_MANTLE.get(), ModItems.ASTRAL_HAKAMA.get(), ModItems.ASTRAL_SLIPPERS.get());
+        }, ModItems.ASTRAL_DIADEM.get(), ModItems.ASTRAL_MANTLE.get());
 
         event.registerItem(new IClientItemExtensions() {
             private GlacialKnightArmorModel<?> model;
@@ -143,7 +143,7 @@ public class ClientModEvents {
                 model.animateFor(livingEntity, equipmentSlot);
                 return model;
             }
-        }, ModItems.GLACIAL_VISOR.get(), ModItems.GLACIAL_PLATE.get(), ModItems.GLACIAL_CUISSES.get(), ModItems.GLACIAL_GREAVES.get());
+        }, ModItems.GLACIAL_VISOR.get(), ModItems.GLACIAL_PLATE.get());
     }
 
     @SubscribeEvent
