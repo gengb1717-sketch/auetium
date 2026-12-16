@@ -4,7 +4,9 @@ import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.network.CloudStatusSyncPayload;
 import com.aetherium.arcana.network.VfxPayload;
 import com.aetherium.arcana.registry.ModBlocks;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -40,6 +42,8 @@ public class CloudManager {
     private static final Map<UUID, SunEntry> SUN_BLESSED = new ConcurrentHashMap<>();
     private static final Map<UUID, CloudFormEntry> CLOUD_FORM = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> FALL_PROTECT = new ConcurrentHashMap<>();
+    private static final Map<UUID, CatchableBoltEntry> CATCHABLE_BOLTS = new ConcurrentHashMap<>();
+    private static final Map<UUID, HeldLightningEntry> HELD_LIGHTNING = new ConcurrentHashMap<>();
     private static final List<WalkableCloudIsland> CLOUD_ISLANDS = new ArrayList<>();
 
     private static class SleepEntry {
@@ -60,15 +64,48 @@ public class CloudManager {
         int ticksLeft; int age = 0;
         CloudFormEntry(ServerLevel level, ServerPlayer player, int ticks) { this.level = level; this.player = player; this.ticksLeft = ticks; }
     }
+    private static class CatchableBoltEntry {
+        final ServerLevel level;
+        final Vec3 cloudOrigin;
+        final Vec3 strikeTarget;
+        int ticksLeft;
+        boolean caught = false;
+
+        CatchableBoltEntry(ServerLevel level, Vec3 cloudOrigin, Vec3 strikeTarget, int ticksLeft) {
+            this.level = level;
+            this.cloudOrigin = cloudOrigin;
+            this.strikeTarget = strikeTarget;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+    private static class HeldLightningEntry {
+        final ServerLevel level;
+        final ServerPlayer player;
+        int ticksLeft;
+
+        HeldLightningEntry(ServerLevel level, ServerPlayer player, int ticksLeft) {
+            this.level = level;
+            this.player = player;
+            this.ticksLeft = ticksLeft;
+        }
+    }
     private static class WalkableCloudIsland {
-        final ServerLevel level; final UUID ownerId; final Vec3 center; final List<BlockPos> placedBlocks; int ticksLeft;
-        WalkableCloudIsland(ServerLevel level, UUID ownerId, Vec3 center, List<BlockPos> placedBlocks, int ticks) {
-            this.level = level; this.ownerId = ownerId; this.center = center; this.placedBlocks = placedBlocks; this.ticksLeft = ticks;
+        final ServerLevel level; final UUID ownerId; final Vec3 center; final float radius;
+        final List<BlockPos> placedBlocks; int ticksLeft;
+        WalkableCloudIsland(ServerLevel level, UUID ownerId, Vec3 center, float radius, List<BlockPos> placedBlocks, int ticks) {
+            this.level = level; this.ownerId = ownerId; this.center = center; this.radius = radius;
+            this.placedBlocks = placedBlocks; this.ticksLeft = ticks;
         }
     }
 
     public static boolean isSleeping(LivingEntity entity) { return SLEEPING.containsKey(entity.getUUID()); }
     public static boolean isInCloudForm(LivingEntity entity) { return CLOUD_FORM.containsKey(entity.getUUID()); }
+    public static boolean isHoldingLightning(LivingEntity entity) { return HELD_LIGHTNING.containsKey(entity.getUUID()); }
+    public static boolean hasCatchableBolt(UUID ownerId) {
+        CatchableBoltEntry cb = CATCHABLE_BOLTS.get(ownerId);
+        return cb != null && !cb.caught && cb.ticksLeft > 0;
+    }
+
     public static void putToSleep(ServerLevel level, LivingEntity entity, int durationTicks) { putToSleepInternal(level, entity, durationTicks, false); }
     public static void putToDeepSleep(ServerLevel level, LivingEntity entity, int durationTicks) { putToSleepInternal(level, entity, durationTicks, true); }
 
@@ -132,7 +169,96 @@ public class CloudManager {
         sync(level, player);
     }
 
-    public static void spawnWalkableCloudIsland(ServerLevel level, UUID ownerId, BlockPos centerPos, float radius, int durationTicks) {
+    // =========================================================================
+    // СХВАТИТЬ И МЕТНУТЬ ГИГАНТСКУЮ МОЛНИЮ ИЗ «ГРОЗОВОЙ ТУЧИ СУДА» (v0.35.0)!
+    // =========================================================================
+
+    public static void registerCatchableBolt(ServerLevel level, UUID ownerId, Vec3 cloudOrigin, Vec3 strikeTarget, int windowTicks) {
+        CATCHABLE_BOLTS.put(ownerId, new CatchableBoltEntry(level, cloudOrigin, strikeTarget, windowTicks));
+    }
+
+    public static boolean wasCatchableBoltGrabbed(UUID ownerId) {
+        CatchableBoltEntry cb = CATCHABLE_BOLTS.get(ownerId);
+        return cb != null && cb.caught;
+    }
+
+    public static void clearCatchableBolt(UUID ownerId) {
+        CATCHABLE_BOLTS.remove(ownerId);
+    }
+
+    /**
+     * Попытка схватить падающую титаническую молнию в руку!
+     * Работает и по нажатию [Shift], и по [ПКМ] Гримуаром (если выбрана Грозовая Туча).
+     */
+    public static boolean tryCatchDescendingLightning(ServerLevel level, ServerPlayer player) {
+        UUID pid = player.getUUID();
+        if (HELD_LIGHTNING.containsKey(pid)) return false;
+        CatchableBoltEntry cb = CATCHABLE_BOLTS.get(pid);
+        if (cb == null || cb.caught || cb.ticksLeft <= 0 || cb.level != level) return false;
+        if (player.position().distanceTo(cb.strikeTarget) > 42.0) return false;
+
+        cb.caught = true;
+        HELD_LIGHTNING.put(pid, new HeldLightningEntry(level, player, 120)); // 6 сек держать молнию в руке!
+        FALL_PROTECT.merge(pid, 120, Math::max);
+
+        // Дуга молнии с треском втягивается прямо в руку игрока!
+        Vec3 boltMid = cb.cloudOrigin.lerp(cb.strikeTarget, 0.55);
+        Vec3 handPos = player.getEyePosition().add(player.getLookAngle().scale(0.9));
+        level.playSound(null, player.getX(), player.getY() + 1.2, player.getZ(),
+                SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 1.35f, 1.35f);
+        level.playSound(null, player.getX(), player.getY() + 1.2, player.getZ(),
+                SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 1.55f);
+        PacketDistributor.sendToPlayersNear(level, null, handPos.x, handPos.y, handPos.z, 150.0,
+                new VfxPayload(VfxPayload.TYPE_MEGA_LIGHTNING_STRIKE, boltMid.x, boltMid.y, boltMid.z,
+                        handPos.x, handPos.y, handPos.z, 1.25f));
+
+        player.displayClientMessage(
+                Component.literal("⚡ ГИГАНТСКАЯ МОЛНИЯ СХВАЧЕНА! Наведите прицел и нажмите [ПКМ] — МЕТНУТЬ!")
+                        .withStyle(ChatFormatting.YELLOW), true);
+        sync(level, player);
+        return true;
+    }
+
+    public static boolean consumeHeldLightning(ServerLevel level, ServerPlayer player) {
+        HeldLightningEntry removed = HELD_LIGHTNING.remove(player.getUUID());
+        if (removed == null) return false;
+        sync(level, player);
+        return true;
+    }
+
+    // =========================================================================
+    // ИСПОЛИНСКИЙ НЕРОВНЫЙ ОРГАНИЧЕСКИЙ «НЕБЕСНЫЙ ОСТРОВ» (v0.35.0 — ~23×23!)
+    // =========================================================================
+
+    /**
+     * Общая детерминированная форма неровного края облака (идентична на сервере и в 3D-рендере!).
+     */
+    public static double getOrganicIslandRadius(double angle, float baseRadius, float seed) {
+        return baseRadius * (0.80
+                + 0.14 * Math.sin(angle * 3.0 + seed)
+                + 0.10 * Math.cos(angle * 5.0 - seed * 1.3)
+                + 0.06 * Math.sin(angle * 7.0 + seed * 0.7));
+    }
+
+    /**
+     * Общий детерминированный рельеф холмов, террас и мягких впадин облачного острова (dy = -1..+3)!
+     */
+    public static int getOrganicIslandDy(double dx, double dz, float baseRadius, float seed) {
+        double dist = Math.hypot(dx, dz);
+        double ang = Math.atan2(dz, dx);
+        double maxR = Math.max(1.0, getOrganicIslandRadius(ang, baseRadius, seed));
+        double normR = Math.min(1.0, dist / maxR);
+        double hill = Math.sin((dx + seed * 3.0) * 0.34) * Math.cos((dz - seed * 2.0) * 0.31)
+                + 0.60 * Math.sin(dx * 0.24 - dz * 0.27 + seed);
+        double raw = (1.0 - normR * 0.80) * 1.55 + hill * 1.05;
+        return Math.max(-1, Math.min(3, (int) Math.round(raw)));
+    }
+
+    /**
+     * Создаёт огромный неровный органический 3D-Остров Облаков (до 2 островов на мага).
+     * Возвращает смещение высоты в центре (dy при dx=0,dz=0), чтобы игрока можно было поднять прямо на поверхность!
+     */
+    public static int spawnWalkableCloudIsland(ServerLevel level, UUID ownerId, BlockPos centerPos, float radius, int durationTicks) {
         List<WalkableCloudIsland> owned = new ArrayList<>();
         for (WalkableCloudIsland w : CLOUD_ISLANDS) if (w.ownerId.equals(ownerId)) owned.add(w);
         if (owned.size() >= 2) {
@@ -141,22 +267,41 @@ public class CloudManager {
             CLOUD_ISLANDS.remove(oldest);
             dissolveIsland(oldest);
         }
+
+        float seed = (float) (((centerPos.getX() * 31L + centerPos.getZ() * 17L) & 1023L) * 0.01f);
         List<BlockPos> placed = new ArrayList<>();
-        int rInt = (int) Math.ceil(radius);
-        for (int dx = -rInt; dx <= rInt; dx++) {
-            for (int dz = -rInt; dz <= rInt; dz++) {
-                if (Math.hypot(dx, dz) > radius + 0.15) continue;
-                BlockPos bp = centerPos.offset(dx, 0, dz);
-                if (level.isInWorldBounds(bp) && level.getBlockState(bp).isAir()) {
-                    level.setBlock(bp, ModBlocks.SOLID_CLOUD.get().defaultBlockState(), 3);
-                    placed.add(bp);
+        int rScan = (int) Math.ceil(radius * 1.18f);
+
+        for (int dx = -rScan; dx <= rScan; dx++) {
+            for (int dz = -rScan; dz <= rScan; dz++) {
+                double dist = Math.hypot(dx, dz);
+                double ang = Math.atan2(dz, dx);
+                double maxR = getOrganicIslandRadius(ang, radius, seed);
+                if (dist > maxR) continue;
+
+                int dy = getOrganicIslandDy(dx, dz, radius, seed);
+                BlockPos top = centerPos.offset(dx, dy, dz);
+                if (level.isInWorldBounds(top) && level.getBlockState(top).isAir()) {
+                    level.setBlock(top, ModBlocks.SOLID_CLOUD.get().defaultBlockState(), 3);
+                    placed.add(top);
+                }
+                // Если возвышенность >= 1 — страхуем 1 блок ниже на склонах, чтобы нельзя было проскользнуть в щель!
+                if (dy >= 1) {
+                    BlockPos under = centerPos.offset(dx, dy - 1, dz);
+                    if (level.isInWorldBounds(under) && level.getBlockState(under).isAir()) {
+                        level.setBlock(under, ModBlocks.SOLID_CLOUD.get().defaultBlockState(), 3);
+                        placed.add(under);
+                    }
                 }
             }
         }
+
         Vec3 centerVec = new Vec3(centerPos.getX() + 0.5, centerPos.getY() + 0.72, centerPos.getZ() + 0.5);
-        CLOUD_ISLANDS.add(new WalkableCloudIsland(level, ownerId, centerVec, placed, durationTicks));
-        PacketDistributor.sendToPlayersNear(level, null, centerVec.x, centerVec.y, centerVec.z, 144.0,
-                new VfxPayload(VfxPayload.TYPE_WALKABLE_CLOUD_ISLAND, centerVec.x, centerVec.y, centerVec.z, 0, durationTicks, 0, radius));
+        CLOUD_ISLANDS.add(new WalkableCloudIsland(level, ownerId, centerVec, radius, placed, durationTicks));
+        PacketDistributor.sendToPlayersNear(level, null, centerVec.x, centerVec.y, centerVec.z, 176.0,
+                new VfxPayload(VfxPayload.TYPE_WALKABLE_CLOUD_ISLAND, centerVec.x, centerVec.y, centerVec.z,
+                        seed, durationTicks, 0, radius));
+        return getOrganicIslandDy(0, 0, radius, seed);
     }
 
     private static void dissolveIsland(WalkableCloudIsland island) {
@@ -165,8 +310,10 @@ public class CloudManager {
                 island.level.setBlock(bp, Blocks.AIR.defaultBlockState(), 3);
             }
         }
-        for (ServerPlayer sp : island.level.getEntitiesOfClass(ServerPlayer.class, new AABB(island.center, island.center).inflate(6.0, 4.0, 6.0))) {
-            grantFallProtection(sp, 65);
+        double r = island.radius + 2.5;
+        for (ServerPlayer sp : island.level.getEntitiesOfClass(ServerPlayer.class,
+                new AABB(island.center, island.center).inflate(r, 6.0, r))) {
+            grantFallProtection(sp, 90);
         }
     }
 
@@ -174,8 +321,13 @@ public class CloudManager {
         SleepEntry sl = SLEEPING.get(entity.getUUID());
         SunEntry su = SUN_BLESSED.get(entity.getUUID());
         CloudFormEntry cf = CLOUD_FORM.get(entity.getUUID());
-        PacketDistributor.sendToPlayersNear(level, null, entity.getX(), entity.getY(), entity.getZ(), 96.0,
-                new CloudStatusSyncPayload(entity.getId(), sl != null ? sl.ticksLeft : 0, su != null ? su.ticksLeft : 0, cf != null ? cf.ticksLeft : 0));
+        HeldLightningEntry hl = HELD_LIGHTNING.get(entity.getUUID());
+        PacketDistributor.sendToPlayersNear(level, null, entity.getX(), entity.getY(), entity.getZ(), 112.0,
+                new CloudStatusSyncPayload(entity.getId(),
+                        sl != null ? sl.ticksLeft : 0,
+                        su != null ? su.ticksLeft : 0,
+                        cf != null ? cf.ticksLeft : 0,
+                        hl != null ? hl.ticksLeft : 0));
     }
 
     @SubscribeEvent
@@ -207,18 +359,61 @@ public class CloudManager {
         if (sl != null) restoreSleeping(sl, false);
         SunEntry su = SUN_BLESSED.remove(entity.getUUID());
         CloudFormEntry cf = CLOUD_FORM.remove(entity.getUUID());
-        if (su != null || cf != null) sync(su != null ? su.level : cf.level, entity);
+        HeldLightningEntry hl = HELD_LIGHTNING.remove(entity.getUUID());
+        CATCHABLE_BOLTS.remove(entity.getUUID());
+        if (su != null || cf != null || hl != null) {
+            ServerLevel lvl = su != null ? su.level : (cf != null ? cf.level : hl.level);
+            sync(lvl, entity);
+        }
         FALL_PROTECT.remove(entity.getUUID());
     }
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         for (WalkableCloudIsland w : new ArrayList<>(CLOUD_ISLANDS)) dissolveIsland(w);
-        CLOUD_ISLANDS.clear(); SLEEPING.clear(); SUN_BLESSED.clear(); CLOUD_FORM.clear(); FALL_PROTECT.clear();
+        CLOUD_ISLANDS.clear(); SLEEPING.clear(); SUN_BLESSED.clear(); CLOUD_FORM.clear();
+        CATCHABLE_BOLTS.clear(); HELD_LIGHTNING.clear(); FALL_PROTECT.clear();
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        // 0. Проверяем, не нажал ли маг [Shift], чтобы схватить падающую титаническую молнию!
+        if (!CATCHABLE_BOLTS.isEmpty()) {
+            for (UUID uid : new ArrayList<>(CATCHABLE_BOLTS.keySet())) {
+                CatchableBoltEntry cb = CATCHABLE_BOLTS.get(uid);
+                if (cb == null) continue;
+                cb.ticksLeft--;
+                if (!cb.caught && cb.ticksLeft > 0) {
+                    ServerPlayer sp = cb.level.getServer().getPlayerList().getPlayer(uid);
+                    if (sp != null && sp.isAlive() && sp.serverLevel() == cb.level && sp.isShiftKeyDown()) {
+                        tryCatchDescendingLightning(cb.level, sp);
+                    }
+                }
+                if (cb.ticksLeft <= -4) {
+                    CATCHABLE_BOLTS.remove(uid);
+                }
+            }
+        }
+
+        // 0b. Таймер схваченной гигантской молнии в руке (если за 6с не кинул — сама вылетает вперёд!)
+        if (!HELD_LIGHTNING.isEmpty()) {
+            for (HeldLightningEntry hl : new ArrayList<>(HELD_LIGHTNING.values())) {
+                UUID pid = hl.player.getUUID();
+                if (!HELD_LIGHTNING.containsKey(pid)) continue;
+                if (!hl.player.isAlive() || hl.player.isRemoved()) {
+                    HELD_LIGHTNING.remove(pid);
+                    continue;
+                }
+                hl.ticksLeft--;
+                if (hl.ticksLeft <= 0) {
+                    SpellManager.launchThrownGiantLightning(hl.level, hl.player);
+                } else if (hl.ticksLeft % 15 == 0) {
+                    sync(hl.level, hl.player);
+                }
+            }
+        }
+
+        // 1. Спящие враги
         if (!SLEEPING.isEmpty()) {
             for (SleepEntry e : new ArrayList<>(SLEEPING.values())) {
                 UUID eid = e.entity.getUUID();
@@ -237,6 +432,8 @@ public class CloudManager {
                 if (e.ticksLeft % 15 == 0) sync(e.level, ent);
             }
         }
+
+        // 2. Солнечное благословение
         if (!SUN_BLESSED.isEmpty()) {
             for (SunEntry s : new ArrayList<>(SUN_BLESSED.values())) {
                 UUID sid = s.entity.getUUID();
@@ -247,6 +444,8 @@ public class CloudManager {
                 else if (s.ticksLeft % 20 == 0) sync(s.level, s.entity);
             }
         }
+
+        // 3. Облачная Форма
         if (!CLOUD_FORM.isEmpty()) {
             for (CloudFormEntry cf : new ArrayList<>(CLOUD_FORM.values())) {
                 UUID pid = cf.player.getUUID();
@@ -286,6 +485,8 @@ public class CloudManager {
                 if (cf.ticksLeft % 15 == 0) sync(cf.level, p);
             }
         }
+
+        // 4. Проходимые огромные неровные 3D-Облачные Острова
         if (!CLOUD_ISLANDS.isEmpty()) {
             var it = CLOUD_ISLANDS.iterator();
             while (it.hasNext()) {
@@ -293,7 +494,9 @@ public class CloudManager {
                 w.ticksLeft--;
                 if (w.ticksLeft <= 0) { it.remove(); dissolveIsland(w); continue; }
                 if (w.ticksLeft % 14 == 0) {
-                    AABB topBox = new AABB(w.center.x - 4.8, w.center.y - 0.5, w.center.z - 4.8, w.center.x + 4.8, w.center.y + 3.0, w.center.z + 4.8);
+                    double r = w.radius + 1.5;
+                    AABB topBox = new AABB(w.center.x - r, w.center.y - 2.0, w.center.z - r,
+                            w.center.x + r, w.center.y + 5.5, w.center.z + r);
                     for (LivingEntity e : w.level.getEntitiesOfClass(LivingEntity.class, topBox, LivingEntity::isAlive)) {
                         if (e.getUUID().equals(w.ownerId)) {
                             e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 30, 0, false, false));
@@ -305,6 +508,8 @@ public class CloudManager {
                 }
             }
         }
+
+        // 5. Защита от падения
         if (!FALL_PROTECT.isEmpty()) {
             for (UUID uid : new ArrayList<>(FALL_PROTECT.keySet())) {
                 int left = FALL_PROTECT.getOrDefault(uid, 0) - 1;

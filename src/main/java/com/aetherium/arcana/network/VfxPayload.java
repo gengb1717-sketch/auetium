@@ -288,6 +288,9 @@ public record VfxPayload(
     public static final int TYPE_SOLAR_DEITY_BEAM = 229;
     public static final int TYPE_CLOUD_GATE_FIST = 230;
     public static final int TYPE_SOLAR_APOCALYPSE = 231;
+    public static final int TYPE_DESCENDING_SKY_BOLT = 232;
+    public static final int TYPE_TITANIC_LIGHTNING = 233;
+    public static final int TYPE_THROWN_GIANT_LIGHTNING = 234;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

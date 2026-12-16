@@ -28,6 +28,7 @@ import net.minecraft.world.entity.Entity;
 import com.aetherium.arcana.client.ClientInputHandler;
 import com.aetherium.arcana.item.GrimoireItem;
 import com.aetherium.arcana.magic.ArcaneEquipmentHelper;
+import com.aetherium.arcana.magic.CloudManager;
 import com.aetherium.arcana.magic.MagicSchool;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -186,13 +187,16 @@ public class VfxEngine {
             case VfxPayload.TYPE_ALTAR_RITUAL_CLOUD_AWAKENED -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 14));
             case VfxPayload.TYPE_AWAKENING_RITUAL -> EFFECTS.add(new AwakeningRitualEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_AWAKENED_CLOUD_FIST -> EFFECTS.add(new AwakenedCloudFistEffect(pos, dir, p.scale()));
-            case VfxPayload.TYPE_WALKABLE_CLOUD_ISLAND -> EFFECTS.add(new WalkableCloudIslandEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_WALKABLE_CLOUD_ISLAND -> EFFECTS.add(new WalkableCloudIslandEffect(pos, (float) p.dx(), (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_THUNDERHEAD_STORM -> EFFECTS.add(new ThunderheadStormEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_MEGA_LIGHTNING_STRIKE -> EFFECTS.add(new MegaLightningStrikeEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_LULLABY_MIST_BANK -> EFFECTS.add(new LullabyMistBankEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_SOLAR_DEITY_BEAM -> EFFECTS.add(new SolarDeityBeamEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_CLOUD_GATE_FIST -> EFFECTS.add(new CloudGateFistEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_SOLAR_APOCALYPSE -> EFFECTS.add(new SolarApocalypseEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_DESCENDING_SKY_BOLT -> EFFECTS.add(new DescendingSkyBoltEffect(pos, dir, (int) p.scale()));
+            case VfxPayload.TYPE_TITANIC_LIGHTNING -> EFFECTS.add(new TitanicLightningEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_THROWN_GIANT_LIGHTNING -> EFFECTS.add(new ThrownGiantLightningEffect(pos, dir, p.scale()));
             // Epic Slime School VFX
             case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
             case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
@@ -3737,6 +3741,54 @@ public class VfxEngine {
                     }
                     VfxMeshBuilder.endAdditive();
                 }
+            }
+
+            // 4. СХВАЧЕННАЯ ГИГАНТСКАЯ МОЛНИЯ В РУКЕ (Зевс / Луффи — 4.6-блоковое трещащее копьё молнии прямо в руке!)
+            if (ce.heldLightningTicks > 0) {
+                float fade = Math.min(1f, ce.heldLightningTicks / 8f);
+                boolean isLocalFirst = (living == mc.player && mc.options.getCameraType().isFirstPerson());
+
+                Vec3 lookDir = living.getViewVector(partialTick).normalize();
+                Vec3 flatR = lookDir.cross(new Vec3(0, 1, 0));
+                Vec3 right = flatR.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : flatR.normalize();
+                Vec3 up = right.cross(lookDir).normalize();
+
+                // В 1-м лице держим гигантскую молнию чуть правее и ниже прицела; в 3-м лице — прямо в правой руке!
+                Vec3 grip;
+                if (isLocalFirst) {
+                    grip = new Vec3(x, y + living.getEyeHeight(), z)
+                            .add(right.scale(0.58))
+                            .add(up.scale(-0.34))
+                            .add(lookDir.scale(0.85));
+                } else {
+                    grip = new Vec3(x, y + h * 0.68, z)
+                            .add(right.scale(0.68))
+                            .add(lookDir.scale(0.45));
+                }
+
+                Vec3 spearTail = grip.subtract(lookDir.scale(1.55));
+                Vec3 spearTip  = grip.add(lookDir.scale(3.15));
+                long lSeed = (long) (timeSec * 22.0f) + ce.entityId * 71L;
+
+                VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+                // Толстая внешняя золотисто-циановая оболочка схваченной молнии
+                VfxMeshBuilder.drawLightningBolt(poseStack, spearTail, spearTip, camPos,
+                        0.26f * fade, 11, lSeed, 0.46f, 0.92f, 1.00f, 0.92f * fade);
+                // Ослепительное белое-золотое ядро молнии
+                VfxMeshBuilder.drawLightningBolt(poseStack, spearTail, spearTip, camPos,
+                        0.13f * fade, 11, lSeed, 1.00f, 0.96f, 0.72f, fade);
+                // 2 трещащих боковых ответвления от захвата руки!
+                Vec3 forkA = grip.add(lookDir.scale(1.8)).add(right.scale(0.55)).add(up.scale(0.42));
+                Vec3 forkB = grip.add(lookDir.scale(1.5)).add(right.scale(-0.45)).add(up.scale(-0.38));
+                VfxMeshBuilder.drawLightningBolt(poseStack, grip, forkA, camPos, 0.08f * fade, 6, lSeed + 19L, 1.00f, 0.90f, 0.42f, 0.88f * fade);
+                VfxMeshBuilder.drawLightningBolt(poseStack, grip, forkB, camPos, 0.07f * fade, 6, lSeed + 37L, 0.50f, 0.94f, 1.00f, 0.86f * fade);
+                VfxMeshBuilder.endAdditive();
+
+                // Электрическая сфера-заряд прямо в ладони, сжимающей молнию!
+                VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+                VfxMeshBuilder.drawPlasmaSphere(poseStack, grip, 0.24f * fade, 7, 10, timeSec * 4.5f,
+                        1.00f, 0.94f, 0.60f, 0.92f * fade);
+                VfxMeshBuilder.endAdditive();
             }
         }
     }
@@ -10687,81 +10739,75 @@ public class VfxEngine {
         }
     }
 
-    // 3. «НЕБЕСНЫЙ ОСТРОВ» — роскошное объёмное пушистое 9×9 3D-Облако, по которому можно ходить!
+    // 3. «НЕБЕСНЫЙ ОСТРОВ» (v0.35.0: ИСПОЛИНСКИЙ НЕРОВНЫЙ ~23×23 3D-ЛАНДШАФТ ОБЛАКОВ С ХОЛМАМИ И ВПАДИНАМИ!)
     private static class WalkableCloudIslandEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius; int age = 0;
+        final Vec3 center;
+        final float seed;
+        final int maxAge;
+        final float radius;
+        final double[] moundX;
+        final double[] moundY;
+        final double[] moundZ;
+        final float[] moundR;
+        int age = 0;
 
-        WalkableCloudIslandEffect(Vec3 center, int duration, float radius) {
-            this.center = center; this.maxAge = Math.max(40, duration); this.radius = radius;
+        WalkableCloudIslandEffect(Vec3 center, float seed, int duration, float radius) {
+            this.center = center;
+            this.seed = seed;
+            this.maxAge = Math.max(40, duration);
+            this.radius = radius;
+
+            // Предрасчитываем 22 органических облачных холма, точно повторяющих неровный рельеф твёрдых блоков острова!
+            int count = 22;
+            this.moundX = new double[count];
+            this.moundY = new double[count];
+            this.moundZ = new double[count];
+            this.moundR = new float[count];
+
+            // Центральный высокий облачный купол
+            moundX[0] = 0.0; moundZ[0] = 0.0;
+            moundY[0] = CloudManager.getOrganicIslandDy(0, 0, radius, seed) - 0.15;
+            moundR[0] = radius * 0.36f;
+
+            // Внутреннее кольцо из 7 неровных холмов
+            for (int i = 0; i < 7; i++) {
+                double a = i * (Math.PI * 2.0 / 7.0) + seed * 0.9;
+                double maxR = CloudManager.getOrganicIslandRadius(a, radius, seed);
+                double r = maxR * (0.40 + ((i % 2) * 0.12));
+                double dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+                moundX[1 + i] = dx; moundZ[1 + i] = dz;
+                moundY[1 + i] = CloudManager.getOrganicIslandDy(dx, dz, radius, seed) - 0.18;
+                moundR[1 + i] = (float) (radius * (0.30 + (i % 3) * 0.04));
+            }
+            // Внешнее фигурное кольцо из 14 органических облачных выступов и мысов!
+            for (int i = 0; i < 14; i++) {
+                double a = i * (Math.PI * 2.0 / 14.0) + seed * 0.4;
+                double maxR = CloudManager.getOrganicIslandRadius(a, radius, seed);
+                double r = maxR * 0.78;
+                double dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+                moundX[8 + i] = dx; moundZ[8 + i] = dz;
+                moundY[8 + i] = CloudManager.getOrganicIslandDy(dx, dz, radius, seed) - 0.24;
+                moundR[8 + i] = (float) (radius * (0.24 + (i % 2) * 0.05));
+            }
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age < maxAge - 14 && age % 4 == 0) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * radius;
-                boolean gold = (age % 8 == 0);
-                spawnEmber(center.add(Math.cos(a) * r, -0.35 + RNG.nextDouble() * 0.5, Math.sin(a) * r),
-                        new Vec3(0, 0.03, 0), 0.11f, 22,
-                        gold ? 1.00f : 0.76f, gold ? 0.92f : 0.94f, gold ? 0.54f : 1.00f);
-            }
-            return age < maxAge;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float open = Math.min(1f, cur / 10f);
-            float ease = 1f - (1f - open) * (1f - open);
-            float fade = cur > (maxAge - 18f) ? Math.max(0f, 1f - (cur - (maxAge - 18f)) / 18f) : 1.0f;
-            float env = ease * fade;
-
-            // 1. Тёмно-лазурное пушистое основание острова (создаёт объёмную тень снизу!)
-            VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
-            VfxMeshBuilder.drawCloudCluster(poseStack, center.add(0, -0.58, 0),
-                    radius * 0.88f * env, 0.78f * env, radius * 0.88f * env,
-                    7, timeSec * 0.65f, 1.7f, 0.70f, 0.84f, 0.98f, 0.90f * fade);
-
-            // 2. Широкая верхняя ходовая «подушка» из 8 переплетённых солнечно-белых пуховых облаков!
-            VfxMeshBuilder.drawCloudCluster(poseStack, center.add(0, -0.18, 0),
-                    radius * 0.96f * env, 0.52f * env, radius * 0.96f * env,
-                    8, timeSec * 0.55f, 4.3f, 0.98f, 0.97f, 0.94f, 0.95f * fade);
-            for (int k = 0; k < 6; k++) {
-                double a = k * (Math.PI / 3.0) + timeSec * 0.06;
-                Vec3 rimP = center.add(Math.cos(a) * radius * 0.62 * env, -0.22 + Math.sin(timeSec * 1.4 + k) * 0.06, Math.sin(a) * radius * 0.62 * env);
-                VfxMeshBuilder.drawCloudPuff(poseStack, rimP, radius * 0.44f * env, 0.46f * env, radius * 0.44f * env,
-                        timeSec * 0.7f, k * 2.7f, 1.00f, 0.96f, 0.88f, 0.92f * fade);
-            }
-            VfxMeshBuilder.endAdditive();
-
-            // 3. Деликатный золотисто-небесный ореол по краю острова (чтобы сразу видеть, где заканчивается платформа!)
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.26, 0), new Vec3(0, 1, 0),
-                    radius * 1.02f * ease, timeSec * 0.35f, 1.00f, 0.90f, 0.52f, 0.48f * fade);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // 4. «ГРОЗОВАЯ ТУЧА СУДА» — колоссальная 8-бл. грозовая наковальня с дождём и внутренними вспышками молний!
-    private static class ThunderheadStormEffect implements VfxEffect {
-        final Vec3 cloudCenter; final int maxAge; final float radius; int age = 0;
-
-        ThunderheadStormEffect(Vec3 cloudCenter, int duration, float radius) {
-            this.cloudCenter = cloudCenter; this.maxAge = Math.max(40, duration); this.radius = radius;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            if (age < maxAge - 10) {
-                // Косой проливной дождь и грозовые искры, падающие из тучи к земле!
-                for (int i = 0; i < 6; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius * 0.92;
-                    boolean spark = (i == 0);
-                    spawnEmber(cloudCenter.add(Math.cos(a) * r, -0.6, Math.sin(a) * r),
-                            new Vec3(0.03, spark ? -0.10 : -0.52, 0.02),
-                            spark ? 0.14f : 0.085f, spark ? 12 : 18,
-                            spark ? 1.00f : 0.46f, spark ? 0.92f : 0.76f, spark ? 0.46f : 1.00f);
+            if (age < maxAge - 16 && age % 2 == 0) {
+                // Воздушная дымка, золотые небесные искры и стекающий с краёв острова облачный туман!
+                for (int k = 0; k < 2; k++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0;
+                    double maxR = CloudManager.getOrganicIslandRadius(a, radius, seed);
+                    boolean rim = (k == 0);
+                    double r = rim ? maxR * (0.88 + RNG.nextDouble() * 0.16) : Math.sqrt(RNG.nextDouble()) * maxR * 0.82;
+                    double dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+                    int dy = CloudManager.getOrganicIslandDy(dx, dz, radius, seed);
+                    boolean gold = (age % 6 == 0);
+                    spawnEmber(center.add(dx, dy + (rim ? -0.35 : 0.35), dz),
+                            new Vec3(rim ? Math.cos(a) * 0.03 : 0, rim ? -0.04 : 0.035, rim ? Math.sin(a) * 0.03 : 0),
+                            rim ? 0.16f : 0.12f, 26,
+                            gold ? 1.00f : 0.84f, gold ? 0.92f : 0.95f, gold ? 0.56f : 1.00f);
                 }
             }
             return age < maxAge;
@@ -10772,35 +10818,99 @@ public class VfxEngine {
             float cur = age + partialTick;
             float open = Math.min(1f, cur / 12f);
             float ease = 1f - (1f - open) * (1f - open);
-            float fade = cur > (maxAge - 14f) ? Math.max(0f, 1f - (cur - (maxAge - 14f)) / 14f) : 1.0f;
+            float fade = cur > (maxAge - 20f) ? Math.max(0f, 1f - (cur - (maxAge - 20f)) / 20f) : 1.0f;
             float env = ease * fade;
 
-            // 1. Массивная тёмно-индиговая грозовая наковальня с внутренними вспышками (ModShaders.STORM_CLOUD!)
+            VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
+            // 1. Глубокое объёмное грозово-лазурное «брюхо» острова снизу (как у настоящего парящего облака!)
+            VfxMeshBuilder.drawCloudCluster(poseStack, center.add(0, -1.65 * env, 0),
+                    radius * 0.80f * env, 1.85f * env, radius * 0.80f * env,
+                    7, timeSec * 0.45f, seed + 1.7f, 0.62f, 0.78f, 0.96f, 0.92f * fade);
+
+            // 2. 22 органических облачных холма и террасы, точно повторяющих неровный рельеф острова!
+            for (int i = 0; i < moundX.length; i++) {
+                float bob = (float) Math.sin(timeSec * 1.15f + i * 1.3f) * 0.07f;
+                Vec3 mp = center.add(moundX[i] * ease, moundY[i] * env + bob, moundZ[i] * ease);
+                float mr = moundR[i] * env;
+                float my = (i == 0 ? 1.35f : (i < 8 ? 1.15f : 0.92f)) * env;
+                boolean sunlit = (i < 8);
+                VfxMeshBuilder.drawCloudPuff(poseStack, mp, mr, my, mr,
+                        timeSec * 0.55f, seed + i * 2.1f,
+                        sunlit ? 1.00f : 0.92f, sunlit ? 0.97f : 0.95f, sunlit ? 0.90f : 1.00f, 0.94f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 4. «ГРОЗОВАЯ ТУЧА СУДА» (v0.35.0: КОЛОССАЛЬНАЯ 30-БЛ. ГРОЗОВАЯ НАКОВАЛЬНЯ ВЫСОКО В НЕБЕ НА +25 БЛОКОВ!)
+    private static class ThunderheadStormEffect implements VfxEffect {
+        final Vec3 cloudCenter; final int maxAge; final float radius; int age = 0;
+
+        ThunderheadStormEffect(Vec3 cloudCenter, int duration, float radius) {
+            this.cloudCenter = cloudCenter; this.maxAge = Math.max(40, duration); this.radius = radius;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < maxAge - 12) {
+                // Косой штормовой ливень, падающий с 25-метровой высоты к земле + грозовые зарницы!
+                for (int i = 0; i < 8; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius * 0.90;
+                    boolean spark = (i == 0);
+                    spawnEmber(cloudCenter.add(Math.cos(a) * r, -1.8, Math.sin(a) * r),
+                            new Vec3(0.04, spark ? -0.15 : -0.95, 0.03),
+                            spark ? 0.24f : 0.11f, spark ? 14 : 28,
+                            spark ? 1.00f : 0.44f, spark ? 0.92f : 0.78f, spark ? 0.44f : 1.00f);
+                }
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float open = Math.min(1f, cur / 14f);
+            float ease = 1f - (1f - open) * (1f - open);
+            float fade = cur > (maxAge - 16f) ? Math.max(0f, 1f - (cur - (maxAge - 16f)) / 16f) : 1.0f;
+            float env = ease * fade;
+
+            // 1. Колоссальное мрачно-индиговое грозовое основание высоко в небе!
             VfxMeshBuilder.beginTranslucent(ModShaders.STORM_CLOUD);
             VfxMeshBuilder.drawCloudCluster(poseStack, cloudCenter,
-                    radius * 0.86f * env, 2.25f * env, radius * 0.86f * env,
-                    8, timeSec * 1.1f, 3.1f, 0.86f, 0.90f, 1.00f, 0.96f * fade);
-            VfxMeshBuilder.drawCloudCluster(poseStack, cloudCenter.add(0, 1.65 * env, 0),
-                    radius * 0.62f * env, 1.55f * env, radius * 0.62f * env,
-                    6, -timeSec * 0.8f, 7.4f, 1.00f, 0.94f, 0.82f, 0.92f * fade);
+                    radius * 0.88f * env, 3.6f * env, radius * 0.88f * env,
+                    9, timeSec * 0.95f, 3.1f, 0.84f, 0.88f, 1.00f, 0.96f * fade);
+            // Второе кольцо тяжёлых штормовых валов по периметру
+            for (int k = 0; k < 6; k++) {
+                double a = k * (Math.PI / 3.0) + timeSec * 0.08;
+                Vec3 wp = cloudCenter.add(Math.cos(a) * radius * 0.56 * ease, -0.6 + Math.sin(timeSec + k) * 0.35, Math.sin(a) * radius * 0.56 * ease);
+                VfxMeshBuilder.drawCloudPuff(poseStack, wp, radius * 0.38f * env, 2.5f * env, radius * 0.38f * env,
+                        timeSec * 0.85f, k * 2.4f, 0.78f, 0.84f, 0.96f, 0.92f * fade);
+            }
+            // Высокий серебристо-золотой грозовой купол-наковальня сверху!
+            VfxMeshBuilder.drawCloudCluster(poseStack, cloudCenter.add(0, 3.8 * env, 0),
+                    radius * 0.65f * env, 2.8f * env, radius * 0.65f * env,
+                    7, -timeSec * 0.7f, 7.4f, 1.00f, 0.94f, 0.80f, 0.94f * fade);
             VfxMeshBuilder.endAdditive();
 
-            // 2. Горизонтальные ветвящиеся зарницы-молнии прямо внутри брюха грозовой тучи!
-            if (((int) (timeSec * 7.0f)) % 3 == 0) {
+            // 2. Мощные внутренние зарницы-молнии поперёк всего 30-блокового грозового брюха!
+            if (((int) (timeSec * 6.0f)) % 2 == 0) {
                 VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
-                long seed = (long) (timeSec * 16.0f);
-                double a = (seed * 1.7) % (Math.PI * 2.0);
-                Vec3 p1 = cloudCenter.add(Math.cos(a) * radius * 0.55, -0.6, Math.sin(a) * radius * 0.55);
-                Vec3 p2 = cloudCenter.add(Math.cos(a + 2.4) * radius * 0.55, -0.4, Math.sin(a + 2.4) * radius * 0.55);
-                VfxMeshBuilder.drawLightningBolt(poseStack, p1, p2, camPos, 0.14f * env, 8, seed,
-                        0.60f, 0.94f, 1.00f, 0.92f * fade);
+                long seed = (long) (timeSec * 14.0f);
+                for (int k = 0; k < 2; k++) {
+                    double a = (seed * 1.3 + k * 2.1) % (Math.PI * 2.0);
+                    Vec3 p1 = cloudCenter.add(Math.cos(a) * radius * 0.62, -1.6, Math.sin(a) * radius * 0.62);
+                    Vec3 p2 = cloudCenter.add(Math.cos(a + 2.5) * radius * 0.62, -1.2, Math.sin(a + 2.5) * radius * 0.62);
+                    VfxMeshBuilder.drawLightningBolt(poseStack, p1, p2, camPos, 0.28f * env, 10, seed + k * 19L,
+                            k == 0 ? 0.54f : 1.00f, k == 0 ? 0.94f : 0.92f, k == 0 ? 1.00f : 0.46f, 0.92f * fade);
+                }
                 VfxMeshBuilder.endAdditive();
             }
 
-            // 3. Деликатное грозовое кольцо прицела на земле (под тучей)
+            // 3. Деликатное грозовое кольцо зоны бури внизу на земле (-25 бл.)
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, cloudCenter.add(0, -8.4, 0), new Vec3(0, 1, 0),
-                    radius * ease, timeSec * 0.65f, 0.44f, 0.86f, 1.00f, 0.55f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, cloudCenter.add(0, -24.85, 0), new Vec3(0, 1, 0),
+                    radius * 0.84f * ease, timeSec * 0.55f, 0.46f, 0.88f, 1.00f, 0.46f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }
@@ -11105,6 +11215,183 @@ public class VfxEngine {
                     radius * ease, timeSec * 0.40f, 1.00f, 0.88f, 0.40f, 0.88f * fade);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
                     radius * 0.52f * ease, -timeSec * 0.90f, 0.48f, 0.92f, 1.00f, 0.82f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 10. СХОДЯЩАЯ С НЕБЕС ТИТАНИЧЕСКАЯ МОЛНИЯ (окно захвата 1.2с — можно схватить [Shift]/[ПКМ]!)
+    private static class DescendingSkyBoltEffect implements VfxEffect {
+        final Vec3 skyTop, groundTarget;
+        final int maxAge;
+        final long seed;
+        int age = 0;
+
+        DescendingSkyBoltEffect(Vec3 skyTop, Vec3 groundTarget, int duration) {
+            this.skyTop = skyTop; this.groundTarget = groundTarget;
+            this.maxAge = Math.max(12, duration); this.seed = RNG.nextLong();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            float p = Math.min(1f, age / (float) maxAge);
+            Vec3 tip = skyTop.lerp(groundTarget, 0.12 + p * 0.72);
+            for (int i = 0; i < 3; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                spawnEmber(tip.add(Math.cos(a) * 1.1, (RNG.nextDouble() - 0.5) * 1.2, Math.sin(a) * 1.1),
+                        new Vec3(Math.cos(a) * 0.08, -0.10, Math.sin(a) * 0.08), 0.16f, 12,
+                        i == 0 ? 1.00f : 0.50f, i == 0 ? 0.92f : 0.94f, i == 0 ? 0.42f : 1.00f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float p = Math.min(1f, cur / maxAge);
+            float ease = p * p * (3f - 2f * p);
+            Vec3 curTip = skyTop.lerp(groundTarget, 0.12 + ease * 0.72);
+            long dynSeed = seed + (age / 2);
+
+            // Огромный спускающийся с неба зигзаг молнии (нарастает в толщине по мере падения!)
+            float thick = 0.36f + p * 0.32f;
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            VfxMeshBuilder.drawLightningBolt(poseStack, skyTop, curTip, camPos, thick, 14, dynSeed,
+                    0.46f, 0.92f, 1.00f, 0.92f);
+            VfxMeshBuilder.drawLightningBolt(poseStack, skyTop, curTip, camPos, thick * 0.48f, 14, dynSeed,
+                    1.00f, 0.96f, 0.74f, 0.98f);
+            VfxMeshBuilder.endAdditive();
+
+            // Яркая золотисто-циановая сфера-наконечник на острие сходящей молнии + кольцо предупреждения на земле!
+            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, curTip, 0.65f + p * 0.45f, 8, 12, timeSec * 4.5f,
+                    1.00f, 0.92f, 0.48f, 0.92f);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, groundTarget.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    5.2f * (1.0f - p * 0.45f), timeSec * 3.8f, 1.00f, 0.90f, 0.44f, 0.78f * p);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 11. ТИТАНИЧЕСКАЯ НЕБЕСНАЯ МОЛНИЯ (ГИГАНТСКИЙ 26-МЕТРОВЫЙ СТОЛП-РАЗРЯД + 5 ОГРОМНЫХ ВЕТВЕЙ + 2 УДАРНЫХ КОЛЬЦА!)
+    private static class TitanicLightningEffect implements VfxEffect {
+        final Vec3 skyTop, ground; final float scale; final long seed; int age = 0;
+        static final int MAX_AGE = 20;
+
+        TitanicLightningEffect(Vec3 skyTop, Vec3 ground, float scale) {
+            this.skyTop = skyTop; this.ground = ground; this.scale = scale; this.seed = RNG.nextLong();
+            for (int i = 0; i < 64; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.18 + RNG.nextDouble() * 0.48) * Math.min(1.6, scale * 0.7);
+                boolean gold = (i % 2 == 0);
+                spawnEmber(ground.add(0, 0.35, 0), new Vec3(Math.cos(a) * sp, 0.22 + RNG.nextDouble() * 0.42, Math.sin(a) * sp),
+                        0.18f, 18 + RNG.nextInt(14),
+                        gold ? 1.00f : 0.46f, gold ? 0.92f : 0.94f, gold ? 0.42f : 1.00f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < MAX_AGE; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / MAX_AGE;
+            float fade = Math.max(0f, 1f - t * t);
+            long dynSeed = seed + (age / 2);
+
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            // 1. Внешняя колоссальная электрическая аура-столп!
+            VfxMeshBuilder.drawLightningBolt(poseStack, skyTop, ground, camPos, 0.95f * fade, 18, dynSeed,
+                    0.42f, 0.90f, 1.00f, 0.88f * fade);
+            // 2. Мощный золотистый средний слой!
+            VfxMeshBuilder.drawLightningBolt(poseStack, skyTop, ground, camPos, 0.54f * fade, 18, dynSeed + 7L,
+                    1.00f, 0.92f, 0.48f, 0.95f * fade);
+            // 3. Ослепительное белое ядро титанической молнии!
+            VfxMeshBuilder.drawLightningBolt(poseStack, skyTop, ground, camPos, 0.28f * fade, 18, dynSeed,
+                    1.00f, 1.00f, 0.96f, fade);
+
+            // 4. ПЯТЬ огромных разветвляющихся боковых молний от неба к земле!
+            for (int b = 0; b < 5; b++) {
+                double frac = 0.16 + b * 0.16;
+                Vec3 mid = skyTop.lerp(ground, frac);
+                double ang = (seed % 360) * 0.0174 + b * 1.38;
+                double reach = 4.2 + (b % 2) * 2.4;
+                Vec3 branchEnd = mid.add(Math.cos(ang) * reach, -6.2 - (b % 3) * 1.8, Math.sin(ang) * reach);
+                VfxMeshBuilder.drawLightningBolt(poseStack, mid, branchEnd, camPos, 0.26f * fade, 9, dynSeed + b * 43L,
+                        b % 2 == 0 ? 1.00f : 0.48f, b % 2 == 0 ? 0.90f : 0.94f, b % 2 == 0 ? 0.42f : 1.00f, 0.90f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 5. Ослепительная вспышка-столп и 2 гигантских ударных кольца в эпицентре!
+            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, ground.add(0, 0.8, 0), (1.2f + 2.8f * t) * fade, 10, 14, timeSec * 4f,
+                    1.00f, 0.95f, 0.72f, 0.90f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, ground.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    1.2f + 6.8f * t, timeSec * 3.2f, 1.00f, 0.90f, 0.42f, 0.94f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, ground.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                    0.8f + 4.4f * t, -timeSec * 4.8f, 0.46f, 0.94f, 1.00f, 0.90f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 12. МЕТНУТАЯ ИГРОКОМ ГИГАНТСКАЯ МОЛНИЯ — летящее со страшной скоростью 6-метровое копьё молнии со шлейфом!
+    private static class ThrownGiantLightningEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel, dir;
+        final float scale;
+        final long seed;
+        final List<Vec3> trail = new ArrayList<>();
+        int age = 0;
+
+        ThrownGiantLightningEffect(Vec3 start, Vec3 vel, float scale) {
+            this.pos = start; this.prevPos = start; this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+            this.scale = scale; this.seed = RNG.nextLong();
+            trail.add(start);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            pos = pos.add(vel);
+            trail.add(pos);
+            if (trail.size() > 10) trail.remove(0);
+            for (int i = 0; i < 4; i++) {
+                boolean gold = (i % 2 == 0);
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 1.2, (RNG.nextDouble() - 0.5) * 1.2, (RNG.nextDouble() - 0.5) * 1.2),
+                        vel.scale(-0.08), 0.16f, 12,
+                        gold ? 1.00f : 0.48f, gold ? 0.92f : 0.94f, gold ? 0.44f : 1.00f);
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && !mc.level.getBlockState(BlockPos.containing(pos)).isAir()) return false;
+            return age < 17;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float fade = Math.max(0f, 1f - (age + partialTick) / 17f);
+            Vec3 tail = cur.subtract(dir.scale(6.2));
+            Vec3 tip  = cur.add(dir.scale(1.6));
+            long dynSeed = seed + age * 13L;
+
+            VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+            VfxMeshBuilder.drawLightningBolt(poseStack, tail, tip, camPos, 0.52f * fade, 12, dynSeed,
+                    0.46f, 0.92f, 1.00f, 0.95f * fade);
+            VfxMeshBuilder.drawLightningBolt(poseStack, tail, tip, camPos, 0.25f * fade, 12, dynSeed,
+                    1.00f, 0.96f, 0.72f, fade);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.48f * fade, 1.00f, 0.90f, 0.44f, 0.80f * fade);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, cur, 0.55f * fade, 8, 10, timeSec * 5f,
+                    1.00f, 0.96f, 0.76f, 0.92f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }

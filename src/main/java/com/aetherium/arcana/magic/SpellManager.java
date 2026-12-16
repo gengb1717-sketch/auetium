@@ -1647,26 +1647,31 @@ public class SpellManager {
                 scheduleTask(new AwakenedCloudBarrageTask(level, player.getUUID()));
             }
             case AWAKENED_SKY_PLATFORM -> {
-                // 2. «Небесный Остров»: огромное твёрдое 3D-Облако 9×9 (14с), по которому можно ходить и прыгать!
+                // 2. «Небесный Остров»: ИСПОЛИНСКИЙ неровный 3D-Остров Облаков (~23×23 бл., 24с) с холмами и впадинами!
                 BlockPos centerPos;
-                if (!player.onGround() || player.isShiftKeyDown()) {
-                    // В воздухе или на Shift — мгновенно создаёт облачный остров прямо под ногами!
-                    centerPos = BlockPos.containing(player.getX(), Math.floor(player.getY() - 0.8), player.getZ());
-                    player.setDeltaMovement(player.getDeltaMovement().x, Math.max(0.22, player.getDeltaMovement().y), player.getDeltaMovement().z);
+                boolean underFeet = !player.onGround() || player.isShiftKeyDown();
+                if (underFeet) {
+                    centerPos = BlockPos.containing(player.getX(), Math.floor(player.getY() - 2.0), player.getZ());
+                } else {
+                    Vec3 aim = raycastGround(level, player, 16.0);
+                    centerPos = BlockPos.containing(aim.x, Math.floor(aim.y + 2.0), aim.z);
+                }
+                CloudManager.grantFallProtection(player, 160);
+                int centerDy = CloudManager.spawnWalkableCloudIsland(level, player.getUUID(), centerPos, 11.0f, 480);
+                if (underFeet) {
+                    double safeY = centerPos.getY() + centerDy + 1.15;
+                    if (player.getY() < safeY) {
+                        player.teleportTo(player.getX(), safeY, player.getZ());
+                    }
+                    player.setDeltaMovement(player.getDeltaMovement().x, Math.max(0.24, player.getDeltaMovement().y), player.getDeltaMovement().z);
                     player.fallDistance = 0.0f;
                     player.hurtMarked = true;
-                } else {
-                    // На земле — создаёт парящую облачную платформу в точке взгляда (до 12 бл., чуть приподнятую!)
-                    Vec3 aim = raycastGround(level, player, 12.0);
-                    centerPos = BlockPos.containing(aim.x, Math.floor(aim.y + 1.5), aim.z);
                 }
-                CloudManager.grantFallProtection(player, 120);
-                CloudManager.spawnWalkableCloudIsland(level, player.getUUID(), centerPos, 4.3f, 280);
-                level.playSound(null, centerPos.getX() + 0.5, centerPos.getY() + 1.0, centerPos.getZ() + 0.5,
-                        SoundEvents.WOOL_PLACE, SoundSource.PLAYERS, 1.45f, 0.72f);
-                level.playSound(null, centerPos.getX() + 0.5, centerPos.getY() + 1.0, centerPos.getZ() + 0.5,
-                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.15f, 1.35f);
-                player.displayClientMessage(Component.literal("☁ Небесный Остров 9×9 создан на 14с! Ходите и прыгайте по облаку!")
+                level.playSound(null, centerPos.getX() + 0.5, centerPos.getY() + 1.5, centerPos.getZ() + 0.5,
+                        SoundEvents.WOOL_PLACE, SoundSource.PLAYERS, 1.65f, 0.65f);
+                level.playSound(null, centerPos.getX() + 0.5, centerPos.getY() + 1.5, centerPos.getZ() + 0.5,
+                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.25f, 1.25f);
+                player.displayClientMessage(Component.literal("☁ Исполинский Небесный Остров (~23×23) с облачными холмами создан на 24с!")
                         .withStyle(ChatFormatting.AQUA), true);
             }
             case AWAKENED_CLOUD_FORM -> {
@@ -1680,12 +1685,14 @@ public class SpellManager {
                         .withStyle(ChatFormatting.YELLOW), true);
             }
             case AWAKENED_THUNDERHEAD -> {
-                // 4. «Грозовая Туча Суда»: колоссальная 8-бл. грозовая туча в небе (7с), сбрасывающая огромные разветвлённые молнии!
-                Vec3 ground = snapToSurface(level, raycastGround(level, player, 22.0));
-                level.playSound(null, ground.x, ground.y + 8.0, ground.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.65f, 0.78f);
+                // 4. «Грозовая Туча Суда»: ВЫСОКО В НЕБЕ (+25 бл.) колоссальная 30-бл. туча (10с) + титанические молнии, которые можно СХВАТИТЬ и МЕТНУТЬ!
+                Vec3 ground = snapToSurface(level, raycastGround(level, player, 26.0));
+                level.playSound(null, ground.x, ground.y + 18.0, ground.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.0f, 0.68f);
                 scheduleTask(new AwakenedThunderheadTask(level, player.getUUID(), ground));
-                PacketDistributor.sendToPlayersNear(level, null, ground.x, ground.y + 8.5, ground.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_THUNDERHEAD_STORM, ground.x, ground.y + 8.5, ground.z, 0, 140, 0, 8.0f));
+                PacketDistributor.sendToPlayersNear(level, null, ground.x, ground.y + 25.0, ground.z, 200.0,
+                        new VfxPayload(VfxPayload.TYPE_THUNDERHEAD_STORM, ground.x, ground.y + 25.0, ground.z, 0, 200, 0, 15.0f));
+                player.displayClientMessage(Component.literal("⚡ ГРОЗОВАЯ ТУЧА СУДА поднялась в небеса! Когда падает молния: [Shift] или [ПКМ] — СХВАТИТЬ!")
+                        .withStyle(ChatFormatting.AQUA), true);
             }
             case AWAKENED_LULLABY_MIST -> {
                 // 5. «Колыбель Тумана»: плывущая 6.5-бл. сонная облачная гряда (6.5с) -> Глубокий Сон (x1.85 крит + хил)!
@@ -8016,14 +8023,22 @@ public class SpellManager {
         }
     }
 
-    // 4. ГРОЗОВАЯ ТУЧА СУДА (7с: огромная 8-бл. туча в небе сбрасывает разветвлённые мега-молнии каждые 1.1с!)
+    // 4. ГРОЗОВАЯ ТУЧА СУДА (v0.35.0: высоко в небе +25 бл., 30-бл. туча, титанические молнии с окном захвата 1.2с!)
     private static class AwakenedThunderheadTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final Vec3 groundCenter;
         private int age = 0;
-        private static final int DURATION = 140;
-        private static final double RADIUS = 8.0;
+        private static final int DURATION = 200;
+        private static final double RADIUS = 12.5;
+        private static final double CLOUD_ALT = 25.0;
+        private static final int DESCENT_TICKS = 24;
+
+        private boolean boltDescending = false;
+        private int boltTimer = 0;
+        private Vec3 pendingCloudOrigin;
+        private Vec3 pendingStrikeGround;
+        private LivingEntity pendingPrimary;
 
         AwakenedThunderheadTask(ServerLevel level, UUID casterId, Vec3 groundCenter) {
             this.level = level; this.casterId = casterId; this.groundCenter = groundCenter;
@@ -8032,52 +8047,180 @@ public class SpellManager {
         @Override
         public boolean tick() {
             age++;
-            if (age == 8 || (age > 8 && age < DURATION - 6 && age % 22 == 8)) {
-                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-                float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
 
+            // Запускаем схождение титанической молнии с неба на тиках 10, 56, 102, 148!
+            if (!boltDescending && (age == 10 || age == 56 || age == 102 || age == 148)) {
                 List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(groundCenter, groundCenter).inflate(RADIUS, 8.0, RADIUS),
+                        new AABB(groundCenter, groundCenter).inflate(RADIUS, 10.0, RADIUS),
                         e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(groundCenter) <= RADIUS);
 
-                Vec3 strikeGround;
-                LivingEntity primary = null;
                 if (!victims.isEmpty()) {
-                    primary = victims.get(level.random.nextInt(victims.size()));
-                    strikeGround = primary.position();
+                    pendingPrimary = victims.get(level.random.nextInt(victims.size()));
+                    pendingStrikeGround = pendingPrimary.position();
                 } else {
+                    pendingPrimary = null;
                     double a = level.random.nextDouble() * Math.PI * 2.0;
-                    double r = level.random.nextDouble() * (RADIUS * 0.72);
-                    strikeGround = snapToSurface(level, groundCenter.add(Math.cos(a) * r, 0, Math.sin(a) * r));
+                    double r = level.random.nextDouble() * (RADIUS * 0.65);
+                    pendingStrikeGround = snapToSurface(level, groundCenter.add(Math.cos(a) * r, 0, Math.sin(a) * r));
                 }
 
-                Vec3 cloudOrigin = new Vec3(strikeGround.x + (level.random.nextDouble() - 0.5) * 2.2,
-                        groundCenter.y + 8.8, strikeGround.z + (level.random.nextDouble() - 0.5) * 2.2);
+                pendingCloudOrigin = new Vec3(
+                        pendingStrikeGround.x + (level.random.nextDouble() - 0.5) * 3.5,
+                        groundCenter.y + CLOUD_ALT,
+                        pendingStrikeGround.z + (level.random.nextDouble() - 0.5) * 3.5
+                );
+                boltDescending = true;
+                boltTimer = 0;
 
-                level.playSound(null, strikeGround.x, strikeGround.y + 1.0, strikeGround.z,
-                        SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.55f, 0.85f + level.random.nextFloat() * 0.25f);
-                level.playSound(null, strikeGround.x, strikeGround.y + 1.0, strikeGround.z,
-                        SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 1.35f, 0.95f);
+                // Регистрируем молнию как доступную для захвата в руку на 24 тика (1.2с)!
+                CloudManager.registerCatchableBolt(level, casterId, pendingCloudOrigin, pendingStrikeGround, DESCENT_TICKS);
 
-                PacketDistributor.sendToPlayersNear(level, null, strikeGround.x, strikeGround.y + 1.0, strikeGround.z, 150.0,
-                        new VfxPayload(VfxPayload.TYPE_MEGA_LIGHTNING_STRIKE, cloudOrigin.x, cloudOrigin.y, cloudOrigin.z,
-                                strikeGround.x, strikeGround.y + 0.1, strikeGround.z, 1.75f));
+                level.playSound(null, pendingStrikeGround.x, pendingStrikeGround.y + 12.0, pendingStrikeGround.z,
+                        SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.45f, 1.25f);
+                PacketDistributor.sendToPlayersNear(level, null, pendingStrikeGround.x, pendingStrikeGround.y + 10.0, pendingStrikeGround.z, 200.0,
+                        new VfxPayload(VfxPayload.TYPE_DESCENDING_SKY_BOLT,
+                                pendingCloudOrigin.x, pendingCloudOrigin.y, pendingCloudOrigin.z,
+                                pendingStrikeGround.x, pendingStrikeGround.y + 0.1, pendingStrikeGround.z, (float) DESCENT_TICKS));
 
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(strikeGround, strikeGround).inflate(3.6, 4.5, 3.6),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(strikeGround) <= 3.7)) {
-                    boolean sleeping = CloudManager.consumeSleepForCombo(level, e);
-                    float dmg = (e == primary ? 14.5f : 9.5f) * mult * (sleeping ? 1.65f : 1.0f);
-                    boolean wasAlive = e.isAlive();
-                    e.hurt(level.damageSources().lightningBolt(), dmg);
-                    e.setDeltaMovement(e.getDeltaMovement().x * 0.4, 0.45, e.getDeltaMovement().z * 0.4);
-                    e.hurtMarked = true;
-                    if (caster != null) {
-                        WizardProgressionManager.grantCombatXp(caster, "awakened_thunderhead", e, wasAlive && !e.isAlive(), sleeping ? 5 : 2);
-                    }
+                if (caster != null && caster.isAlive() && !CloudManager.isHoldingLightning(caster)) {
+                    caster.displayClientMessage(
+                            Component.literal("⚡ ТИТАНИЧЕСКАЯ МОЛНИЯ СХОДИТ С НЕБА! [Shift] или [ПКМ] — СХВАТИТЬ В РУКУ!")
+                                    .withStyle(ChatFormatting.YELLOW), true);
                 }
             }
+
+            if (boltDescending) {
+                boltTimer++;
+                // Если маг УСПЕЛ СХВАТИТЬ молнию -> она ушла в его руку, в землю не бьёт!
+                if (CloudManager.wasCatchableBoltGrabbed(casterId)) {
+                    boltDescending = false;
+                    CloudManager.clearCatchableBolt(casterId);
+                } else if (boltTimer >= DESCENT_TICKS) {
+                    // Маг НЕ схватил молнию -> ОГРОМНАЯ ТИТАНИЧЕСКАЯ МОЛНИЯ СОКРУШАЕТ ЗЕМЛЮ!
+                    boltDescending = false;
+                    CloudManager.clearCatchableBolt(casterId);
+                    strikeTitanicGroundBolt(level, casterId, pendingCloudOrigin, pendingStrikeGround, pendingPrimary, "awakened_thunderhead", 18.5f, 5.5);
+                }
+            }
+
             return age < DURATION;
+        }
+    }
+
+    private static void strikeTitanicGroundBolt(ServerLevel level, UUID casterId, Vec3 skyOrigin, Vec3 impactGround,
+                                                LivingEntity primary, String spellId, float baseDmg, double aoeRadius) {
+        ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+        float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
+
+        level.playSound(null, impactGround.x, impactGround.y + 2.0, impactGround.z,
+                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.2f, 0.72f);
+        level.playSound(null, impactGround.x, impactGround.y + 2.0, impactGround.z,
+                SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 2.0f, 0.80f);
+        level.playSound(null, impactGround.x, impactGround.y + 2.0, impactGround.z,
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.45f, 0.75f);
+
+        PacketDistributor.sendToPlayersNear(level, null, impactGround.x, impactGround.y + 2.0, impactGround.z, 210.0,
+                new VfxPayload(VfxPayload.TYPE_TITANIC_LIGHTNING,
+                        skyOrigin.x, skyOrigin.y, skyOrigin.z,
+                        impactGround.x, impactGround.y + 0.1, impactGround.z, 2.4f));
+
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
+                new AABB(impactGround, impactGround).inflate(aoeRadius, 6.0, aoeRadius),
+                ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(impactGround) <= aoeRadius + 0.2)) {
+            boolean sleeping = CloudManager.consumeSleepForCombo(level, e);
+            float dmg = (e == primary ? baseDmg : baseDmg * 0.72f) * mult * (sleeping ? 1.65f : 1.0f);
+            boolean wasAlive = e.isAlive();
+            e.hurt(level.damageSources().lightningBolt(), dmg);
+            Vec3 out = e.position().subtract(impactGround);
+            Vec3 h = new Vec3(out.x, 0, out.z);
+            h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
+            e.setDeltaMovement(h.x * 0.65, 0.62, h.z * 0.65);
+            e.hurtMarked = true;
+            if (caster != null) {
+                WizardProgressionManager.grantCombatXp(caster, spellId, e, wasAlive && !e.isAlive(), sleeping ? 6 : 3);
+            }
+        }
+    }
+
+    /**
+     * МЕТНУТЬ СХВАЧЕННУЮ ГИГАНТСКУЮ МОЛНИЮ туда, куда смотрит игрок (0 Маны, без КД)!
+     */
+    public static void launchThrownGiantLightning(ServerLevel level, ServerPlayer caster) {
+        if (!CloudManager.consumeHeldLightning(level, caster)) return;
+        Vec3 look = caster.getLookAngle().normalize();
+        Vec3 start = caster.getEyePosition().add(look.scale(1.1)).add(0, -0.15, 0);
+        Vec3 vel = look.scale(2.85);
+
+        level.playSound(null, start.x, start.y, start.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.65f, 1.25f);
+        level.playSound(null, start.x, start.y, start.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 1.55f, 1.35f);
+
+        scheduleTask(new ThrownGiantLightningTask(level, caster.getUUID(), start, vel));
+        PacketDistributor.sendToPlayersNear(level, null, start.x, start.y, start.z, 200.0,
+                new VfxPayload(VfxPayload.TYPE_THROWN_GIANT_LIGHTNING, start.x, start.y, start.z,
+                        vel.x, vel.y, vel.z, 2.2f));
+        caster.displayClientMessage(Component.literal("⚡ ВЫ МЕТНУЛИ ГИГАНТСКУЮ МОЛНИЮ!").withStyle(ChatFormatting.GOLD), true);
+    }
+
+    private static class ThrownGiantLightningTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos;
+        private final Vec3 vel;
+        private int age = 0;
+
+        ThrownGiantLightningTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 vel) {
+            this.level = level; this.casterId = casterId; this.pos = start; this.vel = vel;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 next = pos.add(vel);
+
+            List<LivingEntity> hits = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(1.85),
+                    e -> e.isAlive() && !e.getUUID().equals(casterId));
+            if (!hits.isEmpty()) {
+                LivingEntity primary = hits.get(0);
+                detonateThrownLightning(primary.position(), primary);
+                return false;
+            }
+
+            BlockHitResult bHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (bHit.getType() != HitResult.Type.MISS) {
+                detonateThrownLightning(bHit.getLocation(), null);
+                return false;
+            }
+
+            pos = next;
+            if (age >= 17) {
+                detonateThrownLightning(pos, null);
+                return false;
+            }
+            return true;
+        }
+
+        private void detonateThrownLightning(Vec3 impact, LivingEntity primary) {
+            Vec3 skyTop = impact.add(0, 26.0, 0);
+            // Титанический взрыв брошенной молнии + небесный мега-удар в точку попадания!
+            strikeTitanicGroundBolt(level, casterId, skyTop, impact, primary, "awakened_thunderhead", 26.5f, 6.5);
+
+            // Цепные разряды перескакивают ещё на 4 врагов в радиусе 10.5 бл.!
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
+            List<LivingEntity> chains = level.getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(10.5, 6.0, 10.5),
+                            e -> e.isAlive() && e != primary && !e.getUUID().equals(casterId) && e.position().distanceTo(impact) > 4.0)
+                    .stream()
+                    .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(impact)))
+                    .limit(4)
+                    .toList();
+            for (LivingEntity c : chains) {
+                Vec3 cp = c.position().add(0, c.getBbHeight() * 0.55, 0);
+                c.hurt(level.damageSources().lightningBolt(), 11.5f * mult);
+                PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y + 1.0, impact.z, 170.0,
+                        new VfxPayload(VfxPayload.TYPE_MEGA_LIGHTNING_STRIKE, impact.x, impact.y + 1.0, impact.z,
+                                cp.x, cp.y, cp.z, 1.25f));
+            }
         }
     }
 

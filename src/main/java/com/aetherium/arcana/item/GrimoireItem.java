@@ -2,6 +2,7 @@ package com.aetherium.arcana.item;
 
 import com.aetherium.arcana.client.ClientMagicState;
 import com.aetherium.arcana.magic.ArcaneEquipmentHelper;
+import com.aetherium.arcana.magic.CloudManager;
 import com.aetherium.arcana.magic.GrimoireData;
 import com.aetherium.arcana.magic.MagicSchool;
 import com.aetherium.arcana.magic.PlayerMagicManager;
@@ -105,6 +106,19 @@ public class GrimoireItem extends Item {
                                 .withStyle(ChatFormatting.GRAY), true);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
+
+        // Приоритет 1: если игрок держит в руке схваченную гигантскую молнию -> ПКМ мгновенно метает её (0 Маны, без КД)!
+        if (!level.isClientSide && level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+            if (CloudManager.isHoldingLightning(sp)) {
+                SpellManager.launchThrownGiantLightning(sl, sp);
+                return InteractionResultHolder.sidedSuccess(stack, false);
+            }
+            if (CloudManager.hasCatchableBolt(sp.getUUID()) && data.getSelectedSpell() == Spell.AWAKENED_THUNDERHEAD) {
+                if (CloudManager.tryCatchDescendingLightning(sl, sp)) {
+                    return InteractionResultHolder.sidedSuccess(stack, false);
+                }
+            }
         }
 
         Spell spell = data.getSelectedSpell();

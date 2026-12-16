@@ -28,14 +28,24 @@ public class ClientCloudStatusManager {
         public int sleepTicks;
         public int sunTicks;
         public int cloudFormTicks;
-        CloudClientEntry(int entityId, int sleepTicks, int sunTicks, int cloudFormTicks) {
-            this.entityId = entityId; this.sleepTicks = sleepTicks; this.sunTicks = sunTicks; this.cloudFormTicks = cloudFormTicks;
+        public int heldLightningTicks;
+
+        CloudClientEntry(int entityId, int sleepTicks, int sunTicks, int cloudFormTicks, int heldLightningTicks) {
+            this.entityId = entityId;
+            this.sleepTicks = sleepTicks;
+            this.sunTicks = sunTicks;
+            this.cloudFormTicks = cloudFormTicks;
+            this.heldLightningTicks = heldLightningTicks;
         }
     }
 
     public static void handleSync(CloudStatusSyncPayload p) {
-        if (p.sleepTicks() <= 0 && p.sunTicks() <= 0 && p.cloudFormTicks() <= 0) ENTRIES.remove(p.entityId());
-        else ENTRIES.put(p.entityId(), new CloudClientEntry(p.entityId(), p.sleepTicks(), p.sunTicks(), p.cloudFormTicks()));
+        if (p.sleepTicks() <= 0 && p.sunTicks() <= 0 && p.cloudFormTicks() <= 0 && p.heldLightningTicks() <= 0) {
+            ENTRIES.remove(p.entityId());
+        } else {
+            ENTRIES.put(p.entityId(), new CloudClientEntry(
+                    p.entityId(), p.sleepTicks(), p.sunTicks(), p.cloudFormTicks(), p.heldLightningTicks()));
+        }
     }
 
     public static Collection<CloudClientEntry> getAll() { return ENTRIES.values(); }
@@ -77,8 +87,10 @@ public class ClientCloudStatusManager {
             if (e.sleepTicks > 0) e.sleepTicks--;
             if (e.sunTicks > 0) e.sunTicks--;
             if (e.cloudFormTicks > 0) e.cloudFormTicks--;
+            if (e.heldLightningTicks > 0) e.heldLightningTicks--;
             Entity ent = mc.level.getEntity(e.entityId);
-            if ((e.sleepTicks <= 0 && e.sunTicks <= 0 && e.cloudFormTicks <= 0) || !(ent instanceof LivingEntity living) || !living.isAlive()) {
+            if ((e.sleepTicks <= 0 && e.sunTicks <= 0 && e.cloudFormTicks <= 0 && e.heldLightningTicks <= 0)
+                    || !(ent instanceof LivingEntity living) || !living.isAlive()) {
                 it.remove(); continue;
             }
             if (e.sleepTicks > 0 && tickCounter % 5 == 0) {
@@ -98,6 +110,13 @@ public class ClientCloudStatusManager {
                 Vec3 sp = living.position().add(Math.cos(ang) * 0.75, 0.35 + ((tickCounter % 8) * 0.16), Math.sin(ang) * 0.75);
                 boolean gold = (tickCounter / 2) % 2 == 0;
                 VfxEngine.spawnEmber(sp, new Vec3(0, 0.03, 0), 0.12f, 18, gold ? 1.00f : 0.62f, gold ? 0.92f : 0.92f, gold ? 0.48f : 1.00f);
+            }
+            if (e.heldLightningTicks > 0 && tickCounter % 2 == 0) {
+                double ang = (tickCounter * 1.35 + e.entityId) % (Math.PI * 2.0);
+                Vec3 sp = living.position().add(Math.cos(ang) * 0.85, 0.75 + ((tickCounter % 6) * 0.20), Math.sin(ang) * 0.85);
+                boolean gold = (tickCounter / 2) % 2 == 0;
+                VfxEngine.spawnEmber(sp, new Vec3(Math.cos(ang) * 0.04, 0.05, Math.sin(ang) * 0.04), 0.12f, 14,
+                        gold ? 1.00f : 0.48f, gold ? 0.92f : 0.94f, gold ? 0.42f : 1.00f);
             }
         }
     }
