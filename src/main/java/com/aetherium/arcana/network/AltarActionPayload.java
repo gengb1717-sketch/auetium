@@ -80,7 +80,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case GOLEM -> ChatFormatting.GOLD;
             case LIGHTNING -> ChatFormatting.AQUA;
             case ILLUSION -> ChatFormatting.LIGHT_PURPLE;
-            case DEATH -> ChatFormatting.DARK_RED;
+            case DEATH -> ChatFormatting.GRAY;
             default -> ChatFormatting.YELLOW;
         };
     }

@@ -2,6 +2,7 @@ package com.aetherium.arcana.registry;
 
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.entity.ArcaneGolemEntity;
+import com.aetherium.arcana.entity.ShadowReaperEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -19,6 +20,13 @@ public class ModEntities {
                             .sized(1.25f, 2.55f)
                             .clientTrackingRange(10)
                             .build("arcane_golem"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<ShadowReaperEntity>> SHADOW_REAPER =
+            ENTITY_TYPES.register("shadow_reaper", () ->
+                    EntityType.Builder.of(ShadowReaperEntity::new, MobCategory.MISC)
+                            .sized(1.05f, 2.85f)
+                            .clientTrackingRange(12)
+                            .build("shadow_reaper"));
 
     public static void register(IEventBus eventBus) {
         ENTITY_TYPES.register(eventBus);

@@ -40,30 +40,25 @@ void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    // 1. Клубящийся смоляно-чёрный теневой дым + призрачная бирюзово-пепельная окантовка душ!
-    float smoke = fbm(vec2(uv.x * 4.5 + sin(uv.y * 4.0 - t * 1.8) * 0.35, uv.y * 5.5 - t * 2.4));
-    float detail = vnoise(vec2(uv.x * 12.0 - t * 1.0, uv.y * 12.0 - t * 3.8));
+    // Клубящийся смоляно-чёрный пепел + холодный призрачно-серебряный дым душ
+    float smoke = fbm(vec2(uv.x * 4.2 + sin(uv.y * 4.5 - t * 1.9) * 0.35, uv.y * 5.2 - t * 2.5));
+    float wisp  = vnoise(vec2(uv.x * 11.0 - t * 1.2, uv.y * 12.0 - t * 3.8));
 
     float edgeX = min(uv.x, 1.0 - uv.x);
-    float rim = smoothstep(0.18, 0.015, edgeX);
+    float rim   = smoothstep(0.20, 0.015, edgeX);
     float razor = smoothstep(0.055, 0.0, edgeX);
+    float fadeY = smoothstep(0.0, 0.14, uv.y) * smoothstep(1.0, 0.78, uv.y);
 
-    vec3 colPitchBlack = vec3(0.03, 0.035, 0.055);
-    vec3 colAshSlate   = vec3(0.16, 0.22, 0.26);
-    vec3 colSoulTeal   = vec3(0.18, 0.88, 0.78);
-    vec3 colPaleBone   = vec3(0.88, 0.92, 0.90);
+    vec3 colInkBlack  = vec3(0.02, 0.025, 0.038);
+    vec3 colSlateAsh  = vec3(0.24, 0.29, 0.38);
+    vec3 colFrostMist = vec3(0.68, 0.78, 0.90);
+    vec3 colSoulPale  = vec3(0.92, 0.96, 1.00);
 
-    vec3 rgb = mix(colPitchBlack, colAshSlate, smoothstep(0.28, 0.74, smoke));
-    rgb = mix(rgb, colSoulTeal, clamp(rim * 0.78 + smoothstep(0.68, 0.92, smoke * 0.65 + detail * 0.35) * 0.75, 0.0, 1.0));
-    rgb = mix(rgb, colPaleBone, clamp(razor * 0.75, 0.0, 0.90));
+    vec3 rgb = mix(colInkBlack, colSlateAsh, smoothstep(0.30, 0.76, smoke));
+    rgb = mix(rgb, colFrostMist, clamp(rim * 0.75 + smoothstep(0.68, 0.92, smoke * 0.65 + wisp * 0.35) * 0.72, 0.0, 0.95));
+    rgb = mix(rgb, colSoulPale, clamp(razor * 0.85, 0.0, 0.95));
 
-    // Если вершина окрашена в тёплую кость или алые глаза — уважаем vertexColor!
-    float isBone = smoothstep(0.60, 0.82, min(vertexColor.r, min(vertexColor.g, vertexColor.b)));
-    float isCrimsonEye = smoothstep(0.45, 0.75, vertexColor.r - vertexColor.g);
-    rgb = mix(rgb, vertexColor.rgb * (0.76 + 0.28 * smoke), isBone * 0.85);
-    rgb = mix(rgb, vec3(0.98, 0.14, 0.24), isCrimsonEye * 0.92);
-
-    float alpha = clamp((0.82 + rim * 0.16) * vertexColor.a, 0.0, 0.98);
+    float alpha = clamp((0.68 + smoke * 0.28 + rim * 0.20) * (0.45 + 0.55 * fadeY) * vertexColor.a, 0.0, 0.96);
     if (alpha < 0.01) discard;
     fragColor = vec4(rgb, alpha) * ColorModulator;
 }

@@ -163,6 +163,15 @@ public class VfxEngine {
             case VfxPayload.TYPE_GRIM_REAPER_EXEC -> EFFECTS.add(new GrimReaperExecEffect((int) p.dx(), pos, (int) p.dy(), (float) p.dz(), p.scale()));
             case VfxPayload.TYPE_CORPSE_PILLAR -> EFFECTS.add(new CorpsePillarEffect(pos, p.scale()));
             case VfxPayload.TYPE_DEATH_GATE_MARCH -> EFFECTS.add(new DeathGateMarchEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
+            // Mythic Death School v0.26.0 Black + Cold Spectral-Ash VFX
+            case VfxPayload.TYPE_DEATH_CRESCENT -> EFFECTS.add(new DeathCrescentEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_ARISE_WAVE -> EFFECTS.add(new AriseWaveEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_SOUL_TETHER_LINK -> EFFECTS.add(new SoulTetherLinkEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_SHADOW_EXCHANGE_LINE -> EFFECTS.add(new ShadowExchangeLineEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_SOUL_SIPHON_BEAM -> EFFECTS.add(new SoulSiphonBeamEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_ASH_PILLAR_BLAST -> EFFECTS.add(new AshPillarBlastEffect(pos, p.scale()));
+            case VfxPayload.TYPE_ASHEN_SOVEREIGN_AURA -> EFFECTS.add(new AshenSovereignAuraEffect((int) p.dx(), (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_REAPER_SUMMON_RIFT -> EFFECTS.add(new ReaperSummonRiftEffect(pos, (int) p.dy(), p.scale()));
             // Epic Slime School VFX
             case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
             case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
@@ -626,8 +635,8 @@ public class VfxEngine {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.8f, 0.92f, 0.38f, 1.00f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.68f, -t * 4.4f, 0.36f, 0.96f, 1.00f, alpha * 0.94f);
             } else if (schoolMode == 13) {
-                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.4f, 0.94f, 0.12f, 0.24f, alpha);
-                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.66f, -t * 3.8f, 0.18f, 0.92f, 0.64f, alpha * 0.92f);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.2f, 0.78f, 0.86f, 0.96f, alpha * 0.90f);
+                VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.64f, -t * 3.4f, 0.32f, 0.38f, 0.48f, alpha * 0.88f);
             } else {
                 VfxMeshBuilder.drawMagicRing(poseStack, origin, normal, radius, t * 2.5f, 1.0f, 0.55f, 0.12f, alpha);
                 VfxMeshBuilder.drawMagicRing(poseStack, origin.add(normal.scale(0.18)), normal, radius * 0.65f, -t * 4.2f, 1.0f, 0.9f, 0.45f, alpha * 0.85f);
@@ -646,9 +655,9 @@ public class VfxEngine {
             this.center = center;
             this.scale = scale;
             this.schoolMode = schoolMode;
-            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : (schoolMode == 12 ? 0.92f : (schoolMode == 13 ? 0.92f : 1.0f))))))))))));
-            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : (schoolMode == 9 ? 0.96f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : (schoolMode == 12 ? 0.38f : (schoolMode == 13 ? 0.12f : 0.72f))))))))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : (schoolMode == 9 ? 0.69f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : (schoolMode == 12 ? 1.00f : (schoolMode == 13 ? 0.24f : 0.20f))))))))))));
+            float r = schoolMode == 1 ? 0.45f : (schoolMode == 2 ? 0.25f : (schoolMode == 3 ? 0.76f : (schoolMode == 4 ? 0.92f : (schoolMode == 5 ? 0.82f : (schoolMode == 6 ? 0.90f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : (schoolMode == 12 ? 0.92f : (schoolMode == 13 ? 0.78f : 1.0f))))))))))));
+            float g = schoolMode == 1 ? 0.92f : (schoolMode == 2 ? 0.98f : (schoolMode == 3 ? 0.42f : (schoolMode == 4 ? 0.46f : (schoolMode == 5 ? 0.94f : (schoolMode == 6 ? 0.66f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.86f : (schoolMode == 9 ? 0.96f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : (schoolMode == 12 ? 0.38f : (schoolMode == 13 ? 0.86f : 0.72f))))))))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.24f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.26f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.36f : (schoolMode == 9 ? 0.69f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : (schoolMode == 12 ? 1.00f : (schoolMode == 13 ? 0.96f : 0.20f))))))))))));
             for (int i = 0; i < 36; i++) {
                 double ang = RNG.nextDouble() * Math.PI * 2.0, spd = 0.08 + RNG.nextDouble() * 0.16;
                 spawnEmber(center.add(Math.cos(ang) * 0.4, 0, Math.sin(ang) * 0.4),
@@ -662,9 +671,9 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float t = (age + partialTick) / 44f, alpha = (float) Math.sin(t * Math.PI);
-            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : (schoolMode == 12 ? 0.92f : (schoolMode == 13 ? 0.92f : 1.0f))))))))))));
-            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : (schoolMode == 9 ? 0.95f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : (schoolMode == 12 ? 0.42f : (schoolMode == 13 ? 0.14f : 0.65f))))))))))));
-            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : (schoolMode == 9 ? 0.68f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : (schoolMode == 12 ? 1.00f : (schoolMode == 13 ? 0.26f : 0.15f))))))))))));
+            float r = schoolMode == 1 ? 0.30f : (schoolMode == 2 ? 0.20f : (schoolMode == 3 ? 0.72f : (schoolMode == 4 ? 0.90f : (schoolMode == 5 ? 0.78f : (schoolMode == 6 ? 0.88f : (schoolMode == 7 ? 1.00f : (schoolMode == 8 ? 1.00f : (schoolMode == 9 ? 0.22f : (schoolMode == 10 ? 0.92f : (schoolMode == 11 ? 0.24f : (schoolMode == 12 ? 0.92f : (schoolMode == 13 ? 0.78f : 1.0f))))))))))));
+            float g = schoolMode == 1 ? 0.86f : (schoolMode == 2 ? 0.96f : (schoolMode == 3 ? 0.36f : (schoolMode == 4 ? 0.44f : (schoolMode == 5 ? 0.92f : (schoolMode == 6 ? 0.64f : (schoolMode == 7 ? 0.16f : (schoolMode == 8 ? 0.84f : (schoolMode == 9 ? 0.95f : (schoolMode == 10 ? 0.60f : (schoolMode == 11 ? 0.86f : (schoolMode == 12 ? 0.42f : (schoolMode == 13 ? 0.84f : 0.65f))))))))))));
+            float b = schoolMode == 1 ? 1.0f  : (schoolMode == 2 ? 0.42f : (schoolMode == 3 ? 1.0f  : (schoolMode == 4 ? 0.22f : (schoolMode == 5 ? 1.00f : (schoolMode == 6 ? 0.24f : (schoolMode == 7 ? 0.54f : (schoolMode == 8 ? 0.38f : (schoolMode == 9 ? 0.68f : (schoolMode == 10 ? 0.30f : (schoolMode == 11 ? 1.00f : (schoolMode == 12 ? 1.00f : (schoolMode == 13 ? 0.95f : 0.15f))))))))))));
 
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.2 + t * 2.4, 0), new Vec3(0, 1, 0),
@@ -9728,8 +9737,8 @@ public class VfxEngine {
     }
 
     // =========================================================================
-    // MYTHIC DEATH SCHOOL 3D VFX (v0.23.0):
-    // КРОВАВАЯ КОСА, ПРОКЛЯТИЯ, КРОВАВЫЕ КОПЬЯ, КОСТЯНАЯ КЛЕТКА И ПОВЕЛИТЕЛЬ МЁРТВЫХ!
+    // MYTHIC DEATH SCHOOL v0.26.0 VFX — PITCH BLACK + COLD SPECTRAL SILVER-ASH
+    // (ZERO BLOCKY CUBES, ZERO PINK DOME WASHOUT, ZERO TOXIC TEAL!)
     // =========================================================================
 
     private static void renderDeathStatuses(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
@@ -9746,464 +9755,106 @@ public class VfxEngine {
             double y = living.yo + (living.getY() - living.yo) * partialTick;
             double z = living.zo + (living.getZ() - living.zo) * partialTick;
             float h = living.getBbHeight();
-            float w = Math.max(0.65f, living.getBbWidth());
+            float w = Math.max(0.62f, living.getBbWidth());
 
-            // 1. КРОВОТЕЧЕНИЕ: пульсирующие алые кольца крови и кружащие капли-осколки крови вокруг тела!
-            if (de.bleedTicks > 0) {
-                float fade = Math.min(1f, de.bleedTicks / 10f);
+            // 1. МЕТКА СМЕРТИ (фокус для армии): лаконичное холодное серебряно-пепельное кольцо над врагом
+            if (de.markTicks > 0) {
+                float fade = Math.min(1f, de.markTicks / 10f);
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.38, z), new Vec3(0, 1, 0),
+                        w * 0.86f * fade, timeSec * 2.4f, 0.80f, 0.88f, 0.98f, 0.86f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 2. ОКОВЫ ЗАГРОБЬЯ: вращающееся чёрно-пепельное кольцо оков на поясе + нижний знак
+            if (de.chainTicks > 0) {
+                float fade = Math.min(1f, de.chainTicks / 10f);
                 VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-                for (int k = 0; k < 2; k++) {
-                    double a = timeSec * 3.4 + k * Math.PI + de.entityId;
-                    Vec3 p = new Vec3(x + Math.cos(a) * (w * 0.82), y + h * 0.55 + Math.sin(timeSec * 4.5 + k * 2.0) * 0.25, z + Math.sin(a) * (w * 0.82));
-                    VfxMeshBuilder.drawPlasmaSphere(poseStack, p, 0.14f * fade, 6, 8, timeSec * 3f, 0.98f, 0.10f, 0.20f, 0.92f * fade);
-                }
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h * 0.52, z), new Vec3(0, 1, 0),
+                        w * 1.05f * fade, -timeSec * 3.2f, 0.78f, 0.86f, 0.96f, 0.90f * fade);
                 VfxMeshBuilder.endAdditive();
 
                 VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
                 VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.08, z), new Vec3(0, 1, 0),
-                        w * 1.05f * fade, timeSec * 2.6f, 0.94f, 0.10f, 0.22f, 0.78f * fade);
+                        w * 1.15f * fade, timeSec * 1.8f, 0.70f, 0.80f, 0.92f, 0.62f * fade);
                 VfxMeshBuilder.endAdditive();
             }
 
-            // 2. ПРОКЛЯТИЕ УВЯДАНИЯ: мрачный некро-изумрудный ореол-печать над головой цели!
-            if (de.curseTicks > 0) {
-                float fade = Math.min(1f, de.curseTicks / 10f);
-                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.42, z), new Vec3(0, 1, 0),
-                        w * 0.98f * fade, -timeSec * 2.2f, 0.16f, 0.92f, 0.62f, 0.92f * fade);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + h + 0.46, z), new Vec3(0, 1, 0),
-                        w * 0.56f * fade, timeSec * 3.6f, 0.94f, 0.14f, 0.28f, 0.85f * fade);
+            // 3. ПОКРОВ ПЕПЛА (Wraith Form на маге): струящиеся смоляно-чёрные теневые ленты + пепельный ореол!
+            if (de.wraithTicks > 0 && !(living == mc.player && mc.options.getCameraType().isFirstPerson())) {
+                float fade = Math.min(1f, de.wraithTicks / 12f);
+                VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
+                for (int s = 0; s < 3; s++) {
+                    List<Vec3> pts = new ArrayList<>(12);
+                    double baseA = timeSec * 2.1 + s * (Math.PI * 2.0 / 3.0);
+                    for (int i = 0; i <= 10; i++) {
+                        float f = i / 10.0f;
+                        double a = baseA + f * Math.PI * 1.3;
+                        double r = (0.72 + 0.25 * Math.sin(f * Math.PI)) * fade;
+                        pts.add(new Vec3(x + Math.cos(a) * r, y + 0.15 + f * (h + 0.25), z + Math.sin(a) * r));
+                    }
+                    VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.22f * fade, 0.76f, 0.84f, 0.94f, 0.88f * fade);
+                }
                 VfxMeshBuilder.endAdditive();
             }
 
-            // 3. ТАНЕЦ МАРИОНЕТКИ: парящий 3D-Крест Кукловода из кости над головой + 3 натянутые алые нити!
-            if (de.puppetTicks > 0) {
-                float fade = Math.min(1f, de.puppetTicks / 8f);
-                Vec3 crossPos = new Vec3(x, y + h + 1.35 + Math.sin(timeSec * 3.2 + de.entityId) * 0.12, z);
-                float yaw = timeSec * 1.1f + de.entityId;
-                Vec3 rAxis = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
-
-                VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-                VfxMeshBuilder.drawPuppetCross3D(poseStack, crossPos, yaw, 1.05f * fade, 0.96f * fade);
-                // 3 тонкие натянутые алые нити от перекладин креста к голове и плечам марионетки!
-                VfxMeshBuilder.drawBeam(poseStack, crossPos, new Vec3(x, y + h * 0.92, z), 0.032f * fade, 0.96f, 0.08f, 0.18f, 0.95f * fade);
-                VfxMeshBuilder.drawBeam(poseStack, crossPos.add(rAxis.scale(0.62 * fade)), new Vec3(x + rAxis.x * 0.35, y + h * 0.65, z + rAxis.z * 0.35), 0.028f * fade, 0.96f, 0.08f, 0.18f, 0.92f * fade);
-                VfxMeshBuilder.drawBeam(poseStack, crossPos.subtract(rAxis.scale(0.62 * fade)), new Vec3(x - rAxis.x * 0.35, y + h * 0.65, z - rAxis.z * 0.35), 0.028f * fade, 0.96f, 0.08f, 0.18f, 0.92f * fade);
-                VfxMeshBuilder.endAdditive();
-            }
-
-            // 4. ВЕРНАЯ НЕЖИТЬ МАГА: светящееся некро-кольцо под ногами (а в Кровавом Бешенстве — пылающее алое!)
+            // 4. СОЮЗНАЯ НЕЖИТЬ МАГА: сдержанное чёрно-серебряное теневое кольцо под ногами
             if (de.undeadTicks > 0) {
                 float fade = Math.min(1f, de.undeadTicks / 12f);
                 boolean frenzy = de.frenzyTicks > 0;
                 VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
                 VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.06, z), new Vec3(0, 1, 0),
-                        w * 1.05f * fade, timeSec * (frenzy ? 4.2f : 1.6f),
-                        frenzy ? 0.98f : 0.16f, frenzy ? 0.14f : 0.90f, frenzy ? 0.24f : 0.62f, 0.82f * fade);
+                        w * (frenzy ? 1.18f : 0.96f) * fade, timeSec * (frenzy ? 3.8f : 1.4f),
+                        frenzy ? 0.92f : 0.64f, frenzy ? 0.96f : 0.74f, 1.00f, (frenzy ? 0.85f : 0.56f) * fade);
                 VfxMeshBuilder.endAdditive();
             }
         }
     }
 
-    // DEATH VFX 1: Взрыв живой крови (isBlood=true) или некро-пламени душ (isBlood=false)!
+    // Чистый чёрно-пепельный всплеск (без розовых куполов!)
     private static class DeathBurstEffect implements VfxEffect {
-        final Vec3 center; final boolean isBlood; final float scale; int age = 0;
-
-        DeathBurstEffect(Vec3 center, boolean isBlood, float scale) {
-            this.center = center; this.isBlood = isBlood; this.scale = scale;
-            int cnt = Math.min(72, (int) (26 * scale));
+        final Vec3 center; final float scale; int age = 0;
+        DeathBurstEffect(Vec3 center, boolean unused, float scale) {
+            this.center = center; this.scale = scale;
+            int cnt = Math.min(44, (int) (18 * scale));
             for (int i = 0; i < cnt; i++) {
                 double th = RNG.nextDouble() * Math.PI * 2.0, ph = (RNG.nextDouble() - 0.25) * Math.PI;
-                double spd = (0.14 + RNG.nextDouble() * 0.34) * Math.min(2.0, scale);
-                boolean accent = (i % 4 == 0);
-                spawnEmber(center, new Vec3(Math.cos(th) * Math.cos(ph) * spd, Math.sin(ph) * spd + 0.14, Math.sin(th) * Math.cos(ph) * spd),
-                        0.15f, 18 + RNG.nextInt(14),
-                        isBlood ? (accent ? 0.18f : 0.96f) : (accent ? 0.94f : 0.18f),
-                        isBlood ? (accent ? 0.90f : 0.10f) : (accent ? 0.14f : 0.92f),
-                        isBlood ? (accent ? 0.62f : 0.20f) : (accent ? 0.24f : 0.64f));
+                double spd = (0.12 + RNG.nextDouble() * 0.28) * Math.min(1.8, scale);
+                boolean pale = (i % 3 == 0);
+                spawnEmber(center, new Vec3(Math.cos(th) * Math.cos(ph) * spd, Math.sin(ph) * spd + 0.12, Math.sin(th) * Math.cos(ph) * spd),
+                        0.12f, 16 + RNG.nextInt(12),
+                        pale ? 0.88f : 0.24f, pale ? 0.92f : 0.28f, pale ? 1.00f : 0.36f);
             }
         }
-
-        @Override public boolean tick() { return ++age < 24; }
-
+        @Override public boolean tick() { return ++age < 20; }
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float t = (age + partialTick) / 24f, expand = 1f - (float) Math.pow(1f - t, 3.0), fade = Math.max(0f, 1f - t * t);
-            var shader = isBlood ? ModShaders.BLOOD_CRIMSON : ModShaders.NECRO_SOUL;
-            float r = isBlood ? 0.96f : 0.18f, g = isBlood ? 0.10f : 0.92f, b = isBlood ? 0.22f : 0.64f;
-
-            VfxMeshBuilder.beginTranslucent(shader);
-            for (int k = 0; k < 8; k++) {
-                double a = k * (Math.PI / 3.0) + 0.3;
-                Vec3 dir = new Vec3(Math.cos(a), 0.32, Math.sin(a)).normalize();
-                Vec3 p = center.add(dir.scale((0.3f + 2.2f * expand) * scale));
-                VfxMeshBuilder.drawIceLance(poseStack, p, dir, 1.0f * scale, 0.16f * scale, timeSec * 8f + k, r, g, b, 0.94f * fade);
-            }
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.6f + 2.9f * expand) * scale,
-                    t * 3.2f, r, g, b, fade);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 2: «КРОВАВАЯ КОСА» — гигантская 3D-Коса из кости и крови на 165° с багровым шлейфом!
-    private static class BloodScytheSweepEffect implements VfxEffect {
-        final Vec3 origin, flatDir, right;
-        final int maxAge;
-        final float length;
-        final List<Vec3> outerTrail = new ArrayList<>();
-        final List<Vec3> innerTrail = new ArrayList<>();
-        int age = 0;
-
-        BloodScytheSweepEffect(Vec3 origin, Vec3 flatDir, int duration, float length) {
-            this.origin = origin;
-            Vec3 f = new Vec3(flatDir.x, 0, flatDir.z);
-            this.flatDir = f.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : f.normalize();
-            this.right = this.flatDir.cross(new Vec3(0, 1, 0)).normalize();
-            this.maxAge = Math.max(16, duration + 10);
-            this.length = Math.max(4.5f, length);
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            if (age >= 1 && age <= 9) {
-                float p = (age - 1) / 8.0f;
-                float ease = p < 0.5f ? (2f * p * p) : (1f - (float) Math.pow(-2f * p + 2f, 2.0) / 2f);
-                double ang = -1.62 + ease * 3.24;
-                Vec3 d = flatDir.scale(Math.cos(ang)).add(right.scale(Math.sin(ang))).normalize();
-                Vec3 tipOut = origin.add(d.scale(length * 0.96)).add(0, 0.15, 0);
-                Vec3 tipIn  = origin.add(d.scale(length * 0.58)).add(0, 0.15, 0);
-                outerTrail.add(tipOut);
-                innerTrail.add(tipIn);
-                for (int i = 0; i < 4; i++) {
-                    spawnEmber(tipOut.add((RNG.nextDouble() - 0.5) * 0.5, (RNG.nextDouble() - 0.5) * 0.3, (RNG.nextDouble() - 0.5) * 0.5),
-                            d.scale(0.16).add(0, 0.06, 0), 0.14f, 16, i == 0 ? 0.18f : 0.96f, i == 0 ? 0.92f : 0.10f, i == 0 ? 0.64f : 0.22f);
-                }
-            }
-            return age < maxAge;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            if (cur <= 12.5f) {
-                float p = Math.min(1f, Math.max(0f, (cur - 0.5f) / 8.5f));
-                float ease = p < 0.5f ? (2f * p * p) : (1f - (float) Math.pow(-2f * p + 2f, 2.0) / 2f);
-                double ang = -1.62 + ease * 3.24;
-                Vec3 hDir = flatDir.scale(Math.cos(ang)).add(right.scale(Math.sin(ang))).normalize();
-                Vec3 bSide = flatDir.scale(-Math.sin(ang)).add(right.scale(Math.cos(ang))).normalize();
-                float a = cur <= 9.5f ? 1.0f : Math.max(0f, 1f - (cur - 9.5f) / 3.0f);
-
-                VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-                VfxMeshBuilder.drawDeathScythe(poseStack, origin.add(0, 0.15, 0), hDir, bSide,
-                        length * 0.92f, 1.32f, 0.98f, 0.12f, 0.24f, 0.96f * a);
-                VfxMeshBuilder.endAdditive();
-            }
-
-            if (outerTrail.size() >= 2) {
-                float fade = cur <= 9f ? 1.0f : Math.max(0f, 1f - (cur - 9f) / (maxAge - 9f));
-                VfxMeshBuilder.beginAdditive(ModShaders.BLOOD_CRIMSON);
-                VfxMeshBuilder.drawRibbon(poseStack, outerTrail, camPos, 0.80f * fade, 0.96f, 0.10f, 0.22f, 0.92f * fade);
-                VfxMeshBuilder.endAdditive();
-
-                VfxMeshBuilder.beginAdditive(ModShaders.NECRO_SOUL);
-                VfxMeshBuilder.drawRibbon(poseStack, innerTrail, camPos, 0.34f * fade, 0.22f, 0.94f, 0.68f, 0.80f * fade);
-                VfxMeshBuilder.endAdditive();
-            }
-        }
-    }
-
-    // DEATH VFX 3: Могильный разлом призыва нежити (восходящие души + кольцо крови и кости!)
-    private static class GraveSummonEffect implements VfxEffect {
-        final Vec3 base; final float scale; int age = 0;
-        GraveSummonEffect(Vec3 base, float scale) {
-            this.base = base; this.scale = scale;
-            for (int i = 0; i < 20; i++) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * 1.2 * scale;
-                boolean red = (i % 3 == 0);
-                spawnEmber(base.add(Math.cos(a) * r, 0.15, Math.sin(a) * r),
-                        new Vec3(0, 0.16 + RNG.nextDouble() * 0.18, 0), 0.14f, 22,
-                        red ? 0.96f : 0.18f, red ? 0.12f : 0.92f, red ? 0.24f : 0.64f);
-            }
-        }
-        @Override public boolean tick() { return ++age < 28; }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float t = (age + partialTick) / 28f, fade = Math.max(0f, 1f - t * t);
-            VfxMeshBuilder.beginAdditive(ModShaders.NECRO_SOUL);
-            VfxMeshBuilder.drawPlasmaPillar(poseStack, base, (2.6f + t * 1.4f) * scale, 1.05f * scale * (1f - t * 0.45f),
-                    timeSec * 2.6f, 0.18f, 0.94f, 0.66f, 0.85f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    1.75f * scale, timeSec * 2.4f, 0.94f, 0.12f, 0.24f, 0.92f * fade);
-            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.14, 0), new Vec3(0, 1, 0),
-                    1.15f * scale, -timeSec * 3.6f, 0.18f, 0.92f, 0.64f, 0.88f * fade);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 4: «ПРОКЛЯТИЕ АГОНИИ» — мрачный 6-бл. проклятый круг с восходящими некро-потоками!
-    private static class CurseZoneEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius; int age = 0;
-        CurseZoneEffect(Vec3 center, int duration, float radius) {
-            this.center = center; this.maxAge = duration; this.radius = radius;
-        }
-        @Override
-        public boolean tick() {
-            age++;
-            if (age < maxAge - 8 && age % 2 == 0) {
-                for (int i = 0; i < 4; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                    boolean red = (i == 0);
-                    spawnEmber(center.add(Math.cos(a) * r, 0.2, Math.sin(a) * r),
-                            new Vec3(0, 0.12 + RNG.nextDouble() * 0.10, 0), 0.13f, 22,
-                            red ? 0.96f : 0.16f, red ? 0.12f : 0.92f, red ? 0.24f : 0.62f);
-                }
-            }
-            return age < maxAge;
-        }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 14f)));
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * env, timeSec * 0.65f, 0.16f, 0.92f, 0.62f, 0.92f * env);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
-                    radius * 0.64f * env, -timeSec * 1.25f, 0.94f, 0.12f, 0.24f, 0.88f * env);
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginAdditive(ModShaders.NECRO_SOUL);
-            for (int k = 0; k < 4; k++) {
-                double a = timeSec * 0.75 + k * (Math.PI * 0.5);
-                Vec3 p = center.add(Math.cos(a) * radius * 0.82 * env, 0, Math.sin(a) * radius * 0.82 * env);
-                VfxMeshBuilder.drawPlasmaPillar(poseStack, p, 3.2f * env, 0.42f * env, timeSec * 2.2f + k,
-                        0.18f, 0.94f, 0.64f, 0.68f * env);
-            }
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 5: «КРОВАВЫЕ ШИПЫ» — вырывающиеся из лужи крови острые 3D-Копья Крови!
-    private static class CrimsonSpearEffect implements VfxEffect {
-        final Vec3 base, axis; final float scale, seed; int age = 0;
-        CrimsonSpearEffect(Vec3 base, Vec3 dir, float scale) {
-            this.base = base;
-            this.axis = new Vec3(dir.x * 0.22, 1.0, dir.z * 0.22).normalize();
-            this.scale = scale;
-            this.seed = RNG.nextFloat() * 6.28f;
-            for (int i = 0; i < 14; i++) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.08 + RNG.nextDouble() * 0.20;
-                spawnEmber(base.add(0, 0.2, 0), new Vec3(Math.cos(a) * sp, 0.22 + RNG.nextDouble() * 0.24, Math.sin(a) * sp),
-                        0.14f, 18, 0.96f, 0.08f, 0.20f);
-            }
-        }
-        @Override public boolean tick() { return ++age < 28; }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 3.5f);
-            float sink = cur > 18f ? Math.max(0f, 1f - (cur - 18f) / 10f) : 1f;
-            float env = rise * sink;
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.07, 0), new Vec3(0, 1, 0),
-                    1.65f * scale * rise, timeSec * 2.2f, 0.96f, 0.10f, 0.22f, 0.88f * sink);
-            VfxMeshBuilder.endAdditive();
-
+            float t = (age + partialTick) / 20f, expand = 1f - (1f - t) * (1f - t), fade = Math.max(0f, 1f - t * t);
             VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawCrystalPrism(poseStack, base.add(0, -0.15, 0), 0.42f * scale, 0.22f * scale,
-                    3.6f * scale * env, 5, seed, (float) (axis.x * 0.25), (float) (axis.z * 0.25),
-                    0.96f, 0.10f, 0.22f, 0.96f * sink);
-            VfxMeshBuilder.drawCrystalPrism(poseStack, base.add(Math.cos(seed) * 0.45, -0.15, Math.sin(seed) * 0.45),
-                    0.24f * scale, 0.12f * scale, 1.95f * scale * env, 5, seed + 1.4f,
-                    (float) (Math.cos(seed) * 0.35), (float) (Math.sin(seed) * 0.35),
-                    0.82f, 0.06f, 0.16f, 0.92f * sink);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 6: Живая изогнутая 3D-нить крови (для вампиризма, Кровавой Жатвы и Власти Крови!)
-    private static class BloodTendrilEffect implements VfxEffect {
-        final Vec3 start, end; final float scale; int age = 0;
-        BloodTendrilEffect(Vec3 start, Vec3 end, float scale) {
-            this.start = start; this.end = end; this.scale = scale;
-            for (int i = 0; i < 6; i++) {
-                Vec3 p = start.lerp(end, RNG.nextDouble());
-                spawnEmber(p, new Vec3(0, 0.05, 0), 0.11f, 12, 0.98f, 0.12f, 0.22f);
-            }
-        }
-        @Override public boolean tick() { return ++age < 13; }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float t = (age + partialTick) / 13f, fade = Math.max(0f, 1f - t * t);
-            VfxMeshBuilder.beginAdditive(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawCurvedBloodTendril(poseStack, start, end, camPos,
-                    0.85f * scale, 0.22f * scale * fade, timeSec, 0.98f, 0.12f, 0.24f, 0.95f * fade);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 7: «КОСТЯНАЯ КЛЕТКА» — 10 гигантских изогнутых 3D-костяных рёбер, сходящихся готическим куполом!
-    private static class BoneCatacombEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius; int age = 0;
-        BoneCatacombEffect(Vec3 center, int duration, float radius) {
-            this.center = center; this.maxAge = duration; this.radius = radius;
-        }
-        @Override
-        public boolean tick() {
-            age++;
-            if (age < maxAge - 8 && age % 3 == 0) {
-                double a = RNG.nextDouble() * Math.PI * 2.0;
-                spawnEmber(center.add(Math.cos(a) * radius, 0.3, Math.sin(a) * radius),
-                        new Vec3(0, 0.12, 0), 0.12f, 18, age % 6 == 0 ? 0.96f : 0.18f, age % 6 == 0 ? 0.12f : 0.92f, age % 6 == 0 ? 0.24f : 0.64f);
-            }
-            return age < maxAge;
-        }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 7.0f);
-            float ease = 1f - (1f - rise) * (1f - rise);
-            float sink = cur > (maxAge - 10f) ? Math.max(0f, 1f - (cur - (maxAge - 10f)) / 10.0f) : 1.0f;
-            float env = ease * sink;
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * ease, timeSec * 0.7f, 0.94f, 0.12f, 0.24f, 0.88f * sink);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
-                    radius * 0.65f * ease, -timeSec * 1.1f, 0.18f, 0.92f, 0.64f, 0.80f * sink);
-            VfxMeshBuilder.endAdditive();
-
-            // 10 массивных изогнутых костяных рёбер по кругу, смыкающихся над головами врагов!
-            VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
-            for (int k = 0; k < 10; k++) {
-                double a = k * (Math.PI * 2.0 / 10.0);
-                Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
-                Vec3 ribBase = center.add(out.scale(radius)).add(0, -0.15, 0);
-                float h = (4.6f + (k % 2) * 0.55f) * env;
-                VfxMeshBuilder.drawCurvedBoneRib(poseStack, ribBase, out.scale(-1),
-                        h, radius * 0.52f * env, 0.34f, 0.92f, 0.88f, 0.78f, 0.96f * sink);
-            }
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 8: «КРОВАВАЯ ЖАТВА» — расширяющаяся 11-бл. алая ударная волна-сфера!
-    private static class HemorrhageNovaEffect implements VfxEffect {
-        final Vec3 center; final float radius; int age = 0;
-        HemorrhageNovaEffect(Vec3 center, float radius) {
-            this.center = center; this.radius = radius;
-        }
-        @Override public boolean tick() { return ++age < 26; }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float t = (age + partialTick) / 26f, expand = 1f - (1f - t) * (1f - t), fade = Math.max(0f, 1f - t * t);
-            VfxMeshBuilder.beginAdditive(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawShockwaveDome(poseStack, center.add(0, -0.8, 0), 1.2f + radius * expand, 0.52f,
-                    timeSec * 3.5f, 0.96f, 0.10f, 0.22f, 0.78f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.7, 0), new Vec3(0, 1, 0),
-                    1.0f + radius * expand, timeSec * 2.8f, 0.98f, 0.14f, 0.26f, fade);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, -0.6, 0), new Vec3(0, 1, 0),
-                    0.8f + radius * 0.72f * expand, -timeSec * 4.2f, 0.18f, 0.94f, 0.66f, fade * 0.85f);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 9: УЛЬТА «ПОВЕЛИТЕЛЬ МЁРТВЫХ» — ПАРЯЩИЙ МОНОЛИТ ЧЕРЕПА, 6 КОСТЯНЫХ РЁБЕР-КОЛОНН И ГИГАНТСКАЯ КОСА ЖНЕЦА!
-    private static class NecropolisOverlordEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius; int age = 0;
-        NecropolisOverlordEffect(Vec3 center, int duration, float radius) {
-            this.center = center; this.maxAge = duration; this.radius = radius;
-        }
-        @Override
-        public boolean tick() {
-            age++;
-            if (age < maxAge - 8) {
-                for (int i = 0; i < 6; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                    boolean red = (i % 2 == 0);
-                    spawnEmber(center.add(Math.cos(a) * r, 0.2, Math.sin(a) * r),
-                            new Vec3(0, 0.18 + RNG.nextDouble() * 0.16, 0), 0.14f, 24,
-                            red ? 0.96f : 0.18f, red ? 0.12f : 0.94f, red ? 0.24f : 0.64f);
-                }
-            }
-            return age < maxAge;
-        }
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 14.0f);
-            float ease = 1f - (1f - rise) * (1f - rise);
-            float fade = cur > (maxAge - 14f) ? Math.max(0f, 1f - (cur - (maxAge - 14f)) / 14.0f) : 1.0f;
-            float env = ease * fade;
-
-            // 1. Врата Некрополя на земле и небесная печать затмения
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * ease, timeSec * 0.45f, 0.94f, 0.10f, 0.22f, 0.92f * fade);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0),
-                    radius * 0.64f * ease, -timeSec * 0.95f, 0.18f, 0.94f, 0.64f, 0.88f * fade);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 9.6, 0), new Vec3(0, 1, 0),
-                    radius * 0.46f * ease, timeSec * 1.4f, 0.98f, 0.16f, 0.28f, 0.84f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            // 2. 6 гигантских костяных ребер-обелисков по периметру арены + ПАРЯЩИЙ 3D-МОНОЛИТ ЧЕРЕПА НАД ЦЕНТРОМ!
-            VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
             for (int k = 0; k < 6; k++) {
-                double a = k * (Math.PI / 3.0) + 0.2;
-                Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
-                Vec3 basePt = center.add(out.scale(radius * 0.92)).add(0, -0.2, 0);
-                VfxMeshBuilder.drawCurvedBoneRib(poseStack, basePt, out.scale(-1),
-                        6.8f * env, 2.2f * env, 0.50f, 0.88f, 0.84f, 0.76f, 0.95f * fade);
-            }
-            Vec3 skullPos = center.add(0, 5.8f + Math.sin(timeSec * 1.9) * 0.35, 0);
-            VfxMeshBuilder.drawDeathSkullMonolith(poseStack, skullPos, timeSec * 0.55f, 1.85f * env, timeSec, 0.96f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            // 3. Восходящие спиральные ленты загробных душ и крови от краёв к Черепу!
-            VfxMeshBuilder.beginAdditive(ModShaders.NECRO_SOUL);
-            for (int s = 0; s < 3; s++) {
-                List<Vec3> pts = new ArrayList<>(18);
-                double ph = timeSec * 1.1 + s * (Math.PI * 2.0 / 3.0);
-                for (int i = 0; i <= 16; i++) {
-                    float f = i / 16.0f;
-                    double a = ph + f * Math.PI * 2.4;
-                    double rad = radius * (0.85 * (1f - f) + 0.18 * f) * ease;
-                    pts.add(center.add(Math.cos(a) * rad, 0.3 + f * 6.0 * env, Math.sin(a) * rad));
-                }
-                VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.44f * env, 0.18f, 0.94f, 0.66f, 0.78f * fade);
+                double a = k * (Math.PI / 3.0) + 0.35;
+                Vec3 d = new Vec3(Math.cos(a), 0.28, Math.sin(a)).normalize();
+                VfxMeshBuilder.drawIceLance(poseStack, center.add(d.scale((0.25f + 1.85f * expand) * scale)), d,
+                        0.85f * scale, 0.12f * scale, timeSec * 8f + k, 0.82f, 0.88f, 0.96f, 0.90f * fade);
             }
             VfxMeshBuilder.endAdditive();
 
-            // 4. Гигантская 3D-Коса Жнеца сметает всю 11-бл. арену по кругу каждые 36 тиков!
-            float sweepAng = timeSec * 2.6f;
-            Vec3 scDir = new Vec3(Math.cos(sweepAng), 0, Math.sin(sweepAng));
-            Vec3 scSide = new Vec3(-Math.sin(sweepAng), 0, Math.cos(sweepAng));
-            VfxMeshBuilder.beginAdditive(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawDeathScythe(poseStack, center.add(0, 1.35, 0), scDir, scSide,
-                    radius * 0.85f * env, 1.65f * env, 0.98f, 0.12f, 0.24f, 0.88f * fade);
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center, new Vec3(0, 1, 0), (0.5f + 2.1f * expand) * scale,
+                    t * 2.8f, 0.78f, 0.86f, 0.96f, fade * 0.78f);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // DEATH VFX 10: Призрачный огонёк души над телом недавно павшего моба (подсказка для «Восстания Мёртвых»!)
+    // Призрачный пепельный огонёк павшей души на земле (маркер трупа для «Восстань» и «Цепного Распада»!)
     private static class CorpseSoulWispEffect implements VfxEffect {
         final Vec3 pos; final int maxAge; int age = 0;
         CorpseSoulWispEffect(Vec3 pos, int duration) { this.pos = pos; this.maxAge = duration; }
         @Override public boolean tick() {
             age++;
-            if (age % 6 == 0) {
-                spawnEmber(pos.add(0, 0.3, 0), new Vec3(0, 0.05, 0), 0.09f, 16, 0.18f, 0.94f, 0.64f);
+            if (age % 5 == 0) {
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 0.4, 0.2, (RNG.nextDouble() - 0.5) * 0.4),
+                        new Vec3(0, 0.06, 0), 0.10f, 18, 0.82f, 0.90f, 0.98f);
             }
             return age < maxAge;
         }
@@ -10211,361 +9862,27 @@ public class VfxEngine {
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick;
             float fade = cur > (maxAge - 16f) ? Math.max(0f, 1f - (cur - (maxAge - 16f)) / 16f) : 1.0f;
-            Vec3 orb = pos.add(0, 0.55 + Math.sin(timeSec * 3.0) * 0.14, 0);
-            VfxMeshBuilder.beginAdditive(ModShaders.NECRO_SOUL);
-            VfxMeshBuilder.drawPlasmaSphere(poseStack, orb, 0.22f * fade, 6, 8, timeSec * 3f, 0.18f, 0.94f, 0.66f, 0.85f * fade);
+            VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
+            VfxMeshBuilder.drawPlasmaPillar(poseStack, pos, 1.35f, 0.24f, timeSec * 2.2f,
+                    0.78f, 0.86f, 0.96f, 0.78f * fade);
             VfxMeshBuilder.endAdditive();
+
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.06, 0), new Vec3(0, 1, 0), 0.72f * fade, timeSec * 1.6f, 0.18f, 0.92f, 0.64f, 0.62f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, 0.06, 0), new Vec3(0, 1, 0),
+                    0.68f * fade, timeSec * 1.4f, 0.76f, 0.84f, 0.96f, 0.58f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // =========================================================================
-    // MYTHIC DEATH SCHOOL v0.24.0 VFX:
-    // КРОВАВЫЙ ХЛЫСТ, 3D КУКЛА ВУДУ, ВСКИПАНИЕ КРОВИ, 3D РАЗРЫВ СЕРДЦА, КРОВАВОЕ ЗАТМЕНИЕ!
-    // =========================================================================
-
-    // DEATH VFX 11: «КРОВАВЫЙ ХЛЫСТ» — хлёсткий S-образный кнут из артериальной крови + возврат 3 сфер крови!
-    private static class BloodWhipEffect implements VfxEffect {
-        final Vec3 start, end, side;
-        int age = 0;
-        static final int MAX_AGE = 15;
-
-        BloodWhipEffect(Vec3 start, Vec3 end) {
-            this.start = start;
-            this.end = end;
-            Vec3 d = end.subtract(start);
-            Vec3 s = d.cross(new Vec3(0, 1, 0));
-            this.side = s.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : s.normalize();
-            for (int i = 0; i < 18; i++) {
-                Vec3 p = start.lerp(end, RNG.nextDouble());
-                spawnEmber(p, new Vec3((RNG.nextDouble() - 0.5) * 0.16, 0.08 + RNG.nextDouble() * 0.12, (RNG.nextDouble() - 0.5) * 0.16),
-                        0.13f, 14, 0.98f, 0.10f, 0.20f);
-            }
-        }
-
-        @Override public boolean tick() { return ++age < MAX_AGE; }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float t = cur / MAX_AGE;
-            float extend = Math.min(1f, cur / 4.0f);
-            float fade = Math.max(0f, 1f - t * t);
-
-            // 1. Хлёсткая волна-кнут с S-образным щелчком кончика!
-            List<Vec3> pts = new ArrayList<>(18);
-            for (int i = 0; i <= 16; i++) {
-                float f = (i / 16.0f) * extend;
-                double wave = Math.sin(f * Math.PI * 2.5 - cur * 1.15) * (0.95 * (1.0 - t) * Math.sin(f * Math.PI));
-                double lift = Math.sin(f * Math.PI) * 0.55;
-                pts.add(start.lerp(end, f).add(side.scale(wave)).add(0, lift, 0));
-            }
-
-            VfxMeshBuilder.beginAdditive(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.28f * fade, 0.98f, 0.10f, 0.22f, 0.96f * fade);
-            // 3 светящиеся сферы вырванной крови летят обратно от цели к руке мага!
-            for (int k = 0; k < 3; k++) {
-                float orbT = Math.max(0f, Math.min(1f, (cur - k * 2.2f) / 10.0f));
-                Vec3 orbP = end.lerp(start, orbT).add(0, Math.sin(orbT * Math.PI) * (0.8 + k * 0.35), 0);
-                VfxMeshBuilder.drawPlasmaSphere(poseStack, orbP, 0.18f * fade, 6, 8, timeSec * 5f + k,
-                        1.00f, 0.16f, 0.28f, 0.94f * fade);
-            }
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, end, end.subtract(start), (0.6f + 1.4f * t),
-                    timeSec * 6.0f, 0.98f, 0.12f, 0.24f, fade * 0.85f);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 12: «ПРОКЛЯТИЕ ВУДУ» — парящая 3D Кукла Вуду с 3 пронзающими иглами + проклятый круг!
-    private static class VoodooTotemEffect implements VfxEffect {
-        final Vec3 base; final int maxAge; final float radius; int age = 0;
-
-        VoodooTotemEffect(Vec3 base, int duration, float radius) {
-            this.base = base; this.maxAge = duration; this.radius = radius;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            if (age < maxAge - 8 && age % 3 == 0) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * 2.4;
-                boolean red = (age % 6 == 0);
-                spawnEmber(base.add(Math.cos(a) * r, 0.5 + RNG.nextDouble() * 2.4, Math.sin(a) * r),
-                        new Vec3(0, 0.08, 0), 0.12f, 18,
-                        red ? 0.96f : 0.18f, red ? 0.12f : 0.92f, red ? 0.24f : 0.64f);
-            }
-            return age < maxAge;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float env = Math.max(0f, Math.min(Math.min(1f, cur / 8f), Math.min(1f, (maxAge - cur) / 12f)));
-            Vec3 dollPos = base.add(0, 2.35 + Math.sin(timeSec * 2.4) * 0.22, 0);
-
-            // 1. Парящая 3D Кукла Вуду с 3 пронзающими иглами!
-            VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawVoodooEffigy3D(poseStack, dollPos, timeSec * 1.35f, 1.35f * env, timeSec, 0.96f * env);
-            VfxMeshBuilder.endAdditive();
-
-            // 2. Восходящий столб душ + широкая печать связи на земле
-            VfxMeshBuilder.beginAdditive(ModShaders.NECRO_SOUL);
-            VfxMeshBuilder.drawPlasmaPillar(poseStack, base, 3.6f * env, 0.85f * env, timeSec * 2.0f,
-                    0.18f, 0.92f, 0.64f, 0.55f * env);
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * env, timeSec * 0.7f, 0.18f, 0.92f, 0.64f, 0.82f * env);
-            VfxMeshBuilder.drawMagicRing(poseStack, dollPos.add(0, 0.1, 0), new Vec3(0, 1, 0),
-                    1.65f * env, -timeSec * 2.8f, 0.96f, 0.12f, 0.24f, 0.88f * env);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 13: «ВСКИПАНИЕ КРОВИ» — кипящая алая дымка, пульсирующие вены и нарастающее давление до гейзера!
-    private static class BloodBoilEffect implements VfxEffect {
-        final int targetId, maxAge;
-        Vec3 lastPos;
-        int age = 0;
-
-        BloodBoilEffect(int targetId, Vec3 startPos, int duration) {
-            this.targetId = targetId; this.lastPos = startPos; this.maxAge = duration;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.level != null) {
-                Entity ent = mc.level.getEntity(targetId);
-                if (ent != null && ent.isAlive()) {
-                    lastPos = ent.position();
-                    float p = Math.min(1f, age / (float) maxAge);
-                    int cnt = 2 + (int) (p * 4);
-                    for (int i = 0; i < cnt; i++) {
-                        double a = RNG.nextDouble() * Math.PI * 2.0;
-                        spawnEmber(lastPos.add(Math.cos(a) * 0.6, 0.3 + RNG.nextDouble() * ent.getBbHeight(), Math.sin(a) * 0.6),
-                                new Vec3(Math.cos(a) * 0.05, 0.14 + p * 0.16, Math.sin(a) * 0.05),
-                                0.12f + p * 0.06f, 14, 1.00f, 0.14f + p * 0.20f, 0.20f);
-                    }
-                }
-            }
-            return age < maxAge;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            Minecraft mc = Minecraft.getInstance();
-            Vec3 pos = lastPos;
-            float h = 1.8f;
-            if (mc.level != null) {
-                Entity ent = mc.level.getEntity(targetId);
-                if (ent != null && ent.isAlive()) {
-                    pos = new Vec3(
-                            ent.xo + (ent.getX() - ent.xo) * partialTick,
-                            ent.yo + (ent.getY() - ent.yo) * partialTick,
-                            ent.zo + (ent.getZ() - ent.zo) * partialTick
-                    );
-                    h = Math.max(1.2f, ent.getBbHeight());
-                }
-            }
-
-            float p = Math.min(1f, (age + partialTick) / maxAge);
-            float boilPulse = 0.75f + 0.25f * (float) Math.sin(timeSec * (10.0f + p * 18.0f));
-
-            VfxMeshBuilder.beginAdditive(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawPlasmaPillar(poseStack, pos, h * (0.9f + p * 0.75f), (0.65f + p * 0.55f) * boilPulse,
-                    timeSec * (3.0f + p * 5.0f), 1.00f, 0.14f + p * 0.18f, 0.22f, 0.62f + p * 0.30f);
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, pos.add(0, h * 0.55, 0), new Vec3(0, 1, 0),
-                    (0.75f + p * 0.95f) * boilPulse, timeSec * (3.0f + p * 6.0f), 1.00f, 0.16f, 0.24f, 0.90f);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 14: «РАЗРЫВ СЕРДЦА» — пульсирующее 3D-Сердце на 4 артериальных нитях над жертвой, раздувающееся до взрыва!
-    private static class HeartRuptureEffect implements VfxEffect {
-        final int targetId, maxAge;
-        Vec3 lastPos;
-        int age = 0;
-
-        HeartRuptureEffect(int targetId, Vec3 startPos, int duration) {
-            this.targetId = targetId; this.lastPos = startPos; this.maxAge = Math.max(16, duration);
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.level != null) {
-                Entity ent = mc.level.getEntity(targetId);
-                if (ent != null && ent.isAlive()) {
-                    lastPos = ent.position();
-                    if (age % 2 == 0) {
-                        double a = RNG.nextDouble() * Math.PI * 2.0;
-                        spawnEmber(lastPos.add(Math.cos(a) * 0.6, ent.getBbHeight() + 1.1, Math.sin(a) * 0.6),
-                                new Vec3(-Math.cos(a) * 0.04, -0.04, -Math.sin(a) * 0.04),
-                                0.13f, 14, 0.98f, 0.08f, 0.18f);
-                    }
-                }
-            }
-            return age < maxAge;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            Minecraft mc = Minecraft.getInstance();
-            Vec3 base = lastPos;
-            float h = 1.9f;
-            if (mc.level != null) {
-                Entity ent = mc.level.getEntity(targetId);
-                if (ent != null && ent.isAlive()) {
-                    base = new Vec3(
-                            ent.xo + (ent.getX() - ent.xo) * partialTick,
-                            ent.yo + (ent.getY() - ent.yo) * partialTick,
-                            ent.zo + (ent.getZ() - ent.zo) * partialTick
-                    );
-                    h = Math.max(1.3f, ent.getBbHeight());
-                }
-            }
-
-            float cur = age + partialTick;
-            float prog = Math.min(1f, cur / maxAge);
-            Vec3 chestPos = base.add(0, h * 0.62, 0);
-            Vec3 heartPos = base.add(0, h + 1.25f + prog * 0.25f, 0);
-
-            // Реалистичный ускоряющийся двойной пульс сердцебиения (thump-THUMP)!
-            float beatFreq = 5.0f + prog * 14.0f;
-            float beat = (float) Math.pow(Math.max(0.0, Math.sin(timeSec * beatFreq)), 4.0)
-                    + 0.45f * (float) Math.pow(Math.max(0.0, Math.sin(timeSec * beatFreq - 0.75f)), 6.0);
-            float heartScale = (0.78f + prog * 0.68f);
-
-            // 1. Скульптурное 3D Пульсирующее Сердце + 4 натянутые артериальные вены, идущие прямо из груди врага!
-            VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawBeatingHeart3D(poseStack, heartPos, heartScale, timeSec * 1.4f, beat, 0.98f);
-            for (int k = 0; k < 4; k++) {
-                double a = timeSec * 1.8 + k * (Math.PI * 0.5);
-                Vec3 ribAnchor = chestPos.add(Math.cos(a) * 0.48, 0, Math.sin(a) * 0.48);
-                VfxMeshBuilder.drawCurvedBloodTendril(poseStack, ribAnchor, heartPos.add(0, -0.35 * heartScale, 0),
-                        camPos, 0.35f, 0.08f + prog * 0.05f, timeSec + k, 0.98f, 0.08f, 0.18f, 0.92f);
-            }
-            VfxMeshBuilder.endAdditive();
-
-            // 2. Сжимающееся багровое кольцо казни вокруг сердца!
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, heartPos, new Vec3(0, 1, 0),
-                    (2.2f - prog * 1.25f) * (1f + beat * 0.12f), timeSec * (2.5f + prog * 5.0f),
-                    1.00f, 0.12f, 0.24f, 0.94f);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // DEATH VFX 15: УЛЬТА «КРОВАВОЕ ЗАТМЕНИЕ» — 3D КРОВАВАЯ ЛУНА В НЕБЕ + КОЛЬЦА ЗАТМЕНИЯ + ФИНАЛЬНЫЙ СТОЛП КАЗНИ!
-    private static class BloodEclipseEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius;
-        static final int CLIMAX_TICK = 132;
-        int age = 0;
-
-        BloodEclipseEffect(Vec3 center, int duration, float radius) {
-            this.center = center; this.maxAge = duration; this.radius = radius;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            if (age < maxAge - 8) {
-                for (int i = 0; i < 6; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                    boolean rain = (i < 4);
-                    if (rain) {
-                        // Кровавый дождь, падающий с Кровавой Луны!
-                        spawnEmber(center.add(Math.cos(a) * r, 8.5 + RNG.nextDouble() * 2.0, Math.sin(a) * r),
-                                new Vec3(0, -0.38, 0), 0.14f, 22, 0.98f, 0.08f, 0.18f);
-                    } else {
-                        // Восходящие изумрудные души мёртвых!
-                        spawnEmber(center.add(Math.cos(a) * r, 0.25, Math.sin(a) * r),
-                                new Vec3(0, 0.20, 0), 0.13f, 24, 0.18f, 0.94f, 0.64f);
-                    }
-                }
-            }
-            return age < maxAge;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 12.0f);
-            float ease = 1f - (1f - rise) * (1f - rise);
-            float fade = cur > (maxAge - 12f) ? Math.max(0f, 1f - (cur - (maxAge - 12f)) / 12.0f) : 1.0f;
-            float env = ease * fade;
-
-            Vec3 moonPos = center.add(0, 9.2f, 0);
-
-            // 1. КОЛОССАЛЬНАЯ 3D КРОВАВАЯ ЛУНА ЗАТМЕНИЯ В НЕБЕ!
-            VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawBloodEclipseMoon(poseStack, moonPos, 2.35f * env, timeSec, 0.98f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            // 2. Наклонные астрономические кольца затмения вокруг Луны + широкая печать крови на земле
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawArmillarySphere(poseStack, moonPos, 3.6f * env, timeSec * 0.95f,
-                    0.96f, 0.12f, 0.24f, 0.92f * fade);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * ease, timeSec * 0.45f, 0.96f, 0.10f, 0.22f, 0.90f * fade);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
-                    radius * 0.62f * ease, -timeSec * 0.90f, 0.18f, 0.94f, 0.64f, 0.85f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            // 3. Восходящие спиральные ленты некро-пламени, питающие Кровавую Луну
-            VfxMeshBuilder.beginAdditive(ModShaders.NECRO_SOUL);
-            for (int s = 0; s < 3; s++) {
-                List<Vec3> pts = new ArrayList<>(18);
-                double ph = timeSec * 1.05 + s * (Math.PI * 2.0 / 3.0);
-                for (int i = 0; i <= 16; i++) {
-                    float f = i / 16.0f;
-                    double a = ph + f * Math.PI * 2.2;
-                    double rad = radius * (0.85 * (1f - f) + 0.16 * f) * ease;
-                    pts.add(center.add(Math.cos(a) * rad, 0.3 + f * 8.9 * env, Math.sin(a) * rad));
-                }
-                VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.42f * env, 0.18f, 0.94f, 0.64f, 0.72f * fade);
-            }
-            VfxMeshBuilder.endAdditive();
-
-            // 4. ФИНАЛЬНЫЙ СТОЛП КРОВАВОЙ КАЗНИ от Луны до самой земли после 132-го тика!
-            if (cur >= CLIMAX_TICK - 4f) {
-                float ct = Math.max(0f, Math.min(1f, (cur - (CLIMAX_TICK - 4f)) / (maxAge - (CLIMAX_TICK - 4f))));
-                float cFade = Math.max(0f, 1f - ct * ct);
-                VfxMeshBuilder.beginAdditive(ModShaders.BLOOD_CRIMSON);
-                VfxMeshBuilder.drawPlasmaPillar(poseStack, center, 9.8f, 2.8f * cFade + 0.6f, timeSec * 4.5f,
-                        1.00f, 0.10f, 0.22f, 0.94f * cFade);
-                VfxMeshBuilder.drawShockwaveDome(poseStack, center, 1.5f + radius * 1.15f * ct, 0.62f,
-                        timeSec * 3.5f, 0.96f, 0.10f, 0.22f, 0.85f * cFade);
-                VfxMeshBuilder.endAdditive();
-            }
-        }
-    }
-
-    // =========================================================================
-    // MYTHIC DEATH SCHOOL v0.25.0 HIGH-CONTRAST 3D VFX (ZERO PINK WASHOUT!)
-    // =========================================================================
-
-    // V25 DEATH 1: «ЧЕРЕП-ПОЖИРАТЕЛЬ» — летящий 3D-Череп с чёрным дымным хвостом и алыми глазами!
-    private static class DevourSkullEffect implements VfxEffect {
+    // V26 DEATH 1: «ЖНЕЦ ДУШ» — широкий бритвенный горизонтальный слэш чёрного пламени с холодной пепельно-серебряной кромкой!
+    private static class DeathCrescentEffect implements VfxEffect {
         Vec3 pos, prevPos;
         final Vec3 vel, dir;
         final float scale;
         final List<Vec3> trail = new ArrayList<>();
         int age = 0;
 
-        DevourSkullEffect(Vec3 origin, Vec3 vel, float scale) {
+        DeathCrescentEffect(Vec3 origin, Vec3 vel, float scale) {
             this.pos = origin; this.prevPos = origin; this.vel = vel;
             this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
             this.scale = scale;
@@ -10578,256 +9895,151 @@ public class VfxEngine {
             prevPos = pos;
             pos = pos.add(vel);
             trail.add(pos);
-            if (trail.size() > 14) trail.remove(0);
+            if (trail.size() > 8) trail.remove(0);
             for (int i = 0; i < 2; i++) {
-                boolean red = (i == 0);
-                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 0.35, (RNG.nextDouble() - 0.5) * 0.35, (RNG.nextDouble() - 0.5) * 0.35),
-                        vel.scale(-0.08).add(0, 0.03, 0), 0.13f, 15,
-                        red ? 0.90f : 0.16f, red ? 0.08f : 0.88f, red ? 0.18f : 0.78f);
+                boolean pale = (i == 0);
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 1.1, (RNG.nextDouble() - 0.5) * 0.3, (RNG.nextDouble() - 0.5) * 1.1),
+                        vel.scale(-0.08).add(0, 0.04, 0), 0.12f, 14,
+                        pale ? 0.88f : 0.22f, pale ? 0.92f : 0.26f, pale ? 1.00f : 0.34f);
             }
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null && !mc.level.getBlockState(BlockPos.containing(pos)).isAir()) return false;
-            return age < 22;
+            return age < 11;
         }
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             Vec3 cur = prevPos.lerp(pos, partialTick);
-            float fade = Math.max(0f, 1f - (age + partialTick) / 22f);
-
-            // Чёткий обсидианово-чёрный дымный шлейф + костяной 3D-Череп с алыми глазами!
-            VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
-            if (trail.size() >= 2) {
-                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.42f * scale * fade, 0.10f, 0.14f, 0.18f, 0.92f * fade);
-            }
-            VfxMeshBuilder.drawFlyingSkull3D(poseStack, cur, dir, 1.15f * scale, timeSec, 0.98f * fade);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // V25 DEATH 2: «ЗОВ МОГИЛ» — готическое 3D-Надгробие + тянущаяся из-под него костяная рука!
-    private static class TombstoneRiseEffect implements VfxEffect {
-        final Vec3 base, dir; final float scale; int age = 0;
-        static final int MAX_AGE = 64;
-
-        TombstoneRiseEffect(Vec3 base, Vec3 dir, float scale) {
-            this.base = base;
-            this.dir = dir.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : dir.normalize();
-            this.scale = scale;
-        }
-
-        @Override public boolean tick() { return ++age < MAX_AGE; }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 8.0f);
-            float ease = 1f - (1f - rise) * (1f - rise);
-            float sink = cur > (MAX_AGE - 12f) ? Math.max(0f, 1f - (cur - (MAX_AGE - 12f)) / 12f) : 1.0f;
-            float yOff = -1.65f * (1f - ease) - 1.5f * (1f - sink);
-
-            VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
-            VfxMeshBuilder.drawTombstone3D(poseStack, base.add(0, yOff, 0), dir, 1.05f * scale, 0.96f * sink);
-            // Костяная рука вылезает прямо перед надгробием!
-            Vec3 handPos = base.add(dir.scale(0.85)).add(0, yOff * 0.85, 0);
-            float curl = 0.5f + 0.5f * (float) Math.sin(timeSec * 3.5);
-            VfxMeshBuilder.drawSkeletalHand3D(poseStack, handPos, (float) Math.atan2(-dir.x, dir.z),
-                    0.95f * scale, curl, 0.95f * sink);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // V25 DEATH 3: «ХВАТКА МЕРТВЕЦОВ» — 8 скульптурных 3D-Костяных Рук, вырывающихся из земли и сжимающих пальцы!
-    private static class DeadHandsGraspEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius;
-        final float[] handAng = new float[8];
-        final float[] handDist = new float[8];
-        int age = 0;
-
-        DeadHandsGraspEffect(Vec3 center, int duration, float radius) {
-            this.center = center; this.maxAge = duration; this.radius = radius;
-            for (int i = 0; i < 8; i++) {
-                handAng[i] = (float) (i * (Math.PI * 0.25) + (i % 2 == 0 ? 0.15 : -0.18));
-                handDist[i] = (i % 2 == 0 ? 0.82f : 0.44f) * radius;
-            }
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            if (age < maxAge - 10 && age % 3 == 0) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                spawnEmber(center.add(Math.cos(a) * r, 0.15, Math.sin(a) * r),
-                        new Vec3(0, 0.08, 0), 0.11f, 18, 0.18f, 0.88f, 0.78f);
-            }
-            return age < maxAge;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 8.0f);
-            float ease = 1f - (1f - rise) * (1f - rise);
-            float fade = cur > (maxAge - 12f) ? Math.max(0f, 1f - (cur - (maxAge - 12f)) / 12f) : 1.0f;
-
-            // 1. Тёмная обсидиановая трещина-печать под руками (альфа-блендинг -> контрастно днём!)
-            VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
-            for (int i = 0; i < 8; i++) {
-                float delay = i * 0.8f;
-                if (cur < delay) continue;
-                float hRise = Math.min(1f, (cur - delay) / 6.0f);
-                double a = handAng[i];
-                Vec3 hBase = center.add(Math.cos(a) * handDist[i], -1.2 * (1f - hRise) - 1.1 * (1f - fade), Math.sin(a) * handDist[i]);
-                float yawIn = (float) Math.atan2(-Math.cos(a), Math.sin(a)) + (float) Math.PI;
-                float clutch = 0.5f + 0.5f * (float) Math.sin(timeSec * 4.2 + i * 1.3);
-                float sc = (i % 2 == 0 ? 1.55f : 1.25f);
-                VfxMeshBuilder.drawSkeletalHand3D(poseStack, hBase, yawIn, sc, clutch, 0.96f * fade);
-            }
-            VfxMeshBuilder.endAdditive();
-
-            // 2. Тонкое призрачно-бирюзовое руническое кольцо по границе зоны
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.07, 0), new Vec3(0, 1, 0),
-                    radius * ease, timeSec * 0.55f, 0.16f, 0.86f, 0.76f, 0.65f * fade);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // V25 DEATH 4: «КРОВАВЫЙ ПАКТ» — веер из 5 бритвенных Чёрно-Алых Серпов (обсидиановое тело + тонкая алая кромка!)
-    private static class BloodPactCrescentsEffect implements VfxEffect {
-        final Vec3 origin, flatDir, right;
-        final float maxDist;
-        int age = 0;
-        static final int MAX_AGE = 11;
-
-        BloodPactCrescentsEffect(Vec3 origin, Vec3 flatDir, float maxDist) {
-            this.origin = origin;
-            Vec3 f = new Vec3(flatDir.x, 0, flatDir.z);
-            this.flatDir = f.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : f.normalize();
-            this.right = this.flatDir.cross(new Vec3(0, 1, 0)).normalize();
-            this.maxDist = maxDist;
-        }
-
-        @Override public boolean tick() { return ++age < MAX_AGE; }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float t = cur / MAX_AGE;
+            float t = (age + partialTick) / 11f;
             float fade = Math.max(0f, 1f - t * t);
-            double dist = cur * 1.35;
 
-            // Используем beginTranslucent -> СМОЛЯНО-ЧЁРНОЕ лезвие с резкой алой кромкой (никакого розового тумана!)
+            // Смоляно-чёрный полумесяц с бритвенной серебряно-пепельной кромкой!
             VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-            for (int k = -2; k <= 2; k++) {
-                double ang = k * 0.24;
-                Vec3 dir = flatDir.scale(Math.cos(ang)).add(right.scale(Math.sin(ang))).normalize();
-                Vec3 tip = origin.add(dir.scale(dist));
-                VfxMeshBuilder.drawCrescentBlade(poseStack, tip, dir, 1.35f + 0.45f * t, 0.88f,
-                        0.96f, 0.08f, 0.18f, 0.96f * fade);
+            VfxMeshBuilder.drawCrescentBlade(poseStack, cur, dir, (1.85f + 0.75f * t) * scale, 1.05f * scale,
+                    0.82f, 0.88f, 0.98f, 0.96f * fade);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.36f * scale * fade, 0.76f, 0.84f, 0.94f, 0.72f * fade);
             }
+            VfxMeshBuilder.endAdditive();
+
+            // Тончайший ледяной блик по самому острию дуги
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawCrescentBlade(poseStack, cur.add(dir.scale(0.08)), dir, (1.90f + 0.75f * t) * scale, 0.34f * scale,
+                    0.86f, 0.92f, 1.00f, 0.75f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // V25 DEATH 5: «ПРИГОВОР ЖНЕЦА» — исполинский 3D-Жнец в чёрном капюшоне за спиной цели + косой удар Косой!
-    private static class GrimReaperExecEffect implements VfxEffect {
-        final int targetId, maxAge;
-        Vec3 lastPos;
-        final float yawRad;
-        final float scale;
-        static final int SLASH_TICK = 14;
-        int age = 0;
+    // V26 DEATH 2: «ВОССТАНЬ» (Arise) — стремительная чёрная теневая волна по земле + чёткие серебряно-пепельные рунические кольца!
+    private static class AriseWaveEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
 
-        GrimReaperExecEffect(int targetId, Vec3 startPos, int duration, float yawRad, float scale) {
-            this.targetId = targetId; this.lastPos = startPos;
-            this.maxAge = Math.max(22, duration); this.yawRad = yawRad; this.scale = scale;
+        AriseWaveEffect(Vec3 center, int duration, float radius) {
+            this.center = center; this.maxAge = Math.max(16, duration); this.radius = radius;
+            for (int i = 0; i < 32; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = 0.6 + RNG.nextDouble() * radius * 0.7;
+                spawnEmber(center.add(Math.cos(a) * r, 0.15, Math.sin(a) * r),
+                        new Vec3(0, 0.14 + RNG.nextDouble() * 0.18, 0), 0.13f, 22, 0.84f, 0.90f, 0.98f);
+            }
         }
 
-        @Override
-        public boolean tick() {
-            age++;
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.level != null && targetId >= 0) {
-                Entity ent = mc.level.getEntity(targetId);
-                if (ent != null && ent.isAlive()) {
-                    lastPos = ent.position();
-                }
-            }
-            if (age == SLASH_TICK) {
-                for (int i = 0; i < 24; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.14 + RNG.nextDouble() * 0.28;
-                    spawnEmber(lastPos.add(0, 1.2, 0), new Vec3(Math.cos(a) * sp, (RNG.nextDouble() - 0.3) * 0.26, Math.sin(a) * sp),
-                            0.14f, 16, i % 3 == 0 ? 0.96f : 0.18f, i % 3 == 0 ? 0.08f : 0.88f, i % 3 == 0 ? 0.18f : 0.78f);
-                }
-            }
-            return age < maxAge;
-        }
+        @Override public boolean tick() { return ++age < maxAge; }
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            Minecraft mc = Minecraft.getInstance();
-            Vec3 tgtBase = lastPos;
-            if (mc.level != null && targetId >= 0) {
-                Entity ent = mc.level.getEntity(targetId);
-                if (ent != null && ent.isAlive()) {
-                    tgtBase = new Vec3(
-                            ent.xo + (ent.getX() - ent.xo) * partialTick,
-                            ent.yo + (ent.getY() - ent.yo) * partialTick,
-                            ent.zo + (ent.getZ() - ent.zo) * partialTick
-                    );
-                }
-            }
+            float t = (age + partialTick) / maxAge;
+            float expand = 1f - (float) Math.pow(1f - t, 3.0);
+            float fade = Math.max(0f, 1f - t * t);
 
-            float cur = age + partialTick;
-            float appear = Math.min(1f, cur / 5.0f);
-            float vanish = cur > (maxAge - 7f) ? Math.max(0f, 1f - (cur - (maxAge - 7f)) / 7.0f) : 1.0f;
-            float env = appear * vanish;
-
-            Vec3 facing = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
-            Vec3 reaperFeet = tgtBase.subtract(facing.scale(1.65)).add(0, 0.15 * Math.sin(timeSec * 3.0), 0);
-
-            // Плавный замах (0..11) -> молниеносный рубящий удар косой (11..15) -> финальная стойка!
-            float swing;
-            if (cur < 11f) {
-                swing = (cur / 11f) * 0.15f;
-            } else if (cur < 15.5f) {
-                float p = (cur - 11f) / 4.5f;
-                swing = 0.15f + 0.85f * (p * p);
-            } else {
-                swing = 1.0f;
-            }
-
-            VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-            VfxMeshBuilder.drawGrimReaper3D(poseStack, reaperFeet, facing, scale, swing, timeSec, 0.96f * env);
+            // Чёрная теневая волна прямо по траве (beginTranslucent -> настоящий чёрный цвет днём!)
+            VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.06, 0), new Vec3(0, 1, 0),
+                    (0.8f + radius * expand), timeSec * 0.8f, 0.78f, 0.86f, 0.96f, 0.88f * fade);
             VfxMeshBuilder.endAdditive();
 
-            // Чёткий косой чёрно-алый разрез воздуха прямо сквозь жертву после удара!
-            if (cur >= SLASH_TICK - 1f) {
-                float st = Math.min(1f, (cur - (SLASH_TICK - 1f)) / 10f);
-                float sf = Math.max(0f, 1f - st * st);
-                Vec3 right = facing.cross(new Vec3(0, 1, 0)).normalize();
-                Vec3 pA = tgtBase.add(0, 2.7, 0).add(right.scale(2.1));
-                Vec3 pB = tgtBase.add(0, 0.2, 0).subtract(right.scale(2.1));
-                VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-                VfxMeshBuilder.drawBeam(poseStack, pA, pB, 0.34f * sf, 0.98f, 0.08f, 0.18f, 0.96f * sf);
-                VfxMeshBuilder.endAdditive();
-            }
+            // Чёткое холодное пепельно-белое кольцо фронта волны
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    (0.9f + radius * expand), -timeSec * 1.4f, 0.82f, 0.90f, 1.00f, 0.78f * fade);
+            VfxMeshBuilder.endAdditive();
         }
     }
 
-    // V25 DEATH 6: «ВЗРЫВ ТРУПОВ» — вертикальный смоляно-чёрный столб пламени душ + 3 взлетающих 3D-Черепа (ZERO розового тумана!)
-    private static class CorpsePillarEffect implements VfxEffect {
-        final Vec3 base; final float scale; int age = 0;
-        static final int MAX_AGE = 26;
+    // V26 DEATH 3: «ОКОВЫ ЗАГРОБЬЯ» — тонкая натянутая чёрно-серебряная цепь душ между скованными врагами!
+    private static class SoulTetherLinkEffect implements VfxEffect {
+        final Vec3 start, end; final float scale; int age = 0;
+        SoulTetherLinkEffect(Vec3 start, Vec3 end, float scale) { this.start = start; this.end = end; this.scale = scale; }
+        @Override public boolean tick() { return ++age < 14; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 14f, fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
+            VfxMeshBuilder.drawBeam(poseStack, start, end, 0.12f * scale * fade, 0.82f, 0.88f, 0.98f, 0.94f * fade);
+            VfxMeshBuilder.endAdditive();
 
-        CorpsePillarEffect(Vec3 base, float scale) {
+            VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+            VfxMeshBuilder.drawConstellationLine(poseStack, start, end, camPos, 0.07f * scale * fade, 0.88f, 0.94f, 1.00f, 0.85f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // V26 DEATH 4: «ТЕНЕВОЙ ОБМЕН» — стремительная смоляно-чёрная дымная лента между точками телепорта!
+    private static class ShadowExchangeLineEffect implements VfxEffect {
+        final Vec3 start, end; final float scale; int age = 0;
+        ShadowExchangeLineEffect(Vec3 start, Vec3 end, float scale) {
+            this.start = start; this.end = end; this.scale = scale;
+            for (int i = 0; i < 18; i++) {
+                Vec3 p = start.lerp(end, RNG.nextDouble());
+                spawnEmber(p, new Vec3((RNG.nextDouble() - 0.5) * 0.12, 0.08, (RNG.nextDouble() - 0.5) * 0.12),
+                        0.12f, 16, 0.84f, 0.90f, 0.98f);
+            }
+        }
+        @Override public boolean tick() { return ++age < 15; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 15f, fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
+            VfxMeshBuilder.drawCurvedBloodTendril(poseStack, start, end, camPos,
+                    0.55f * scale, 0.34f * scale * fade, timeSec, 0.80f, 0.88f, 0.96f, 0.92f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            Vec3 d = end.subtract(start);
+            VfxMeshBuilder.drawMagicRing(poseStack, start, d, (0.6f + 1.2f * t) * scale, timeSec * 4f, 0.82f, 0.90f, 1.00f, 0.78f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, end, d, (0.6f + 1.2f * t) * scale, -timeSec * 4f, 0.82f, 0.90f, 1.00f, 0.78f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // V26 DEATH 5: «ПОЖИРАНИЕ ДУШИ» — две переплетающиеся чёрно-пепельные ленты, вытягивающие душу из цели в руку мага!
+    private static class SoulSiphonBeamEffect implements VfxEffect {
+        final Vec3 start, end; final float scale; int age = 0;
+        SoulSiphonBeamEffect(Vec3 start, Vec3 end, float scale) { this.start = start; this.end = end; this.scale = scale; }
+        @Override public boolean tick() { return ++age < 9; }
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / 9f, fade = Math.max(0f, 1f - t * t);
+            VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
+            VfxMeshBuilder.drawCurvedBloodTendril(poseStack, start, end, camPos,
+                    0.45f, 0.22f * scale * fade, timeSec * 1.4f, 0.80f, 0.88f, 0.96f, 0.92f * fade);
+            VfxMeshBuilder.drawCurvedBloodTendril(poseStack, start, end, camPos,
+                    -0.35f, 0.14f * scale * fade, -timeSec * 1.6f, 0.92f, 0.96f, 1.00f, 0.88f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // V26 DEATH 6: «ЦЕПНОЙ РАСПАД» / Призыв — стройный высокий столб смоляно-чёрного пепла с серебряными искрами!
+    private static class AshPillarBlastEffect implements VfxEffect {
+        final Vec3 base; final float scale; int age = 0;
+        static final int MAX_AGE = 24;
+
+        AshPillarBlastEffect(Vec3 base, float scale) {
             this.base = base; this.scale = scale;
-            for (int i = 0; i < 24; i++) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.12 + RNG.nextDouble() * 0.24) * scale;
-                boolean teal = (i % 2 == 0);
-                spawnEmber(base.add(0, 0.3, 0), new Vec3(Math.cos(a) * sp, 0.24 + RNG.nextDouble() * 0.32, Math.sin(a) * sp),
-                        0.14f, 20, teal ? 0.18f : 0.92f, teal ? 0.90f : 0.08f, teal ? 0.78f : 0.18f);
+            int cnt = Math.min(34, (int) (18 * scale));
+            for (int i = 0; i < cnt; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = (0.08 + RNG.nextDouble() * 0.20) * scale;
+                spawnEmber(base.add(0, 0.25, 0), new Vec3(Math.cos(a) * sp, 0.24 + RNG.nextDouble() * 0.30, Math.sin(a) * sp),
+                        0.12f, 20, 0.86f, 0.92f, 1.00f);
             }
         }
 
@@ -10835,91 +10047,221 @@ public class VfxEngine {
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float t = cur / MAX_AGE;
+            float t = (age + partialTick) / MAX_AGE;
             float ease = 1f - (1f - t) * (1f - t);
             float fade = Math.max(0f, 1f - t * t);
 
-            // 1. Вертикальный смоляно-чёрный с бирюзовой кромкой столб вырывающихся душ!
-            VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
-            VfxMeshBuilder.drawPlasmaPillar(poseStack, base, (5.5f + 2.5f * ease) * scale,
-                    (1.35f * (1f - t * 0.45f)) * scale, timeSec * 3.8f, 0.14f, 0.88f, 0.78f, 0.92f * fade);
-
-            // 2. 3 оскаленных 3D-Черепа вырываются по спирали из взорванного трупа!
-            for (int k = 0; k < 3; k++) {
-                double a = k * (Math.PI * 2.0 / 3.0) + t * 3.2;
-                double r = (0.4 + 2.2 * ease) * scale;
-                double y = (0.6 + 4.4 * ease) * scale;
-                Vec3 sp = base.add(Math.cos(a) * r, y, Math.sin(a) * r);
-                Vec3 sDir = new Vec3(-Math.sin(a), 0.75, Math.cos(a)).normalize();
-                VfxMeshBuilder.drawFlyingSkull3D(poseStack, sp, sDir, 0.85f * scale * fade, timeSec + k, 0.95f * fade);
-            }
+            // Стройный вихрящийся чёрно-пепельный столб пламени (beginTranslucent -> глубокий чёрный с серебряной кромкой!)
+            VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
+            VfxMeshBuilder.drawPlasmaPillar(poseStack, base, (5.2f + 2.4f * ease) * scale,
+                    (1.15f * (1f - t * 0.55f)) * scale, timeSec * 3.8f, 0.80f, 0.88f, 0.96f, 0.92f * fade);
             VfxMeshBuilder.endAdditive();
 
-            // 3. Чёткое приземное кольцо взрыва (БЕЗ купола на весь экран!)
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
             VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    (0.8f + 3.4f * ease) * scale, timeSec * 2.6f, 0.18f, 0.88f, 0.78f, 0.78f * fade);
+                    (0.7f + 3.1f * ease) * scale, timeSec * 2.2f, 0.82f, 0.90f, 1.00f, 0.78f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // V25 DEATH 7: УЛЬТА «МАРШ КОРОЛЯ МЁРТВЫХ» — 7-МЕТРОВЫЕ ГОТИЧЕСКИЕ 3D-ВРАТА СМЕРТИ ЗА СПИНОЙ МАГА!
-    private static class DeathGateMarchEffect implements VfxEffect {
-        final Vec3 base, flatDir, right;
-        final int maxAge;
-        final float scale;
-        int age = 0;
+    // V26 DEATH 7: «ПОКРОВ ПЕПЛА» — приземная 8-бл. теневая печать, следующая за магом (не мешает обзору!)
+    private static class AshenSovereignAuraEffect implements VfxEffect {
+        final int casterId, maxAge; final float radius; int age = 0;
 
-        DeathGateMarchEffect(Vec3 base, Vec3 flatDir, int duration, float scale) {
-            this.base = base;
-            Vec3 f = new Vec3(flatDir.x, 0, flatDir.z);
-            this.flatDir = f.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : f.normalize();
-            this.right = this.flatDir.cross(new Vec3(0, 1, 0)).normalize();
-            this.maxAge = Math.max(40, duration);
-            this.scale = scale;
+        AshenSovereignAuraEffect(int casterId, int duration, float radius) {
+            this.casterId = casterId; this.maxAge = Math.max(30, duration); this.radius = radius;
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age < maxAge - 10 && age % 2 == 0) {
-                double rx = (RNG.nextDouble() - 0.5) * 4.5 * scale;
-                double ry = 0.5 + RNG.nextDouble() * 5.2 * scale;
-                boolean red = (age % 6 == 0);
-                spawnEmber(base.add(right.scale(rx)).add(0, ry, 0),
-                        flatDir.scale(0.18).add(0, 0.04, 0), 0.14f, 20,
-                        red ? 0.92f : 0.18f, red ? 0.08f : 0.88f, red ? 0.18f : 0.78f);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && age < maxAge - 8 && age % 2 == 0) {
+                Entity ent = mc.level.getEntity(casterId);
+                if (ent != null && ent.isAlive()) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, r = 1.5 + RNG.nextDouble() * (radius - 1.5);
+                    spawnEmber(ent.position().add(Math.cos(a) * r, 0.15, Math.sin(a) * r),
+                            new Vec3(0, 0.10, 0), 0.11f, 20, 0.84f, 0.90f, 0.98f);
+                }
             }
             return age < maxAge;
         }
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float open = Math.min(1f, cur / 12.0f);
-            float ease = 1f - (1f - open) * (1f - open);
-            float close = cur > (maxAge - 14f) ? Math.max(0f, 1f - (cur - (maxAge - 14f)) / 14.0f) : 1.0f;
-            float env = ease * close;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return;
+            Entity ent = mc.level.getEntity(casterId);
+            if (ent == null || !ent.isAlive()) return;
 
-            // 1. Стоящие Готические 3D-Врата Смерти (обсидианово-чёрный портал + костяные арки + коронованный Череп наверху!)
+            float cur = age + partialTick;
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 14f)));
+            double px = ent.xo + (ent.getX() - ent.xo) * partialTick;
+            double py = ent.yo + (ent.getY() - ent.yo) * partialTick;
+            double pz = ent.zo + (ent.getZ() - ent.zo) * partialTick;
+            Vec3 ground = new Vec3(px, py + 0.08, pz);
+
             VfxMeshBuilder.beginTranslucent(ModShaders.NECRO_SOUL);
-            VfxMeshBuilder.drawDeathGate3D(poseStack, base, flatDir, scale, env, timeSec, 0.98f * close);
-            // 4 костяные руки у подножия Врат, приветствующие выход армии мёртвых!
-            for (int sgn = -1; sgn <= 1; sgn += 2) {
-                Vec3 h1 = base.add(right.scale(sgn * 2.2 * scale)).add(flatDir.scale(1.1));
-                VfxMeshBuilder.drawSkeletalHand3D(poseStack, h1, (float) Math.atan2(-flatDir.x, flatDir.z),
-                        1.45f * scale * env, 0.5f + 0.4f * (float) Math.sin(timeSec * 3.5 + sgn), 0.95f * close);
+            VfxMeshBuilder.drawMagicRing(poseStack, ground, new Vec3(0, 1, 0),
+                    radius * env, timeSec * 0.45f, 0.78f, 0.86f, 0.96f, 0.76f * env);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, ground.add(0, 0.04, 0), new Vec3(0, 1, 0),
+                    radius * env, -timeSec * 0.85f, 0.82f, 0.90f, 1.00f, 0.65f * env);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // V26 DEATH 8: «ВЛАДЫКА ТЕНЕЙ» — тёмный теневой разлом призыва настоящего 3D-босса Теневого Жнеца!
+    private static class ReaperSummonRiftEffect implements VfxEffect {
+        final Vec3 base; final int maxAge; final float radius; int age = 0;
+
+        ReaperSummonRiftEffect(Vec3 base, int duration, float radius) {
+            this.base = base; this.maxAge = Math.max(24, duration); this.radius = radius;
+            for (int i = 0; i < 40; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * radius * 0.65;
+                spawnEmber(base.add(Math.cos(a) * r, 0.2, Math.sin(a) * r),
+                        new Vec3(0, 0.22 + RNG.nextDouble() * 0.28, 0), 0.14f, 26, 0.86f, 0.92f, 1.00f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float open = Math.min(1f, cur / 8.0f);
+            float ease = 1f - (1f - open) * (1f - open);
+            float fade = cur > (maxAge - 14f) ? Math.max(0f, 1f - (cur - (maxAge - 14f)) / 14.0f) : 1.0f;
+
+            // 1. Высокий стройный столб чёрного пламени, из которого шагает 3D Теневой Жнец!
+            VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
+            VfxMeshBuilder.drawPlasmaPillar(poseStack, base, 9.5f * ease, 1.85f * fade, timeSec * 3.2f,
+                    0.82f, 0.88f, 0.98f, 0.92f * fade);
+            // 2. Две восходящие чёрно-серебряные спирали душ вокруг столба призыва
+            for (int s = 0; s < 2; s++) {
+                List<Vec3> pts = new ArrayList<>(18);
+                double ph = timeSec * 1.6 + s * Math.PI;
+                for (int i = 0; i <= 16; i++) {
+                    float f = i / 16.0f;
+                    double a = ph + f * Math.PI * 2.8;
+                    double rad = (2.6 * (1f - f * 0.45f)) * ease;
+                    pts.add(base.add(Math.cos(a) * rad, 0.2 + f * 7.8 * ease, Math.sin(a) * rad));
+                }
+                VfxMeshBuilder.drawRibbon(poseStack, pts, camPos, 0.34f * fade, 0.84f, 0.90f, 0.98f, 0.88f * fade);
             }
             VfxMeshBuilder.endAdditive();
 
-            // 2. Вертикальное вращающееся руническое кольцо прямо в створе Врат!
+            // 3. Чёткая теневая печать призыва на земле (никаких слепящих куполов!)
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 3.1 * scale * env, 0).add(flatDir.scale(0.18)), flatDir,
-                    2.65f * scale * env, timeSec * 1.4f, 0.18f, 0.88f, 0.78f, 0.82f * close);
-            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 3.1 * scale * env, 0).add(flatDir.scale(0.24)), flatDir,
-                    1.75f * scale * env, -timeSec * 2.2f, 0.92f, 0.10f, 0.22f, 0.75f * close);
+            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    radius * ease, timeSec * 0.55f, 0.82f, 0.90f, 1.00f, 0.82f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, base.add(0, 0.14, 0), new Vec3(0, 1, 0),
+                    radius * 0.52f * ease, -timeSec * 1.15f, 0.62f, 0.72f, 0.88f, 0.76f * fade);
             VfxMeshBuilder.endAdditive();
         }
+    }
+
+    // Legacy compatibility stubs (in case old packet IDs ever arrive)
+    private static class BloodScytheSweepEffect implements VfxEffect {
+        BloodScytheSweepEffect(Vec3 o, Vec3 d, int dur, float l) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class GraveSummonEffect implements VfxEffect {
+        GraveSummonEffect(Vec3 b, float s) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class CurseZoneEffect implements VfxEffect {
+        CurseZoneEffect(Vec3 c, int d, float r) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class CrimsonSpearEffect implements VfxEffect {
+        CrimsonSpearEffect(Vec3 b, Vec3 d, float s) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class BloodTendrilEffect implements VfxEffect {
+        BloodTendrilEffect(Vec3 s, Vec3 e, float sc) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class BoneCatacombEffect implements VfxEffect {
+        BoneCatacombEffect(Vec3 c, int d, float r) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class HemorrhageNovaEffect implements VfxEffect {
+        HemorrhageNovaEffect(Vec3 c, float r) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class NecropolisOverlordEffect implements VfxEffect {
+        NecropolisOverlordEffect(Vec3 c, int d, float r) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class BloodWhipEffect implements VfxEffect {
+        BloodWhipEffect(Vec3 s, Vec3 e) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class VoodooTotemEffect implements VfxEffect {
+        VoodooTotemEffect(Vec3 b, int d, float r) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class BloodBoilEffect implements VfxEffect {
+        BloodBoilEffect(int id, Vec3 s, int d) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class HeartRuptureEffect implements VfxEffect {
+        HeartRuptureEffect(int id, Vec3 s, int d) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class BloodEclipseEffect implements VfxEffect {
+        BloodEclipseEffect(Vec3 c, int d, float r) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class DevourSkullEffect implements VfxEffect {
+        DevourSkullEffect(Vec3 o, Vec3 v, float s) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class TombstoneRiseEffect implements VfxEffect {
+        TombstoneRiseEffect(Vec3 b, Vec3 d, float s) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class DeadHandsGraspEffect implements VfxEffect {
+        DeadHandsGraspEffect(Vec3 c, int d, float r) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class BloodPactCrescentsEffect implements VfxEffect {
+        BloodPactCrescentsEffect(Vec3 o, Vec3 d, float m) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class GrimReaperExecEffect implements VfxEffect {
+        GrimReaperExecEffect(int id, Vec3 s, int d, float y, float sc) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class CorpsePillarEffect implements VfxEffect {
+        CorpsePillarEffect(Vec3 b, float s) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+    private static class DeathGateMarchEffect implements VfxEffect {
+        DeathGateMarchEffect(Vec3 b, Vec3 d, int dur, float s) {}
+        @Override public boolean tick() { return false; }
+        @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
     }
 }

@@ -1,8 +1,10 @@
 package com.aetherium.arcana.magic;
 
 import com.aetherium.arcana.AetheriumMod;
+import com.aetherium.arcana.entity.ShadowReaperEntity;
 import com.aetherium.arcana.network.DeathStatusSyncPayload;
 import com.aetherium.arcana.network.VfxPayload;
+import com.aetherium.arcana.registry.ModEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -26,6 +28,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -41,11 +44,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Полностью защищённая от крашей система Мифической Школы Смерти (v0.24.0):
- * - Все коллекции потокобезопасны и обходятся по снимкам (0 ConcurrentModificationException!)
- * - Воскрешение проклятых врагов отложено в очередь PENDING_RISES на тик сервера (0 крашей при смерти внутри hurt!)
- * - Поддержка «Проклятия Вуду» (45% урона по одному проклятому передаётся всем связанным врагам!)
- * - Истинная некромантия: верная нежить не горит на солнце, бьёт врагов мага и не дропает бесконечный лут.
+ * Истинная система Некромантии (Школа Смерти v0.26.0 — Чёрный + Холодный Призрачно-Пепельный):
+ * - Армия Теней (до 10 слуг + 3D-босс Теневой Жнец): не горят на солнце, не бьют своих,
+ *   моментально фокусируют цели с Меткой Смерти (+35% урона), поддерживают Теневой Обмен и Теневое Бешенство!
+ * - «Восстань» (Arise): помнит до 40 павших мобов (45с) и воскрешает именно их как Теневых Солдат!
+ * - «Оковы Загробья»: связывает до 4 врагов, передаёт 40% урона всем и автоматически воскрешает умерших!
+ * - 100% потокобезопасно (ConcurrentHashMap + снимки + отложенная очередь PENDING_RISES -> 0 крашей!).
  */
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class DeathManager {
@@ -54,18 +58,19 @@ public class DeathManager {
     public static final int ROLE_SKELETON = 1;
     public static final int ROLE_WITHER_KNIGHT = 2;
     public static final int ROLE_STRAY = 3;
-    public static final int ROLE_OVERLORD = 4;
 
-    private static final int MAX_UNDEAD_PER_MAGE = 8;
+    private static final int MAX_UNDEAD_PER_MAGE = 10;
 
-    private static final Map<UUID, BleedEntry> BLEEDING = new ConcurrentHashMap<>();
-    private static final Map<UUID, CurseEntry> CURSED = new ConcurrentHashMap<>();
-    private static final Map<UUID, TimedEntry> PUPPETS = new ConcurrentHashMap<>();
+    private static final Map<UUID, MarkEntry> SOUL_MARKS = new ConcurrentHashMap<>();
+    private static final Map<UUID, ChainEntry> SOUL_CHAINS = new ConcurrentHashMap<>();
+    private static final Map<UUID, TimedEntry> WRAITH_FORM = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> SHADOW_INVULN = new ConcurrentHashMap<>();
     private static final Map<UUID, UndeadEntry> SUMMONED_UNDEAD = new ConcurrentHashMap<>();
+    private static final Map<UUID, ShadowReaperEntity> OWNER_REAPER = new ConcurrentHashMap<>();
     private static final List<FallenCorpse> RECENT_CORPSES = new ArrayList<>();
     private static final List<PendingRise> PENDING_RISES = new ArrayList<>();
 
-    private static boolean propagatingVoodoo = false;
+    private static boolean propagatingChains = false;
 
     private record PendingRise(ServerLevel level, UUID ownerId, int role, Vec3 pos, int durationTicks, boolean notifyOwner) {}
 
@@ -81,32 +86,32 @@ public class DeathManager {
         }
     }
 
-    private static class BleedEntry {
+    private static class MarkEntry {
         final ServerLevel level;
         final LivingEntity entity;
-        final UUID casterId;
+        final UUID ownerId;
         int ticksLeft;
 
-        BleedEntry(ServerLevel level, LivingEntity entity, UUID casterId, int ticksLeft) {
+        MarkEntry(ServerLevel level, LivingEntity entity, UUID ownerId, int ticksLeft) {
             this.level = level;
             this.entity = entity;
-            this.casterId = casterId;
+            this.ownerId = ownerId;
             this.ticksLeft = ticksLeft;
         }
     }
 
-    private static class CurseEntry {
+    private static class ChainEntry {
         final ServerLevel level;
         final LivingEntity entity;
         final UUID casterId;
-        final int voodooGroupId; // >0 если враги связаны Проклятием Вуду (делят 45% урона!)
+        final int groupId;
         int ticksLeft;
 
-        CurseEntry(ServerLevel level, LivingEntity entity, UUID casterId, int voodooGroupId, int ticksLeft) {
+        ChainEntry(ServerLevel level, LivingEntity entity, UUID casterId, int groupId, int ticksLeft) {
             this.level = level;
             this.entity = entity;
             this.casterId = casterId;
-            this.voodooGroupId = voodooGroupId;
+            this.groupId = groupId;
             this.ticksLeft = ticksLeft;
         }
     }
@@ -144,64 +149,68 @@ public class DeathManager {
         }
     }
 
-    public static boolean isBleeding(LivingEntity entity) {
-        return BLEEDING.containsKey(entity.getUUID());
-    }
-
-    public static boolean isCursed(LivingEntity entity) {
-        return CURSED.containsKey(entity.getUUID());
+    public static boolean isMarkedByOwner(LivingEntity entity, UUID ownerId) {
+        MarkEntry m = SOUL_MARKS.get(entity.getUUID());
+        return m != null && (ownerId == null || m.ownerId.equals(ownerId));
     }
 
     public static boolean isDeathAfflicted(LivingEntity entity) {
-        return BLEEDING.containsKey(entity.getUUID()) || CURSED.containsKey(entity.getUUID());
+        return SOUL_MARKS.containsKey(entity.getUUID()) || SOUL_CHAINS.containsKey(entity.getUUID());
     }
 
     public static boolean isAlliedUndead(UUID entityId, UUID ownerId) {
         UndeadEntry ue = SUMMONED_UNDEAD.get(entityId);
-        return ue != null && ue.ownerId.equals(ownerId);
-    }
-
-    public static boolean isSummonedUndead(LivingEntity entity) {
-        return SUMMONED_UNDEAD.containsKey(entity.getUUID());
+        if (ue != null && ue.ownerId.equals(ownerId)) return true;
+        ShadowReaperEntity reaper = OWNER_REAPER.get(ownerId);
+        return reaper != null && reaper.isAlive() && reaper.getUUID().equals(entityId);
     }
 
     public static boolean isFriendlyTarget(LivingEntity entity, UUID casterId) {
         if (entity.getUUID().equals(casterId)) return true;
+        if (entity instanceof ShadowReaperEntity sr && casterId != null && casterId.equals(sr.getOwnerId())) return true;
         return isAlliedUndead(entity.getUUID(), casterId);
     }
 
-    public static void applyBleed(ServerLevel level, UUID casterId, LivingEntity entity, int durationTicks) {
-        if (!entity.isAlive() || durationTicks <= 0 || isFriendlyTarget(entity, casterId)) return;
-        BleedEntry cur = BLEEDING.get(entity.getUUID());
-        if (cur != null) cur.ticksLeft = Math.max(cur.ticksLeft, durationTicks);
-        else BLEEDING.put(entity.getUUID(), new BleedEntry(level, entity, casterId, durationTicks));
+    public static void grantShadowInvuln(LivingEntity entity, int ticks) {
+        if (ticks > 0) SHADOW_INVULN.merge(entity.getUUID(), ticks, Math::max);
+    }
+
+    public static void applySoulMark(ServerLevel level, UUID ownerId, LivingEntity entity, int durationTicks) {
+        if (!entity.isAlive() || durationTicks <= 0 || isFriendlyTarget(entity, ownerId)) return;
+        SOUL_MARKS.put(entity.getUUID(), new MarkEntry(level, entity, ownerId, durationTicks));
         sync(level, entity);
+
+        // Приказ армии: вся союзная нежить в 22 бл. мгновенно переключается на помеченную цель!
+        for (UndeadEntry ue : new ArrayList<>(SUMMONED_UNDEAD.values())) {
+            if (ue.ownerId.equals(ownerId) && ue.level == level && ue.mob.isAlive() && ue.mob.distanceTo(entity) <= 22.0) {
+                ue.mob.setTarget(entity);
+                ue.mob.getNavigation().moveTo(entity, 1.32);
+            }
+        }
     }
 
-    public static void applyDeathCurse(ServerLevel level, UUID casterId, LivingEntity entity, int durationTicks) {
-        applyVoodooCurse(level, casterId, entity, 0, durationTicks);
-    }
-
-    public static void applyVoodooCurse(ServerLevel level, UUID casterId, LivingEntity entity, int voodooGroupId, int durationTicks) {
+    public static void applySoulChain(ServerLevel level, UUID casterId, LivingEntity entity, int groupId, int durationTicks) {
         if (!entity.isAlive() || durationTicks <= 0 || isFriendlyTarget(entity, casterId)) return;
-        CurseEntry cur = CURSED.get(entity.getUUID());
-        int grp = voodooGroupId > 0 ? voodooGroupId : (cur != null ? cur.voodooGroupId : 0);
-        int dur = cur != null ? Math.max(cur.ticksLeft, durationTicks) : durationTicks;
-        CURSED.put(entity.getUUID(), new CurseEntry(level, entity, casterId, grp, dur));
-
-        entity.addEffect(new MobEffectInstance(MobEffects.WITHER, Math.min(durationTicks, 80), 0, false, false));
+        SOUL_CHAINS.put(entity.getUUID(), new ChainEntry(level, entity, casterId, groupId, durationTicks));
+        entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, durationTicks, 2, false, false));
         entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, durationTicks, 0, false, false));
         sync(level, entity);
     }
 
-    public static void markBloodPuppet(ServerLevel level, LivingEntity entity, int durationTicks) {
-        if (!entity.isAlive() || durationTicks <= 0) return;
-        PUPPETS.put(entity.getUUID(), new TimedEntry(level, entity, durationTicks));
-        sync(level, entity);
+    public static void applyWraithForm(ServerLevel level, ServerPlayer player, int durationTicks) {
+        if (!player.isAlive() || durationTicks <= 0) return;
+        WRAITH_FORM.put(player.getUUID(), new TimedEntry(level, player, durationTicks));
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, durationTicks, 1, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, durationTicks, 1, false, false));
+        sync(level, player);
+    }
+
+    public static void queueShadowRise(ServerLevel level, UUID ownerId, int role, Vec3 pos, int durationTicks, boolean notifyOwner) {
+        PENDING_RISES.add(new PendingRise(level, ownerId, role, pos, durationTicks, notifyOwner));
     }
 
     /**
-     * Забирает координаты всех недавно павших трупов в радиусе (для «Взрыва Трупов»).
+     * Забирает координаты всех недавно павших душ в радиусе (для «Цепного Распада»).
      */
     public static List<Vec3> consumeNearbyCorpses(ServerLevel level, Vec3 center, double radius, int maxCount) {
         List<Vec3> result = new ArrayList<>();
@@ -214,6 +223,73 @@ public class DeathManager {
             }
         }
         return result;
+    }
+
+    /**
+     * Ищет ближайшего союзного слугу вдоль взгляда мага (для «Теневого Обмена»!).
+     */
+    public static Mob findMinionForExchange(ServerLevel level, ServerPlayer caster, double maxDist) {
+        Vec3 eye = caster.getEyePosition();
+        Vec3 look = caster.getLookAngle().normalize();
+        Mob best = null;
+        double bestScore = -1.0;
+
+        for (UndeadEntry ue : new ArrayList<>(SUMMONED_UNDEAD.values())) {
+            if (!ue.ownerId.equals(caster.getUUID()) || ue.level != level || !ue.mob.isAlive()) continue;
+            Vec3 toM = ue.mob.position().add(0, ue.mob.getBbHeight() * 0.5, 0).subtract(eye);
+            double dist = toM.length();
+            if (dist < 1.5 || dist > maxDist) continue;
+            double dot = toM.normalize().dot(look);
+            if (dot >= 0.72) {
+                double score = dot * 10.0 - dist * 0.08;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = ue.mob;
+                }
+            }
+        }
+        if (best != null) return best;
+
+        // Если напрямую не попали в луч — берём ближайшего живого слугу в 20 бл.
+        return SUMMONED_UNDEAD.values().stream()
+                .filter(ue -> ue.ownerId.equals(caster.getUUID()) && ue.level == level && ue.mob.isAlive()
+                        && ue.mob.distanceTo(caster) <= 20.0)
+                .min(Comparator.comparingDouble(ue -> ue.mob.distanceToSqr(caster)))
+                .map(ue -> ue.mob)
+                .orElse(null);
+    }
+
+    public static void sacrificeMinion(Mob mob) {
+        if (mob == null) return;
+        UndeadEntry ue = SUMMONED_UNDEAD.remove(mob.getUUID());
+        if (ue != null && mob.isAlive()) {
+            mob.discard();
+        }
+    }
+
+    public static Vec3 sacrificeOldestMinionPos(ServerLevel level, UUID ownerId, Vec3 origin, double maxDist) {
+        UndeadEntry oldest = SUMMONED_UNDEAD.values().stream()
+                .filter(ue -> ue.ownerId.equals(ownerId) && ue.level == level && ue.mob.isAlive()
+                        && ue.mob.position().distanceTo(origin) <= maxDist)
+                .min(Comparator.comparingInt(ue -> ue.ticksLeft))
+                .orElse(null);
+        if (oldest == null) return null;
+        Vec3 p = oldest.mob.position();
+        SUMMONED_UNDEAD.remove(oldest.mob.getUUID());
+        oldest.mob.discard();
+        return p;
+    }
+
+    public static void healAllAlliedUndead(ServerLevel level, UUID ownerId, Vec3 origin, double radius, float amount) {
+        for (UndeadEntry ue : new ArrayList<>(SUMMONED_UNDEAD.values())) {
+            if (ue.ownerId.equals(ownerId) && ue.level == level && ue.mob.isAlive() && ue.mob.position().distanceTo(origin) <= radius) {
+                ue.mob.heal(amount);
+            }
+        }
+        ShadowReaperEntity reaper = OWNER_REAPER.get(ownerId);
+        if (reaper != null && reaper.isAlive() && reaper.level() == level && reaper.position().distanceTo(origin) <= radius) {
+            reaper.heal(amount * 1.5f);
+        }
     }
 
     public static int raiseNearbyCorpses(ServerLevel level, UUID ownerId, Vec3 center, double radius, int maxCount, int durationTicks) {
@@ -243,12 +319,12 @@ public class DeathManager {
 
         mob.moveTo(corpse.pos.x, corpse.pos.y + 0.1, corpse.pos.z, level.random.nextFloat() * 360.0f, 0.0f);
         if (mob.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
-            mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CHAINMAIL_HELMET));
+            mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
         }
         clearAllDropChances(mob);
         level.addFreshEntity(mob);
-        configureUndeadMob(level, mob, ownerId, ROLE_ZOMBIE, durationTicks, "Восставший " + corpse.displayName, ChatFormatting.GREEN);
-        spawnGraveVfx(level, corpse.pos, 1.15f);
+        configureUndeadMob(level, mob, ownerId, ROLE_ZOMBIE, durationTicks, "Тень: " + corpse.displayName, ChatFormatting.GRAY);
+        spawnShadowRiseVfx(level, corpse.pos, 1.15f);
         return mob;
     }
 
@@ -261,28 +337,23 @@ public class DeathManager {
         switch (role) {
             case ROLE_SKELETON -> {
                 mob = EntityType.SKELETON.create(level);
-                label = "Скелет-Лучник";
-                col = ChatFormatting.AQUA;
+                label = "Пепельный Лучник";
+                col = ChatFormatting.GRAY;
             }
             case ROLE_STRAY -> {
                 mob = EntityType.STRAY.create(level);
-                label = "Призрачный Зимогор";
-                col = ChatFormatting.AQUA;
+                label = "Призрачный Стрелок";
+                col = ChatFormatting.WHITE;
             }
             case ROLE_WITHER_KNIGHT -> {
                 mob = EntityType.WITHER_SKELETON.create(level);
-                label = "Визер-Рыцарь";
-                col = ChatFormatting.DARK_RED;
-            }
-            case ROLE_OVERLORD -> {
-                mob = EntityType.WITHER_SKELETON.create(level);
-                label = "Владыка Костей";
-                col = ChatFormatting.RED;
+                label = "Теневой Рыцарь";
+                col = ChatFormatting.GRAY;
             }
             default -> {
                 mob = EntityType.ZOMBIE.create(level);
-                label = "Зомби-Берсерк";
-                col = ChatFormatting.GREEN;
+                label = "Теневой Солдат";
+                col = ChatFormatting.GRAY;
             }
         }
         if (mob == null) return null;
@@ -292,8 +363,24 @@ public class DeathManager {
         clearAllDropChances(mob);
         level.addFreshEntity(mob);
         configureUndeadMob(level, mob, ownerId, role, durationTicks, label, col);
-        spawnGraveVfx(level, pos, role == ROLE_OVERLORD ? 1.85f : 1.05f);
+        spawnShadowRiseVfx(level, pos, 1.05f);
         return mob;
+    }
+
+    public static ShadowReaperEntity spawnShadowReaper(ServerLevel level, UUID ownerId, Vec3 pos, float yaw, int durationTicks) {
+        ShadowReaperEntity prev = OWNER_REAPER.remove(ownerId);
+        if (prev != null && prev.isAlive()) {
+            prev.discard();
+        }
+        ShadowReaperEntity reaper = ModEntities.SHADOW_REAPER.get().create(level);
+        if (reaper == null) return null;
+        reaper.moveTo(pos.x, pos.y + 0.15, pos.z, yaw, 0.0f);
+        reaper.initReaper(ownerId, durationTicks);
+        reaper.setCustomName(Component.literal("✦ Теневой Жнец").withStyle(ChatFormatting.GRAY));
+        reaper.setCustomNameVisible(false);
+        level.addFreshEntity(reaper);
+        OWNER_REAPER.put(ownerId, reaper);
+        return reaper;
     }
 
     private static void equipUndeadByRole(Mob mob, int role) {
@@ -308,36 +395,26 @@ public class DeathManager {
                 mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
             }
             case ROLE_WITHER_KNIGHT -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+                mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
                 mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
                 mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-            }
-            case ROLE_OVERLORD -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
-                mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
-                mob.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
-                var scaleAttr = mob.getAttribute(Attributes.SCALE);
-                if (scaleAttr != null) scaleAttr.setBaseValue(1.38);
                 var hpAttr = mob.getAttribute(Attributes.MAX_HEALTH);
-                if (hpAttr != null) hpAttr.setBaseValue(85.0);
-                var dmgAttr = mob.getAttribute(Attributes.ATTACK_DAMAGE);
-                if (dmgAttr != null) dmgAttr.setBaseValue(10.0);
-                mob.setHealth(85.0f);
+                if (hpAttr != null) hpAttr.setBaseValue(36.0);
+                mob.setHealth(36.0f);
             }
             default -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+                mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
                 var hpAttr = mob.getAttribute(Attributes.MAX_HEALTH);
-                if (hpAttr != null) hpAttr.setBaseValue(28.0);
-                mob.setHealth(28.0f);
+                if (hpAttr != null) hpAttr.setBaseValue(30.0);
+                mob.setHealth(30.0f);
             }
         }
     }
 
     private static void configureUndeadMob(ServerLevel level, Mob mob, UUID ownerId, int role, int durationTicks,
                                            String label, ChatFormatting col) {
-        mob.setCustomName(Component.literal("☠ " + label).withStyle(col));
+        mob.setCustomName(Component.literal("✦ " + label).withStyle(col));
         mob.setCustomNameVisible(false);
         mob.setPersistenceRequired();
         mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, durationTicks, 0, false, false));
@@ -354,11 +431,11 @@ public class DeathManager {
         }
     }
 
-    private static void spawnGraveVfx(ServerLevel level, Vec3 pos, float scale) {
-        level.playSound(null, pos.x, pos.y + 0.5, pos.z, SoundEvents.GRAVEL_BREAK, SoundSource.PLAYERS, 1.15f, 0.65f);
-        level.playSound(null, pos.x, pos.y + 0.5, pos.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.95f, 0.72f);
+    private static void spawnShadowRiseVfx(ServerLevel level, Vec3 pos, float scale) {
+        level.playSound(null, pos.x, pos.y + 0.5, pos.z, SoundEvents.GRAVEL_BREAK, SoundSource.PLAYERS, 0.95f, 0.62f);
+        level.playSound(null, pos.x, pos.y + 0.5, pos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.10f, 0.85f);
         PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y, pos.z, 112.0,
-                new VfxPayload(VfxPayload.TYPE_GRAVE_SUMMON, pos.x, pos.y, pos.z, 0, 1, 0, scale));
+                new VfxPayload(VfxPayload.TYPE_ASH_PILLAR_BLAST, pos.x, pos.y, pos.z, 0, 1, 0, scale * 0.85f));
     }
 
     private static void enforceUndeadCap(UUID ownerId) {
@@ -381,52 +458,87 @@ public class DeathManager {
         if (mob.isAlive() && !mob.isRemoved()) {
             Vec3 p = mob.position().add(0, mob.getBbHeight() * 0.55, 0);
             PacketDistributor.sendToPlayersNear(ue.level, null, p.x, p.y, p.z, 96.0,
-                    new VfxPayload(VfxPayload.TYPE_DEATH_BURST, p.x, p.y, p.z, 0, 1, 0, 1.05f));
+                    new VfxPayload(VfxPayload.TYPE_DEATH_BURST, p.x, p.y, p.z, 0, 1, 0, 0.95f));
             mob.discard();
         }
     }
 
-    public static int bloodFrenzyAllUndead(ServerLevel level, UUID ownerId, Vec3 origin, double radius) {
+    /**
+     * Теневое Бешенство (Покров Пепла): вся армия нежити + Теневой Жнец хилятся, получают +60% урона
+     * и ТЕНЕВЫМ РЫВКОМ телепортируются прямо на врагов!
+     */
+    public static int shadowBlinkFrenzyArmy(ServerLevel level, UUID ownerId, Vec3 origin, double radius) {
         int count = 0;
+        List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class,
+                new AABB(origin, origin).inflate(18.0, 8.0, 18.0),
+                e -> e.isAlive() && !isFriendlyTarget(e, ownerId));
+        enemies.sort(Comparator.comparingInt((LivingEntity e) -> isMarkedByOwner(e, ownerId) ? 0 : 1)
+                .thenComparingDouble(e -> e.distanceToSqr(origin)));
+
         for (UndeadEntry ue : new ArrayList<>(SUMMONED_UNDEAD.values())) {
             if (!ue.ownerId.equals(ownerId) || ue.level != level || !ue.mob.isAlive()) continue;
             if (ue.mob.position().distanceTo(origin) > radius) continue;
-            ue.ticksLeft = Math.min(600, ue.ticksLeft + 140);
-            ue.frenzyTicks = 160;
+            ue.ticksLeft = Math.min(640, ue.ticksLeft + 200);
+            ue.frenzyTicks = 150;
             ue.mob.setHealth(ue.mob.getMaxHealth());
-            ue.mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 160, 1, false, true));
-            ue.mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 160, 1, false, true));
-            ue.mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 160, 0, false, false));
+            ue.mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 150, 1, false, true));
+            ue.mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 150, 1, false, true));
+            ue.mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 150, 0, false, false));
+
+            if (!enemies.isEmpty() && ue.role != ROLE_SKELETON && ue.role != ROLE_STRAY) {
+                LivingEntity prey = enemies.get(count % enemies.size());
+                Vec3 from = ue.mob.position().add(0, 1.0, 0);
+                double a = count * 1.35;
+                Vec3 dest = prey.position().add(Math.cos(a) * 1.8, 0.1, Math.sin(a) * 1.8);
+                ue.mob.teleportTo(dest.x, dest.y, dest.z);
+                ue.mob.setTarget(prey);
+                PacketDistributor.sendToPlayersNear(level, null, from.x, from.y, from.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_SHADOW_EXCHANGE_LINE, from.x, from.y, from.z, dest.x, dest.y + 1.0, dest.z, 0.75f));
+            }
             sync(level, ue.mob);
+            count++;
+        }
+
+        ShadowReaperEntity reaper = OWNER_REAPER.get(ownerId);
+        if (reaper != null && reaper.isAlive() && reaper.level() == level) {
+            reaper.activateFrenzy(160, 150);
             count++;
         }
         return count;
     }
 
     private static void sync(ServerLevel level, LivingEntity entity) {
-        BleedEntry b = BLEEDING.get(entity.getUUID());
-        CurseEntry c = CURSED.get(entity.getUUID());
-        TimedEntry p = PUPPETS.get(entity.getUUID());
+        MarkEntry m = SOUL_MARKS.get(entity.getUUID());
+        ChainEntry c = SOUL_CHAINS.get(entity.getUUID());
+        TimedEntry w = WRAITH_FORM.get(entity.getUUID());
         UndeadEntry u = SUMMONED_UNDEAD.get(entity.getUUID());
         PacketDistributor.sendToPlayersNear(level, null, entity.getX(), entity.getY(), entity.getZ(), 96.0,
                 new DeathStatusSyncPayload(entity.getId(),
-                        b != null ? b.ticksLeft : 0,
+                        m != null ? m.ticksLeft : 0,
                         c != null ? c.ticksLeft : 0,
-                        p != null ? p.ticksLeft : 0,
+                        w != null ? w.ticksLeft : 0,
                         u != null ? u.ticksLeft : 0,
                         u != null ? u.frenzyTicks : 0));
     }
 
     @SubscribeEvent
     public static void onLivingHeal(LivingHealEvent event) {
-        if (CURSED.containsKey(event.getEntity().getUUID())) {
-            event.setAmount(event.getAmount() * 0.30f);
+        if (SOUL_CHAINS.containsKey(event.getEntity().getUUID())) {
+            event.setAmount(event.getAmount() * 0.25f);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingFall(LivingFallEvent event) {
+        if (SHADOW_INVULN.containsKey(event.getEntity().getUUID())) {
+            event.setDamageMultiplier(0.0f);
+            event.setDistance(0.0f);
         }
     }
 
     @SubscribeEvent
     public static void onLivingDrops(LivingDropsEvent event) {
-        if (SUMMONED_UNDEAD.containsKey(event.getEntity().getUUID())) {
+        if (SUMMONED_UNDEAD.containsKey(event.getEntity().getUUID()) || event.getEntity() instanceof ShadowReaperEntity) {
             event.getDrops().clear();
             event.setCanceled(true);
         }
@@ -436,6 +548,14 @@ public class DeathManager {
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity victim = event.getEntity();
 
+        if (SHADOW_INVULN.containsKey(victim.getUUID())) {
+            event.setCanceled(true);
+            return;
+        }
+        if (WRAITH_FORM.containsKey(victim.getUUID())) {
+            event.setAmount(event.getAmount() * 0.65f);
+        }
+
         if (event.getSource().getEntity() instanceof LivingEntity attacker) {
             UndeadEntry atkUndead = SUMMONED_UNDEAD.get(attacker.getUUID());
             if (atkUndead != null) {
@@ -443,49 +563,50 @@ public class DeathManager {
                     event.setCanceled(true);
                     return;
                 }
+                // Бонус +35% урона армии по цели с Меткой Смерти (+60% в Бешенстве)!
+                float mult = isMarkedByOwner(victim, atkUndead.ownerId) ? 1.35f : 1.0f;
+                if (atkUndead.frenzyTicks > 0) mult *= 1.35f;
+                event.setAmount(event.getAmount() * mult);
             }
+
             UndeadEntry vicUndead = SUMMONED_UNDEAD.get(victim.getUUID());
             if (vicUndead != null && attacker.getUUID().equals(vicUndead.ownerId)) {
                 event.setCanceled(true);
                 return;
             }
-            if (CURSED.containsKey(attacker.getUUID())) {
-                event.setAmount(event.getAmount() * 0.70f);
+            if (SOUL_CHAINS.containsKey(attacker.getUUID())) {
+                event.setAmount(event.getAmount() * 0.75f);
             }
-        }
-
-        if (CURSED.containsKey(victim.getUUID())) {
-            event.setAmount(event.getAmount() * 1.25f);
         }
     }
 
     @SubscribeEvent
     public static void onDamagePost(LivingDamageEvent.Post event) {
-        // ПРОКЛЯТИЕ ВУДУ (ОБЩАЯ БОЛЬ): 45% урона по одному связанному врагу передаётся всем остальным в группе!
-        if (propagatingVoodoo) return;
+        // ОКОВЫ ЗАГРОБЬЯ: 40% урона по одному скованному врагу передаётся всем остальным в цепи!
+        if (propagatingChains) return;
         float dmg = event.getNewDamage();
         if (dmg < 0.8f) return;
 
         LivingEntity victim = event.getEntity();
-        CurseEntry vc = CURSED.get(victim.getUUID());
-        if (vc == null || vc.voodooGroupId <= 0) return;
+        ChainEntry vc = SOUL_CHAINS.get(victim.getUUID());
+        if (vc == null || vc.groupId <= 0) return;
 
-        float sharedDmg = Math.min(18.0f, dmg * 0.45f);
+        float sharedDmg = Math.min(18.0f, dmg * 0.40f);
         Vec3 vPos = victim.position().add(0, victim.getBbHeight() * 0.55, 0);
 
-        propagatingVoodoo = true;
+        propagatingChains = true;
         try {
-            for (CurseEntry other : new ArrayList<>(CURSED.values())) {
-                if (other == vc || other.voodooGroupId != vc.voodooGroupId || other.level != vc.level) continue;
+            for (ChainEntry other : new ArrayList<>(SOUL_CHAINS.values())) {
+                if (other == vc || other.groupId != vc.groupId || other.level != vc.level) continue;
                 LivingEntity oe = other.entity;
                 if (!oe.isAlive() || oe.isRemoved() || oe == victim) continue;
                 Vec3 oPos = oe.position().add(0, oe.getBbHeight() * 0.55, 0);
                 PacketDistributor.sendToPlayersNear(vc.level, null, vPos.x, vPos.y, vPos.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_BLOOD_TENDRIL, vPos.x, vPos.y, vPos.z, oPos.x, oPos.y, oPos.z, 0.85f));
+                        new VfxPayload(VfxPayload.TYPE_SOUL_TETHER_LINK, vPos.x, vPos.y, vPos.z, oPos.x, oPos.y, oPos.z, 0.9f));
                 oe.hurt(vc.level.damageSources().magic(), sharedDmg);
             }
         } finally {
-            propagatingVoodoo = false;
+            propagatingChains = false;
         }
     }
 
@@ -494,32 +615,32 @@ public class DeathManager {
         LivingEntity e = event.getEntity();
         UUID id = e.getUUID();
 
-        BleedEntry b = BLEEDING.remove(id);
-        CurseEntry c = CURSED.remove(id);
-        TimedEntry p = PUPPETS.remove(id);
+        MarkEntry m = SOUL_MARKS.remove(id);
+        ChainEntry c = SOUL_CHAINS.remove(id);
+        TimedEntry w = WRAITH_FORM.remove(id);
         UndeadEntry u = SUMMONED_UNDEAD.remove(id);
 
         if (e.level() instanceof ServerLevel sl) {
-            if (u != null) {
+            if (u != null || e instanceof ShadowReaperEntity) {
                 Vec3 pos = e.position().add(0, e.getBbHeight() * 0.55, 0);
                 PacketDistributor.sendToPlayersNear(sl, null, pos.x, pos.y, pos.z, 96.0,
                         new VfxPayload(VfxPayload.TYPE_DEATH_BURST, pos.x, pos.y, pos.z, 0, 1, 0, 1.0f));
                 return;
             }
 
-            // ОТЛОЖЕННОЕ воскрешение проклятого врага на следующем тике сервера (100% без крашей и рекурсий!)
+            // Умерший в Оковах Загробья АВТОМАТИЧЕСКИ восстаёт Теневым Визер-Рыцарем (отложено на тик)!
             if (c != null && !(e instanceof ServerPlayer)) {
-                PENDING_RISES.add(new PendingRise(sl, c.casterId, ROLE_WITHER_KNIGHT, e.position(), 360, true));
-            } else if (!(e instanceof ServerPlayer) && !(e instanceof Creeper) && e.getMaxHealth() <= 140.0f) {
+                PENDING_RISES.add(new PendingRise(sl, c.casterId, ROLE_WITHER_KNIGHT, e.position(), 400, true));
+            } else if (!(e instanceof ServerPlayer) && !(e instanceof Creeper) && e.getMaxHealth() <= 160.0f) {
                 if (!sl.getEntitiesOfClass(ServerPlayer.class, new AABB(e.position(), e.position()).inflate(34.0)).isEmpty()) {
                     RECENT_CORPSES.add(new FallenCorpse(sl, e.position(), e.getType(), e.getDisplayName().getString(), 900));
-                    if (RECENT_CORPSES.size() > 36) RECENT_CORPSES.remove(0);
+                    if (RECENT_CORPSES.size() > 40) RECENT_CORPSES.remove(0);
                     PacketDistributor.sendToPlayersNear(sl, null, e.getX(), e.getY() + 0.15, e.getZ(), 72.0,
-                            new VfxPayload(VfxPayload.TYPE_CORPSE_SOUL_WISP, e.getX(), e.getY() + 0.15, e.getZ(), 0, 180, 0, 1.0f));
+                            new VfxPayload(VfxPayload.TYPE_CORPSE_SOUL_WISP, e.getX(), e.getY() + 0.15, e.getZ(), 0, 220, 0, 1.0f));
                 }
             }
 
-            if (b != null || c != null || p != null) {
+            if (m != null || c != null || w != null) {
                 sync(sl, e);
             }
         }
@@ -530,17 +651,22 @@ public class DeathManager {
         for (UndeadEntry ue : new ArrayList<>(SUMMONED_UNDEAD.values())) {
             if (ue.mob.isAlive()) ue.mob.discard();
         }
+        for (ShadowReaperEntity sr : new ArrayList<>(OWNER_REAPER.values())) {
+            if (sr.isAlive()) sr.discard();
+        }
         SUMMONED_UNDEAD.clear();
-        BLEEDING.clear();
-        CURSED.clear();
-        PUPPETS.clear();
+        OWNER_REAPER.clear();
+        SOUL_MARKS.clear();
+        SOUL_CHAINS.clear();
+        WRAITH_FORM.clear();
+        SHADOW_INVULN.clear();
         RECENT_CORPSES.clear();
         PENDING_RISES.clear();
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        // 0. Безопасно выполняем отложенные воскрешения от Проклятия!
+        // 0. Безопасно выполняем отложенные воскрешения!
         if (!PENDING_RISES.isEmpty()) {
             List<PendingRise> toSpawn = new ArrayList<>(PENDING_RISES);
             PENDING_RISES.clear();
@@ -549,76 +675,69 @@ public class DeathManager {
                 if (pr.notifyOwner) {
                     ServerPlayer owner = pr.level.getServer().getPlayerList().getPlayer(pr.ownerId);
                     if (owner != null) {
-                        owner.displayClientMessage(Component.literal("☠ Проклятая душа восстала вашим Визер-Рыцарем!")
-                                .withStyle(ChatFormatting.GREEN), true);
+                        owner.displayClientMessage(Component.literal("✦ Окованная душа восстала вашим Теневым Рыцарем!")
+                                .withStyle(ChatFormatting.GRAY), true);
                     }
                 }
             }
         }
 
-        // 1. Кровотечение (ОБХОД ПО СНИМКУ -> 0 ConcurrentModificationException даже при смерти врага от тика!)
-        if (!BLEEDING.isEmpty()) {
-            for (BleedEntry b : new ArrayList<>(BLEEDING.values())) {
-                UUID bid = b.entity.getUUID();
-                if (!BLEEDING.containsKey(bid)) continue;
-                if (!b.entity.isAlive() || b.entity.isRemoved()) {
-                    BLEEDING.remove(bid);
-                    continue;
-                }
-                b.ticksLeft--;
-                if (b.ticksLeft <= 0) {
-                    BLEEDING.remove(bid);
-                    sync(b.level, b.entity);
-                    continue;
-                }
-                if (b.ticksLeft % 14 == 0) {
-                    ServerPlayer caster = b.level.getServer().getPlayerList().getPlayer(b.casterId);
-                    float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
-                    b.entity.hurt(b.level.damageSources().magic(), 1.65f * mult);
-                }
-                if (b.entity.isAlive() && b.ticksLeft % 20 == 0) {
-                    sync(b.level, b.entity);
-                }
+        // 0b. Неуязвимость Теневого Обмена
+        if (!SHADOW_INVULN.isEmpty()) {
+            for (UUID uid : new ArrayList<>(SHADOW_INVULN.keySet())) {
+                int v = SHADOW_INVULN.getOrDefault(uid, 0) - 1;
+                if (v <= 0) SHADOW_INVULN.remove(uid);
+                else SHADOW_INVULN.put(uid, v);
             }
         }
 
-        // 2. Проклятие Вуду / Увядания
-        if (!CURSED.isEmpty()) {
-            for (CurseEntry c : new ArrayList<>(CURSED.values())) {
+        // 1. Метка Смерти
+        if (!SOUL_MARKS.isEmpty()) {
+            for (MarkEntry m : new ArrayList<>(SOUL_MARKS.values())) {
+                UUID mid = m.entity.getUUID();
+                if (!SOUL_MARKS.containsKey(mid)) continue;
+                if (!m.entity.isAlive() || m.entity.isRemoved()) { SOUL_MARKS.remove(mid); continue; }
+                m.ticksLeft--;
+                if (m.ticksLeft <= 0) { SOUL_MARKS.remove(mid); sync(m.level, m.entity); }
+                else if (m.ticksLeft % 20 == 0) sync(m.level, m.entity);
+            }
+        }
+
+        // 2. Оковы Загробья
+        if (!SOUL_CHAINS.isEmpty()) {
+            for (ChainEntry c : new ArrayList<>(SOUL_CHAINS.values())) {
                 UUID cid = c.entity.getUUID();
-                if (!CURSED.containsKey(cid)) continue;
-                if (!c.entity.isAlive() || c.entity.isRemoved()) {
-                    CURSED.remove(cid);
-                    continue;
-                }
+                if (!SOUL_CHAINS.containsKey(cid)) continue;
+                if (!c.entity.isAlive() || c.entity.isRemoved()) { SOUL_CHAINS.remove(cid); continue; }
                 c.ticksLeft--;
-                if (c.ticksLeft <= 0) {
-                    CURSED.remove(cid);
-                    sync(c.level, c.entity);
-                } else if (c.ticksLeft % 20 == 0) {
-                    sync(c.level, c.entity);
-                }
+                if (c.ticksLeft <= 0) { SOUL_CHAINS.remove(cid); sync(c.level, c.entity); }
+                else if (c.ticksLeft % 20 == 0) sync(c.level, c.entity);
             }
         }
 
-        // 3. Власть Крови
-        if (!PUPPETS.isEmpty()) {
-            for (TimedEntry p : new ArrayList<>(PUPPETS.values())) {
-                UUID pid = p.entity.getUUID();
-                if (!PUPPETS.containsKey(pid)) continue;
-                if (!p.entity.isAlive() || p.entity.isRemoved()) {
-                    PUPPETS.remove(pid);
-                    continue;
+        // 3. Покров Пепла (аура разложения вокруг мага каждые 16 тиков!)
+        if (!WRAITH_FORM.isEmpty()) {
+            for (TimedEntry w : new ArrayList<>(WRAITH_FORM.values())) {
+                UUID wid = w.entity.getUUID();
+                if (!WRAITH_FORM.containsKey(wid)) continue;
+                if (!w.entity.isAlive() || w.entity.isRemoved()) { WRAITH_FORM.remove(wid); continue; }
+                w.ticksLeft--;
+                if (w.ticksLeft <= 0) { WRAITH_FORM.remove(wid); sync(w.level, w.entity); continue; }
+
+                if (w.ticksLeft % 16 == 0) {
+                    Vec3 pos = w.entity.position();
+                    for (LivingEntity e : w.level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(8.0, 4.0, 8.0),
+                            ent -> ent.isAlive() && !isFriendlyTarget(ent, wid) && ent.position().distanceTo(pos) <= 8.2)) {
+                        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 32, 1, false, false));
+                        e.addEffect(new MobEffectInstance(MobEffects.WITHER, 32, 0, false, false));
+                        applySoulMark(w.level, wid, e, 80);
+                    }
                 }
-                p.ticksLeft--;
-                if (p.ticksLeft <= 0) {
-                    PUPPETS.remove(pid);
-                    sync(p.level, p.entity);
-                }
+                if (w.ticksLeft % 20 == 0) sync(w.level, w.entity);
             }
         }
 
-        // 4. Память о павших трупах
+        // 4. Павшие трупы
         if (!RECENT_CORPSES.isEmpty()) {
             Iterator<FallenCorpse> cit = RECENT_CORPSES.iterator();
             while (cit.hasNext()) {
@@ -628,16 +747,13 @@ public class DeathManager {
             }
         }
 
-        // 5. ИИ и лояльность всей поднятой нежити (ОБХОД ПО СНИМКУ!)
+        // 5. ИИ и лояльность всей Теневой Армии!
         if (!SUMMONED_UNDEAD.isEmpty()) {
             for (UndeadEntry ue : new ArrayList<>(SUMMONED_UNDEAD.values())) {
                 Mob mob = ue.mob;
                 UUID uid = mob.getUUID();
                 if (!SUMMONED_UNDEAD.containsKey(uid)) continue;
-                if (!mob.isAlive() || mob.isRemoved()) {
-                    SUMMONED_UNDEAD.remove(uid);
-                    continue;
-                }
+                if (!mob.isAlive() || mob.isRemoved()) { SUMMONED_UNDEAD.remove(uid); continue; }
 
                 ue.ticksLeft--;
                 if (ue.frenzyTicks > 0) ue.frenzyTicks--;
@@ -661,18 +777,18 @@ public class DeathManager {
 
                     if (curTgt == null) {
                         LivingEntity best = ue.level.getEntitiesOfClass(LivingEntity.class,
-                                        new AABB(mob.position(), mob.position()).inflate(18.0, 8.0, 18.0),
+                                        new AABB(mob.position(), mob.position()).inflate(20.0, 8.0, 20.0),
                                         e -> e.isAlive() && !isFriendlyTarget(e, ue.ownerId))
                                 .stream()
-                                .sorted(Comparator.comparingInt((LivingEntity e) -> isDeathAfflicted(e) ? 0 : 1)
+                                .sorted(Comparator.comparingInt((LivingEntity e) -> isMarkedByOwner(e, ue.ownerId) ? 0 : (isDeathAfflicted(e) ? 1 : 2))
                                         .thenComparingDouble(e -> e.distanceToSqr(mob)))
                                 .findFirst()
                                 .orElse(null);
                         if (best != null) {
                             mob.setTarget(best);
-                            mob.getNavigation().moveTo(best, 1.25);
+                            mob.getNavigation().moveTo(best, ue.frenzyTicks > 0 ? 1.40 : 1.25);
                         } else if (owner != null && owner.serverLevel() == ue.level && mob.distanceTo(owner) > 5.5) {
-                            mob.getNavigation().moveTo(owner, 1.15);
+                            mob.getNavigation().moveTo(owner, 1.18);
                         }
                     }
                     if (owner != null && owner.serverLevel() == ue.level && mob.distanceTo(owner) > 26.0) {
@@ -682,9 +798,7 @@ public class DeathManager {
                     }
                 }
 
-                if (ue.ticksLeft % 20 == 0) {
-                    sync(ue.level, mob);
-                }
+                if (ue.ticksLeft % 20 == 0) sync(ue.level, mob);
             }
         }
     }

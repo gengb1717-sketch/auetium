@@ -41,33 +41,30 @@ void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    // 1. Чёрно-рубиновое пламя Предначертанной Смерти (Elden Ring style): смоляное чёрное ядро + тонкая бритвенная багровая кромка!
-    float swirl = fbm(vec2(uv.x * 5.0, uv.y * 6.5 - t * 2.1));
-    float wisp  = fbm(vec2(uv.x * 9.5 + swirl * 1.4, uv.y * 10.0 - t * 3.2));
+    // Чёрное пламя Смерти (Dark Souls Black Flame / Solo Leveling Shadow):
+    // плотное смоляно-чёрное ядро + холодная бритвенная призрачно-пепельная кромка!
+    float swirl = fbm(vec2(uv.x * 5.0, uv.y * 6.5 - t * 2.2));
+    float wisp  = fbm(vec2(uv.x * 10.0 + swirl * 1.3, uv.y * 10.5 - t * 3.4));
 
     float edgeX = min(uv.x, 1.0 - uv.x);
-    float edgeY = min(uv.y, 1.0 - uv.y);
-    float rimThin = smoothstep(0.16, 0.01, edgeX);
-    float razor   = smoothstep(0.055, 0.0, edgeX);
-    float vein    = smoothstep(0.62, 0.86, swirl * 0.6 + wisp * 0.4);
+    float rimSoft = smoothstep(0.22, 0.015, edgeX);
+    float razor   = smoothstep(0.065, 0.0, edgeX);
+    float streak  = smoothstep(0.64, 0.88, swirl * 0.58 + wisp * 0.42);
 
-    vec3 colObsidian  = vec3(0.03, 0.01, 0.025);
-    vec3 colWineDark  = vec3(0.32, 0.015, 0.055);
-    vec3 colCrimson   = vec3(0.86, 0.06, 0.14);
-    vec3 colBoneGlow  = vec3(0.96, 0.86, 0.84);
+    vec3 colAbyssBlack = vec3(0.025, 0.028, 0.042);
+    vec3 colColdAsh    = vec3(0.22, 0.26, 0.34);
+    vec3 colMistSilver = vec3(0.72, 0.80, 0.90);
+    vec3 colGhostWhite = vec3(0.95, 0.98, 1.00);
 
-    // Чёрное плотное тело -> тёмный бархатный рубин -> острая алая кромка!
-    vec3 rgb = mix(colObsidian, colWineDark, smoothstep(0.28, 0.68, swirl));
-    rgb = mix(rgb, colCrimson, clamp(rimThin * 0.85 + vein * 0.72, 0.0, 1.0));
-    rgb = mix(rgb, colBoneGlow, clamp(razor * 0.65, 0.0, 0.85));
+    vec3 rgb = mix(colAbyssBlack, colColdAsh, smoothstep(0.32, 0.74, swirl));
+    rgb = mix(rgb, colMistSilver, clamp(rimSoft * 0.72 + streak * 0.68, 0.0, 0.95));
+    rgb = mix(rgb, colGhostWhite, clamp(razor * 0.92, 0.0, 1.0));
 
-    // Если вершина окрашена в светлую кость (r,g,b близки и светлые), сохраняем цвет выбеленной кости!
-    float isBone = smoothstep(0.55, 0.80, min(vertexColor.r, min(vertexColor.g, vertexColor.b)));
-    vec3 boneShaded = vertexColor.rgb * (0.72 + 0.32 * swirl);
-    rgb = mix(rgb, boneShaded, isBone * 0.85);
+    // Аккуратно уважаем яркость vertexColor (тёмные полосы vs бледно-серебряные дуги)
+    float vcLum = dot(vertexColor.rgb, vec3(0.30, 0.59, 0.11));
+    rgb = mix(rgb * 0.78, rgb * (0.65 + 0.55 * vcLum), 0.55);
 
-    // Чёткий силуэт с плавным дымным растворением на краях
-    float alpha = clamp((0.86 + rimThin * 0.14) * vertexColor.a, 0.0, 0.98);
+    float alpha = clamp((0.88 + rimSoft * 0.12) * vertexColor.a, 0.0, 0.98);
     if (alpha < 0.01) discard;
     fragColor = vec4(rgb, alpha) * ColorModulator;
 }

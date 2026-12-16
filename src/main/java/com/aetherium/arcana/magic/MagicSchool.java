@@ -47,7 +47,7 @@ public enum MagicSchool {
             0xFF2E88, 1.00f, 0.18f, 0.53f),
 
     DEATH("death", "Школа Смерти", RarityTier.MYTHIC, 5, true, false, "",
-            0xA82038, 0.66f, 0.12f, 0.22f),
+            0xC8D8EC, 0.78f, 0.85f, 0.93f),
 
     // ==================== ТАЙНЫЕ ШКОЛЫ (ОТКРЫВАЮТСЯ ЗА УБИЙСТВО МОБОВ/БОССОВ) ====================
     GOLEM("golem", "Школа Големостроения", RarityTier.SECRET, 8, true, true,

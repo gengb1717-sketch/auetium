@@ -3,6 +3,7 @@ package com.aetherium.arcana.client;
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.client.model.ArcaneRobesArmorModel;
 import com.aetherium.arcana.client.model.ArcaneGolemModel;
+import com.aetherium.arcana.client.model.ShadowReaperModel;
 import com.aetherium.arcana.client.model.ZephyrBootsArmorModel;
 import com.aetherium.arcana.registry.ModEntities;
 import com.aetherium.arcana.registry.ModBlockEntities;
@@ -36,6 +37,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.ARCANE_ALTAR.get(), ArcaneAltarRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ARCANE_FORGE.get(), ArcaneForgeRenderer::new);
         event.registerEntityRenderer(ModEntities.ARCANE_GOLEM.get(), ArcaneGolemRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHADOW_REAPER.get(), ShadowReaperRenderer::new);
     }
 
     @SubscribeEvent
@@ -43,6 +45,7 @@ public class ClientModEvents {
         event.registerLayerDefinition(ArcaneRobesArmorModel.LAYER_LOCATION, ArcaneRobesArmorModel::createBodyLayer);
         event.registerLayerDefinition(ZephyrBootsArmorModel.LAYER_LOCATION, ZephyrBootsArmorModel::createBodyLayer);
         event.registerLayerDefinition(ArcaneGolemModel.LAYER_LOCATION, ArcaneGolemModel::createBodyLayer);
+        event.registerLayerDefinition(ShadowReaperModel.LAYER_LOCATION, ShadowReaperModel::createBodyLayer);
     }
 
     @SubscribeEvent

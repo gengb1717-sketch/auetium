@@ -122,10 +122,10 @@ public class ArcaneButton extends Button {
                 textCol = active ? 0xFFE3FFF4 : 0xFF6B998B;
             }
             case PRIMARY_DEATH -> {
-                bgTop = 0xEE2E0710; bgBot = 0xEE120307;
-                borderCol = active ? 0xFFD91E3C : 0xFF691524;
-                accentCol = 0xFF38E8A0;
-                textCol = active ? 0xFFFFE6EA : 0xFFA87882;
+                bgTop = 0xEE11141C; bgBot = 0xEE06080C;
+                borderCol = active ? 0xFFC8D8EC : 0xFF475266;
+                accentCol = 0xFFEAF2FF;
+                textCol = active ? 0xFFF0F6FF : 0xFF828FA6;
             }
             case PRIMARY_ILLUSION -> {
                 bgTop = 0xEE2B0E47; bgBot = 0xEE140729;

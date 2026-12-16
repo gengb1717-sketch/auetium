@@ -257,6 +257,16 @@ public record VfxPayload(
     public static final int TYPE_CORPSE_PILLAR = 204;
     public static final int TYPE_DEATH_GATE_MARCH = 205;
 
+    // Mythic Death School v0.26.0 Black + Cold Spectral-Ash Overhaul VFX
+    public static final int TYPE_DEATH_CRESCENT = 206;
+    public static final int TYPE_ARISE_WAVE = 207;
+    public static final int TYPE_SOUL_TETHER_LINK = 208;
+    public static final int TYPE_SHADOW_EXCHANGE_LINE = 209;
+    public static final int TYPE_SOUL_SIPHON_BEAM = 210;
+    public static final int TYPE_ASH_PILLAR_BLAST = 211;
+    public static final int TYPE_ASHEN_SOVEREIGN_AURA = 212;
+    public static final int TYPE_REAPER_SUMMON_RIFT = 213;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

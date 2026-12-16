@@ -19,5 +19,6 @@
   "key.aetherium.next_spell": "Next Spell",
   "key.aetherium.prev_spell": "Previous Spell",
   "entity.aetherium.arcane_golem": "Ancient Stone Golem",
-  "item.aetherium.sealing_diamond": "Sealing Diamond"
+  "item.aetherium.sealing_diamond": "Sealing Diamond",
+  "entity.aetherium.shadow_reaper": "Shadow Reaper"
 }
