@@ -267,6 +267,15 @@ public record VfxPayload(
     public static final int TYPE_ASHEN_SOVEREIGN_AURA = 212;
     public static final int TYPE_REAPER_SUMMON_RIFT = 213;
 
+    // Mythic Death School v0.27.0 ZERO-VORTEX Necromancer VFX
+    public static final int TYPE_BONE_SPEAR_PROJ = 214;
+    public static final int TYPE_BONE_DART_SHOT = 215;
+    public static final int TYPE_BONE_SPIKE_ERUPT = 216;
+    public static final int TYPE_CURSE_CROSS_MARK = 217;
+    public static final int TYPE_BONE_SHATTER_BURST = 218;
+    public static final int TYPE_SHADOW_BLINK_WISPS = 219;
+    public static final int TYPE_SOUL_HARVEST_BOLT = 220;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

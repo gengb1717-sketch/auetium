@@ -3,6 +3,7 @@ package com.aetherium.arcana.registry;
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.entity.ArcaneGolemEntity;
 import com.aetherium.arcana.entity.ShadowReaperEntity;
+import com.aetherium.arcana.entity.UndeadServantEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -27,6 +28,13 @@ public class ModEntities {
                             .sized(1.05f, 2.85f)
                             .clientTrackingRange(12)
                             .build("shadow_reaper"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<UndeadServantEntity>> UNDEAD_SERVANT =
+            ENTITY_TYPES.register("undead_servant", () ->
+                    EntityType.Builder.of(UndeadServantEntity::new, MobCategory.MISC)
+                            .sized(0.75f, 2.05f)
+                            .clientTrackingRange(10)
+                            .build("undead_servant"));
 
     public static void register(IEventBus eventBus) {
         ENTITY_TYPES.register(eventBus);

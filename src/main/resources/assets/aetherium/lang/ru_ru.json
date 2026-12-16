@@ -20,5 +20,6 @@
   "key.aetherium.prev_spell": "Предыдущее заклинание",
   "entity.aetherium.arcane_golem": "Каменный Голем",
   "item.aetherium.sealing_diamond": "Алмаз Заточения",
-  "entity.aetherium.shadow_reaper": "Теневой Жнец"
+  "entity.aetherium.shadow_reaper": "Теневой Жнец",
+  "entity.aetherium.undead_servant": "Воин Праха"
 }

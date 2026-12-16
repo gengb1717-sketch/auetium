@@ -59,7 +59,7 @@ public class ShadowReaperEntity extends PathfinderMob {
 
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 160.0)
+                .add(Attributes.MAX_HEALTH, 180.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.36)
                 .add(Attributes.ATTACK_DAMAGE, 14.0)
                 .add(Attributes.ARMOR, 10.0)
@@ -164,7 +164,7 @@ public class ShadowReaperEntity extends PathfinderMob {
             Vec3 p = this.position().add(0, 1.4, 0);
             sl.playSound(null, p.x, p.y, p.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.85f, 0.62f);
             PacketDistributor.sendToPlayersNear(sl, null, p.x, p.y, p.z, 112.0,
-                    new VfxPayload(VfxPayload.TYPE_DEATH_BURST, p.x, p.y, p.z, 0, 1, 0, 1.8f));
+                    new VfxPayload(VfxPayload.TYPE_BONE_SHATTER_BURST, p.x, p.y, p.z, 0, 1, 0, 1.8f));
             this.discard();
             return;
         }
@@ -190,7 +190,7 @@ public class ShadowReaperEntity extends PathfinderMob {
                 this.teleportTo(dest.x, target.getY() + 0.1, dest.z);
                 sl.playSound(null, dest.x, dest.y + 1.2, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.95f, 0.65f);
                 PacketDistributor.sendToPlayersNear(sl, null, from.x, from.y, from.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_SHADOW_EXCHANGE_LINE, from.x, from.y, from.z,
+                        new VfxPayload(VfxPayload.TYPE_SHADOW_BLINK_WISPS, from.x, from.y, from.z,
                                 dest.x, target.getY() + 1.2, dest.z, 1.15f));
                 slashCooldown = Math.min(slashCooldown, 4);
             } else if (dist > 3.2) {
@@ -219,7 +219,7 @@ public class ShadowReaperEntity extends PathfinderMob {
         return sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(24.0, 9.0, 24.0),
                         e -> e.isAlive() && e != this && !DeathManager.isFriendlyTarget(e, ownerId))
                 .stream()
-                .sorted(Comparator.comparingInt((LivingEntity e) -> DeathManager.isMarkedByOwner(e, ownerId) ? 0 : 1)
+                .sorted(Comparator.comparingInt((LivingEntity e) -> DeathManager.isCursed(e) ? 0 : 1)
                         .thenComparingDouble(this::distanceToSqr))
                 .findFirst()
                 .orElse(null);
@@ -253,15 +253,15 @@ public class ShadowReaperEntity extends PathfinderMob {
 
         for (LivingEntity e : victims) {
             boolean wasAlive = e.isAlive();
-            float dmg = DeathManager.isMarkedByOwner(e, ownerId) ? baseDmg * 1.35f : baseDmg;
+            float dmg = DeathManager.isCursed(e) ? baseDmg * 1.35f : baseDmg;
             e.hurt(sl.damageSources().magic(), dmg);
-            DeathManager.applySoulMark(sl, ownerId, e, 120);
+            DeathManager.applyDecay(sl, e, 80);
             if (owner != null) {
                 WizardProgressionManager.grantCombatXp(owner, "necropolis_overlord", e, wasAlive && !e.isAlive(), 2);
             }
             // Любой враг, убитый Теневым Жнецом, автоматически восстаёт Теневым Солдатом!
             if (wasAlive && !e.isAlive() && !(e instanceof ServerPlayer)) {
-                DeathManager.queueShadowRise(sl, ownerId, DeathManager.ROLE_WITHER_KNIGHT, e.position(), 360, false);
+                DeathManager.queueShadowRise(sl, ownerId, UndeadServantEntity.VARIANT_KNIGHT, e.position(), 360, false);
             }
         }
     }

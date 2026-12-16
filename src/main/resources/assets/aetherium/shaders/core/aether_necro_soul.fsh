@@ -9,8 +9,8 @@ uniform float GameTime;
 out vec4 fragColor;
 
 float hash(vec2 p) {
-    p = fract(p * vec2(127.1, 311.7));
-    p += dot(p, p + 41.3);
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
     return fract(p.x * p.y);
 }
 
@@ -25,40 +25,29 @@ float vnoise(vec2 p) {
     );
 }
 
-float fbm(vec2 p) {
-    float v = 0.0;
-    float amp = 0.5;
-    for (int i = 0; i < 4; i++) {
-        v += amp * vnoise(p);
-        p = p * 2.08 + vec2(1.7, 3.1);
-        amp *= 0.5;
-    }
-    return v;
-}
-
 void main() {
-    float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    // Клубящийся смоляно-чёрный пепел + холодный призрачно-серебряный дым душ
-    float smoke = fbm(vec2(uv.x * 4.2 + sin(uv.y * 4.5 - t * 1.9) * 0.35, uv.y * 5.2 - t * 2.5));
-    float wisp  = vnoise(vec2(uv.x * 11.0 - t * 1.2, uv.y * 12.0 - t * 3.8));
+    // Статичная текстура выветренной древней кости + тёмный обсидиановый корень у основания (НЕ течёт как вихрь!)
+    float grain  = vnoise(uv * vec2(10.0, 16.0)) * 0.55 + vnoise(uv * vec2(24.0, 32.0)) * 0.45;
+    float flute  = 0.5 + 0.5 * sin(uv.x * 18.8495);
+    float edgeX  = min(uv.x, 1.0 - uv.x);
+    float rim    = smoothstep(0.11, 0.0, edgeX);
 
-    float edgeX = min(uv.x, 1.0 - uv.x);
-    float rim   = smoothstep(0.20, 0.015, edgeX);
-    float razor = smoothstep(0.055, 0.0, edgeX);
-    float fadeY = smoothstep(0.0, 0.14, uv.y) * smoothstep(1.0, 0.78, uv.y);
+    float boneGrad = smoothstep(0.08, 0.72, uv.y);
 
-    vec3 colInkBlack  = vec3(0.02, 0.025, 0.038);
-    vec3 colSlateAsh  = vec3(0.24, 0.29, 0.38);
-    vec3 colFrostMist = vec3(0.68, 0.78, 0.90);
-    vec3 colSoulPale  = vec3(0.92, 0.96, 1.00);
+    vec3 colRootBlack = vec3(0.04, 0.045, 0.065);
+    vec3 colSlate     = vec3(0.24, 0.28, 0.35);
+    vec3 colPaleBone  = vec3(0.76, 0.80, 0.86);
+    vec3 colGhostTip  = vec3(0.94, 0.97, 1.00);
 
-    vec3 rgb = mix(colInkBlack, colSlateAsh, smoothstep(0.30, 0.76, smoke));
-    rgb = mix(rgb, colFrostMist, clamp(rim * 0.75 + smoothstep(0.68, 0.92, smoke * 0.65 + wisp * 0.35) * 0.72, 0.0, 0.95));
-    rgb = mix(rgb, colSoulPale, clamp(razor * 0.85, 0.0, 0.95));
+    vec3 rgb = mix(colRootBlack, colSlate, smoothstep(0.05, 0.45, boneGrad + grain * 0.18));
+    rgb = mix(rgb, colPaleBone, smoothstep(0.35, 0.85, boneGrad + flute * 0.14));
+    rgb = mix(rgb, colGhostTip, clamp(smoothstep(0.78, 1.0, uv.y) * 0.72 + rim * 0.45, 0.0, 0.92));
 
-    float alpha = clamp((0.68 + smoke * 0.28 + rim * 0.20) * (0.45 + 0.55 * fadeY) * vertexColor.a, 0.0, 0.96);
+    vec3 shaded = rgb * mix(vec3(0.68, 0.72, 0.78), vertexColor.rgb * 1.15, 0.65);
+
+    float alpha = clamp(0.96 * vertexColor.a, 0.0, 0.98);
     if (alpha < 0.01) discard;
-    fragColor = vec4(rgb, alpha) * ColorModulator;
+    fragColor = vec4(shaded, alpha) * ColorModulator;
 }
