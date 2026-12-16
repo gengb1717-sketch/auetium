@@ -2858,4 +2858,84 @@ public final class VfxMeshBuilder {
                     0.22f, 0.94f, 0.68f, a * 0.94f);
         }
     }
+
+    // =========================================================================
+    // MYTHIC DEATH SCHOOL v0.24.0 3D GEOMETRY:
+    // 3D ПУЛЬСИРУЮЩЕЕ СЕРДЦЕ, 3D КУКЛА ВУДУ С ИГЛАМИ, КРОВАВАЯ ЛУНА ЗАТМЕНИЯ!
+    // =========================================================================
+
+    /**
+     * Скульптурное 3D Пульсирующее Сердце (для «Разрыва Сердца»):
+     * - Два объёмных переплетённых желудочка с заострённым нижним остриём
+     * - Две изогнутые артериальные аорты сверху
+     * - Реалистичный двойной ритм сердцебиения (thump-THUMP!), ускоряющийся до самого разрыва!
+     */
+    public static void drawBeatingHeart3D(PoseStack poseStack, Vec3 center, float scale,
+                                          float yawRad, float beatPulse, float a) {
+        if (scale <= 0.03f || a <= 0.01f) return;
+        float s = scale * (1.0f + beatPulse * 0.28f);
+        Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 fwd = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+
+        // 1. Правый и левый пульсирующие желудочки сердца (объёмные сферы-камеры!)
+        drawPlasmaSphere(poseStack, center.add(right.scale(-0.26 * s)).add(0, 0.24 * s, 0),
+                0.38f * s, 9, 12, beatPulse * 2.0f, 0.96f, 0.08f, 0.18f, a * 0.98f);
+        drawPlasmaSphere(poseStack, center.add(right.scale(0.26 * s)).add(0, 0.24 * s, 0),
+                0.38f * s, 9, 12, beatPulse * 2.0f + 1.0f, 0.92f, 0.06f, 0.16f, a * 0.98f);
+
+        // 2. Центральная сужающаяся нижняя камера-остриё сердца (перевёрнутый гранёный кристалл-конус!)
+        drawIceLance(poseStack, center.add(0, -0.08 * s, 0), new Vec3(0, -1, 0),
+                1.08f * s, 0.44f * s, yawRad, 0.98f, 0.10f, 0.20f, a * 0.96f);
+
+        // 3. Две выступающие верхние коронарные аорты-сосуды на макушке сердца!
+        Vec3 aortaDir1 = new Vec3(right.x * 0.35 + fwd.x * 0.15, 0.92, right.z * 0.35 + fwd.z * 0.15).normalize();
+        Vec3 aortaDir2 = new Vec3(-right.x * 0.38 - fwd.x * 0.12, 0.90, -right.z * 0.38 - fwd.z * 0.12).normalize();
+        drawIceLance(poseStack, center.add(right.scale(0.14 * s)).add(0, 0.56 * s, 0), aortaDir1,
+                0.68f * s, 0.15f * s, yawRad, 0.78f, 0.05f, 0.14f, a * 0.94f);
+        drawIceLance(poseStack, center.add(right.scale(-0.18 * s)).add(0, 0.54 * s, 0), aortaDir2,
+                0.62f * s, 0.13f * s, yawRad + 0.8f, 0.78f, 0.05f, 0.14f, a * 0.94f);
+    }
+
+    /**
+     * Парящая 3D Кукла Вуду / Проклятый Тотем Душ (для «Проклятия Вуду»):
+     * костяная фигурка, пронзённая насквозь 3 сияющими багровыми иглами проклятия!
+     */
+    public static void drawVoodooEffigy3D(PoseStack poseStack, Vec3 center, float yawRad,
+                                          float scale, float timeSec, float a) {
+        if (scale <= 0.03f || a <= 0.01f) return;
+        Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 fwd = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+        Vec3 up = new Vec3(0, 1, 0);
+
+        // Костяное туловище, голова и раскинутые в крест руки куклы
+        drawStoneSlab(poseStack, center, fwd, up, 0.24f * scale, 0.42f * scale, 0.16f * scale,
+                0.82f, 0.76f, 0.68f, a * 0.95f);
+        drawStoneSlab(poseStack, center.add(0, 0.62 * scale, 0), fwd, up, 0.24f * scale, 0.24f * scale, 0.24f * scale,
+                0.88f, 0.82f, 0.74f, a * 0.96f);
+        drawStoneSlab(poseStack, center.add(0, 0.20 * scale, 0), fwd, up, 0.66f * scale, 0.11f * scale, 0.11f * scale,
+                0.78f, 0.72f, 0.64f, a * 0.94f);
+
+        // 3 длинные багрово-изумрудные ИГЛЫ ВУДУ, пронзающие куклу насквозь под разными углами!
+        Vec3 n1 = right.scale(0.82).add(up.scale(0.45)).add(fwd.scale(0.35)).normalize();
+        Vec3 n2 = right.scale(-0.78).add(up.scale(-0.35)).add(fwd.scale(0.52)).normalize();
+        Vec3 n3 = fwd.scale(0.88).add(up.scale(0.35)).add(right.scale(0.32)).normalize();
+        drawIceLance(poseStack, center.add(0, 0.10 * scale, 0), n1, 1.85f * scale, 0.06f * scale, timeSec * 4f, 0.98f, 0.12f, 0.26f, a);
+        drawIceLance(poseStack, center.add(0, -0.05 * scale, 0), n2, 1.75f * scale, 0.06f * scale, -timeSec * 4f, 0.18f, 0.94f, 0.66f, a);
+        drawIceLance(poseStack, center.add(0, 0.58 * scale, 0), n3, 1.55f * scale, 0.055f * scale, timeSec * 5f, 0.98f, 0.16f, 0.28f, a);
+    }
+
+    /**
+     * Колоссальная 3D Кровавая Луна Затмения в небе (для ульты «Кровавое Затмение»):
+     * чёрное ядро затмения + пылающая алая корона + 2 наклонных кольца крови!
+     */
+    public static void drawBloodEclipseMoon(PoseStack poseStack, Vec3 center, float radius,
+                                            float timeSec, float a) {
+        if (radius <= 0.05f || a <= 0.01f) return;
+        // Внешняя пульсирующая корона живой крови
+        drawPlasmaSphere(poseStack, center, radius * 1.18f, 12, 18, timeSec * 1.6f,
+                0.98f, 0.08f, 0.18f, 0.72f * a);
+        // Чёрное обсидианово-кровавое ядро лунного затмения внутри!
+        drawPlasmaSphere(poseStack, center, radius * 0.88f, 12, 16, -timeSec * 0.8f,
+                0.08f, 0.01f, 0.03f, 0.98f * a);
+    }
 }

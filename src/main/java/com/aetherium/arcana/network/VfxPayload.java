@@ -242,6 +242,11 @@ public record VfxPayload(
     public static final int TYPE_HEMORRHAGE_NOVA = 191;
     public static final int TYPE_NECROPOLIS_OVERLORD = 192;
     public static final int TYPE_CORPSE_SOUL_WISP = 193;
+    public static final int TYPE_BLOOD_WHIP = 194;
+    public static final int TYPE_VOODOO_TOTEM = 195;
+    public static final int TYPE_BLOOD_BOIL = 196;
+    public static final int TYPE_HEART_RUPTURE = 197;
+    public static final int TYPE_BLOOD_ECLIPSE = 198;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
