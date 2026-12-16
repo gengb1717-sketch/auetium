@@ -36,6 +36,8 @@ public class ModShaders {
     public static ShaderInstance LIGHTNING_ARC;
     public static ShaderInstance ILLUSION_PRISM;
     public static ShaderInstance MIND_EYE;
+    public static ShaderInstance BLOOD_CRIMSON;
+    public static ShaderInstance NECRO_SOUL;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -155,6 +157,16 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_mind_eye"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> MIND_EYE = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_blood_crimson"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> BLOOD_CRIMSON = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_necro_soul"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> NECRO_SOUL = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

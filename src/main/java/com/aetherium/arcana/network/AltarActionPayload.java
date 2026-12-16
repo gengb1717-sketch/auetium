@@ -61,6 +61,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case GOLEM -> VfxPayload.TYPE_ALTAR_RITUAL_GOLEM;
             case LIGHTNING -> VfxPayload.TYPE_ALTAR_RITUAL_LIGHTNING;
             case ILLUSION -> VfxPayload.TYPE_ALTAR_RITUAL_ILLUSION;
+            case DEATH -> VfxPayload.TYPE_ALTAR_RITUAL_DEATH;
             default -> VfxPayload.TYPE_ALTAR_RITUAL;
         };
     }
@@ -79,6 +80,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case GOLEM -> ChatFormatting.GOLD;
             case LIGHTNING -> ChatFormatting.AQUA;
             case ILLUSION -> ChatFormatting.LIGHT_PURPLE;
+            case DEATH -> ChatFormatting.DARK_RED;
             default -> ChatFormatting.YELLOW;
         };
     }
@@ -172,6 +174,9 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     } else if (rolled == MagicSchool.SLIME) {
                         level.playSound(null, msg.pos, SoundEvents.SLIME_SQUISH, SoundSource.BLOCKS, 1.2f, 1.0f);
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 0.9f, 1.35f);
+                    } else if (rolled == MagicSchool.DEATH) {
+                        level.playSound(null, msg.pos, SoundEvents.WITHER_SHOOT, SoundSource.BLOCKS, 1.1f, 0.72f);
+                        level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.65f, 0.65f);
                     } else if (rolled == MagicSchool.ILLUSION) {
                         level.playSound(null, msg.pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.3f, 1.55f);
                         level.playSound(null, msg.pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.85f, 1.45f);
@@ -258,6 +263,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         case GOLEM -> VfxPayload.TYPE_GOLEM_BURST;
                         case LIGHTNING -> VfxPayload.TYPE_LIGHTNING_BURST;
                         case ILLUSION -> VfxPayload.TYPE_ILLUSION_BURST;
+                        case DEATH -> VfxPayload.TYPE_DEATH_BURST;
                         default -> VfxPayload.TYPE_ALTAR_RITUAL;
                     };
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,

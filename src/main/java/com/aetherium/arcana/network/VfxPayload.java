@@ -229,6 +229,20 @@ public record VfxPayload(
     public static final int TYPE_PHANTOM_BLITZ = 180;
     public static final int TYPE_TESSERACT_PARADOX = 181;
 
+    // Mythic Death School VFX (v0.23.0)
+    public static final int TYPE_CAST_SIGIL_DEATH = 182;
+    public static final int TYPE_ALTAR_RITUAL_DEATH = 183;
+    public static final int TYPE_DEATH_BURST = 184;
+    public static final int TYPE_BLOOD_SCYTHE_SWEEP = 185;
+    public static final int TYPE_GRAVE_SUMMON = 186;
+    public static final int TYPE_CURSE_ZONE = 187;
+    public static final int TYPE_CRIMSON_SPEAR = 188;
+    public static final int TYPE_BLOOD_TENDRIL = 189;
+    public static final int TYPE_BONE_CATACOMB = 190;
+    public static final int TYPE_HEMORRHAGE_NOVA = 191;
+    public static final int TYPE_NECROPOLIS_OVERLORD = 192;
+    public static final int TYPE_CORPSE_SOUL_WISP = 193;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

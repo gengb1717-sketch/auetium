@@ -2679,4 +2679,183 @@ public final class VfxMeshBuilder {
         drawBeam(poseStack, back, finA, radius * 0.36f, 0.44f, 0.96f, 1.00f, a * 0.92f);
         drawBeam(poseStack, back, finB, radius * 0.36f, 0.96f, 0.42f, 1.00f, a * 0.92f);
     }
+
+    // =========================================================================
+    // MYTHIC DEATH SCHOOL 3D GEOMETRY (v0.23.0):
+    // 3D КРОВАВАЯ КОСА, ИЗОГНУТЫЕ КОСТЯНЫЕ РЁБРА, КРОВАВЫЕ НИТИ И МОНОЛИТ ЧЕРЕПА!
+    // =========================================================================
+
+    /**
+     * Скульптурная 3D Боевая Коса Смерти (длинное костяно-обсидиановое древко + изогнутый
+     * серповидный багрово-костяной клинок + острый шип-противовес!).
+     */
+    public static void drawDeathScythe(PoseStack poseStack, Vec3 pivot, Vec3 handleDir, Vec3 bladeSideDir,
+                                       float length, float bladeScale, float r, float g, float b, float a) {
+        Vec3 fwd = handleDir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : handleDir.normalize();
+        Vec3 side = bladeSideDir.lengthSqr() < 1e-6 ? fwd.cross(new Vec3(0, 1, 0)).normalize() : bladeSideDir.normalize();
+        Vec3 up = side.cross(fwd).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        // 1. Тёмно-костяное древко косы
+        Vec3 sStart = pivot.add(fwd.scale(0.30));
+        Vec3 sEnd = pivot.add(fwd.scale(length));
+        float shR = 0.085f * bladeScale;
+        Vec3[] dirs = {side, up, side.scale(-1), up.scale(-1)};
+        for (int i = 0; i < 4; i++) {
+            Vec3 d0 = dirs[i].scale(shR), d1 = dirs[(i + 1) % 4].scale(shR);
+            float sh = (i % 2 == 0) ? 0.55f : 0.88f;
+            Vec3 p0 = sStart.add(d0), p1 = sStart.add(d1);
+            Vec3 q0 = sEnd.add(d0),   q1 = sEnd.add(d1);
+            bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0f, 0f).setColor(0.28f * sh, 0.24f * sh, 0.24f * sh, a);
+            bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1f, 0f).setColor(0.28f * sh, 0.24f * sh, 0.24f * sh, a);
+            bb.addVertex(mat, (float) q1.x, (float) q1.y, (float) q1.z).setUv(1f, 1f).setColor(0.86f * sh, 0.80f * sh, 0.72f * sh, a);
+            bb.addVertex(mat, (float) q0.x, (float) q0.y, (float) q0.z).setUv(0f, 1f).setColor(0.86f * sh, 0.80f * sh, 0.72f * sh, a);
+        }
+
+        // 2. Длинный изогнутый серповидный КЛИНОК КОСЫ (8 сегментов с бритвенной внутренней кромкой!)
+        Vec3 neck = pivot.add(fwd.scale(length - 0.12f * bladeScale));
+        int segs = 8;
+        float thick = 0.10f * bladeScale;
+        for (int i = 0; i < segs; i++) {
+            float u0 = (float) i / segs;
+            float u1 = (float) (i + 1) / segs;
+
+            // Внешний обух серпа выгибается вперёд, затем загибается острым крюком назад!
+            float reach0 = (u0 * 2.55f) * bladeScale;
+            float reach1 = (u1 * 2.55f) * bladeScale;
+            float curve0 = ((float) Math.sin(u0 * Math.PI * 0.82) * 0.62f - u0 * u0 * 1.15f) * bladeScale;
+            float curve1 = ((float) Math.sin(u1 * Math.PI * 0.82) * 0.62f - u1 * u1 * 1.15f) * bladeScale;
+            float w0 = (0.58f * (1.0f - u0 * 0.88f)) * bladeScale;
+            float w1 = (0.58f * (1.0f - u1 * 0.88f)) * bladeScale;
+
+            Vec3 spine0 = neck.add(side.scale(reach0)).add(fwd.scale(curve0 + w0));
+            Vec3 spine1 = neck.add(side.scale(reach1)).add(fwd.scale(curve1 + w1));
+            Vec3 edge0  = neck.add(side.scale(reach0)).add(fwd.scale(curve0));
+            Vec3 edge1  = neck.add(side.scale(reach1)).add(fwd.scale(curve1));
+
+            Vec3 sp0T = spine0.add(up.scale(thick * (1f - u0 * 0.6f)));
+            Vec3 sp1T = spine1.add(up.scale(thick * (1f - u1 * 0.6f)));
+            Vec3 sp0B = spine0.subtract(up.scale(thick * (1f - u0 * 0.6f)));
+            Vec3 sp1B = spine1.subtract(up.scale(thick * (1f - u1 * 0.6f)));
+
+            // Верхняя плоскость клинка (тёмный обух -> яркая алая/некро кромка!)
+            bb.addVertex(mat, (float) sp0T.x, (float) sp0T.y, (float) sp0T.z).setUv(0f, u0).setColor(r * 0.35f, g * 0.35f, b * 0.35f, a);
+            bb.addVertex(mat, (float) edge0.x, (float) edge0.y, (float) edge0.z).setUv(1f, u0).setColor(Math.min(1f, r * 1.25f), Math.min(1f, g * 1.35f), Math.min(1f, b * 1.35f), a);
+            bb.addVertex(mat, (float) edge1.x, (float) edge1.y, (float) edge1.z).setUv(1f, u1).setColor(Math.min(1f, r * 1.25f), Math.min(1f, g * 1.35f), Math.min(1f, b * 1.35f), a);
+            bb.addVertex(mat, (float) sp1T.x, (float) sp1T.y, (float) sp1T.z).setUv(0f, u1).setColor(r * 0.35f, g * 0.35f, b * 0.35f, a);
+
+            // Нижняя плоскость клинка
+            bb.addVertex(mat, (float) sp0B.x, (float) sp0B.y, (float) sp0B.z).setUv(0f, u0).setColor(r * 0.24f, g * 0.24f, b * 0.24f, a);
+            bb.addVertex(mat, (float) sp1B.x, (float) sp1B.y, (float) sp1B.z).setUv(0f, u1).setColor(r * 0.24f, g * 0.24f, b * 0.24f, a);
+            bb.addVertex(mat, (float) edge1.x, (float) edge1.y, (float) edge1.z).setUv(1f, u1).setColor(r, g, b, a);
+            bb.addVertex(mat, (float) edge0.x, (float) edge0.y, (float) edge0.z).setUv(1f, u0).setColor(r, g, b, a);
+        }
+        flush(bb);
+    }
+
+    /**
+     * Изогнутое гигантское костяное ребро-дуга (для готической «Костяной Клетки» из 10 рёбер!).
+     */
+    public static void drawCurvedBoneRib(PoseStack poseStack, Vec3 base, Vec3 inwardDir,
+                                         float height, float archInward, float radius,
+                                         float r, float g, float b, float a) {
+        if (height <= 0.05f || a <= 0.01f) return;
+        Vec3 in = new Vec3(inwardDir.x, 0, inwardDir.z);
+        in = in.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : in.normalize();
+        Vec3 side = in.cross(new Vec3(0, 1, 0)).normalize();
+
+        int segs = 6;
+        int sides = 4;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        Vec3[] pts = new Vec3[segs + 1];
+        for (int i = 0; i <= segs; i++) {
+            float f = (float) i / segs;
+            // Сначала слегка выгибается наружу (как настоящее ребро), потом резко загибается внутрь острым клыком!
+            double outBulge = Math.sin(f * Math.PI) * 0.45 - f * f * archInward;
+            double y = Math.pow(f, 0.82) * height;
+            pts[i] = base.subtract(in.scale(outBulge)).add(0, y, 0);
+        }
+
+        for (int i = 0; i < segs; i++) {
+            float f0 = (float) i / segs, f1 = (float) (i + 1) / segs;
+            float r0 = radius * (1.0f - f0 * 0.85f);
+            float r1 = radius * (1.0f - f1 * 0.85f);
+            Vec3 tan = pts[i + 1].subtract(pts[i]);
+            tan = tan.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : tan.normalize();
+            Vec3 norm = side.cross(tan).normalize();
+
+            Vec3[] ax = {side, norm, side.scale(-1), norm.scale(-1)};
+            for (int j = 0; j < sides; j++) {
+                Vec3 a0 = ax[j], a1 = ax[(j + 1) % sides];
+                float sh = (j % 2 == 0) ? 0.96f : 0.62f;
+                Vec3 p00 = pts[i].add(a0.scale(r0)), p10 = pts[i].add(a1.scale(r0));
+                Vec3 p11 = pts[i + 1].add(a1.scale(r1)), p01 = pts[i + 1].add(a0.scale(r1));
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(0f, f0).setColor(r * sh, g * sh, b * sh, a);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(1f, f0).setColor(r * sh, g * sh, b * sh, a);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(1f, f1).setColor(r * sh, g * sh, b * sh, a);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(0f, f1).setColor(r * sh, g * sh, b * sh, a);
+            }
+        }
+        flush(bb);
+    }
+
+    /**
+     * Живая изогнутая 3D-нить артериальной крови между жертвой и магом (для вампиризма и Власти Крови!).
+     */
+    public static void drawCurvedBloodTendril(PoseStack poseStack, Vec3 start, Vec3 end, Vec3 camPos,
+                                              float arcHeight, float width, float timeSec,
+                                              float r, float g, float b, float a) {
+        Vec3 diff = end.subtract(start);
+        Vec3 side = diff.cross(new Vec3(0, 1, 0));
+        side = side.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : side.normalize();
+
+        List<Vec3> pts = new ArrayList<>(13);
+        for (int i = 0; i <= 12; i++) {
+            float f = i / 12.0f;
+            double lift = Math.sin(f * Math.PI) * arcHeight;
+            double wriggle = Math.sin(f * Math.PI * 3.0 - timeSec * 12.0) * 0.22 * Math.sin(f * Math.PI);
+            pts.add(start.lerp(end, f).add(side.scale(wriggle)).add(0, lift, 0));
+        }
+        drawRibbon(poseStack, pts, camPos, width, r, g, b, a);
+    }
+
+    /**
+     * Монументальный парящий 3D-Монолит Черепа с сияющими глазницами и рогатой короной
+     * для ульты «Повелитель Мёртвых»!
+     */
+    public static void drawDeathSkullMonolith(PoseStack poseStack, Vec3 center, float yawRad,
+                                              float scale, float timeSec, float a) {
+        if (scale <= 0.05f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+        Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 up = new Vec3(0, 1, 0);
+
+        // 1. Черепная коробка (слоновая кость / обсидиан) + скулы + нижняя челюсть
+        drawStoneSlab(poseStack, center.add(0, 0.55 * scale, 0), fwd, up,
+                0.88f * scale, 0.72f * scale, 0.82f * scale, 0.90f, 0.86f, 0.78f, a * 0.95f);
+        drawStoneSlab(poseStack, center.add(0, -0.35 * scale, 0).add(fwd.scale(0.18 * scale)), fwd, up,
+                0.56f * scale, 0.36f * scale, 0.52f * scale, 0.84f, 0.78f, 0.70f, a * 0.95f);
+
+        // 2. Две сияющие ало-изумрудные глазницы спереди черепа!
+        float eyePulse = 0.82f + 0.18f * (float) Math.sin(timeSec * 6.0);
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 eyePos = center.add(fwd.scale(0.86 * scale)).add(right.scale(sgn * 0.38 * scale)).add(0, 0.42 * scale, 0);
+            drawPlasmaSphere(poseStack, eyePos, 0.24f * scale * eyePulse, 6, 8, timeSec * 4f,
+                    1.00f, 0.16f, 0.28f, a);
+        }
+
+        // 3. Зубчатая рогатая корона Владыки Мёртвых поверх черепа (3 изогнутых рога!)
+        drawCrystalPrism(poseStack, center.add(0, 1.15 * scale, 0), 0.32f * scale, 0.18f * scale, 1.45f * scale,
+                5, yawRad, 0, 0, 0.96f, 0.18f, 0.30f, a * 0.95f);
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 hornBase = center.add(right.scale(sgn * 0.68 * scale)).add(0, 1.05 * scale, 0);
+            drawCrystalPrism(poseStack, hornBase, 0.26f * scale, 0.14f * scale, 1.65f * scale,
+                    5, yawRad, (float) (right.x * sgn * 0.38), (float) (right.z * sgn * 0.38),
+                    0.22f, 0.94f, 0.68f, a * 0.94f);
+        }
+    }
 }
