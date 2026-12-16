@@ -5,6 +5,10 @@ import com.aetherium.arcana.client.model.ArcaneRobesArmorModel;
 import com.aetherium.arcana.client.model.ArcaneGolemModel;
 import com.aetherium.arcana.client.model.ShadowReaperModel;
 import com.aetherium.arcana.client.model.UndeadServantModel;
+import com.aetherium.arcana.client.model.AshenLichArmorModel;
+import com.aetherium.arcana.client.model.AstralOracleArmorModel;
+import com.aetherium.arcana.client.model.GlacialKnightArmorModel;
+import com.aetherium.arcana.client.model.SolarSeraphArmorModel;
 import com.aetherium.arcana.client.model.ZephyrBootsArmorModel;
 import com.aetherium.arcana.registry.ModEntities;
 import com.aetherium.arcana.registry.ModBlockEntities;
@@ -49,6 +53,10 @@ public class ClientModEvents {
         event.registerLayerDefinition(ArcaneGolemModel.LAYER_LOCATION, ArcaneGolemModel::createBodyLayer);
         event.registerLayerDefinition(ShadowReaperModel.LAYER_LOCATION, ShadowReaperModel::createBodyLayer);
         event.registerLayerDefinition(UndeadServantModel.LAYER_LOCATION, UndeadServantModel::createBodyLayer);
+        event.registerLayerDefinition(AshenLichArmorModel.LAYER_LOCATION, AshenLichArmorModel::createBodyLayer);
+        event.registerLayerDefinition(SolarSeraphArmorModel.LAYER_LOCATION, SolarSeraphArmorModel::createBodyLayer);
+        event.registerLayerDefinition(AstralOracleArmorModel.LAYER_LOCATION, AstralOracleArmorModel::createBodyLayer);
+        event.registerLayerDefinition(GlacialKnightArmorModel.LAYER_LOCATION, GlacialKnightArmorModel::createBodyLayer);
     }
 
     @SubscribeEvent
@@ -84,6 +92,58 @@ public class ClientModEvents {
             }
         };
         event.registerItem(zephyrBootsExt, ModItems.ZEPHYR_BOOTS.get());
+
+        event.registerItem(new IClientItemExtensions() {
+            private AshenLichArmorModel<?> model;
+            @Override
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack,
+                                                          EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
+                if (model == null) {
+                    model = new AshenLichArmorModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(AshenLichArmorModel.LAYER_LOCATION));
+                }
+                model.animateFor(livingEntity, equipmentSlot);
+                return model;
+            }
+        }, ModItems.ASHEN_CROWN.get(), ModItems.ASHEN_SHROUD.get(), ModItems.ASHEN_TASSETS.get(), ModItems.ASHEN_GREAVES.get());
+
+        event.registerItem(new IClientItemExtensions() {
+            private SolarSeraphArmorModel<?> model;
+            @Override
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack,
+                                                          EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
+                if (model == null) {
+                    model = new SolarSeraphArmorModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(SolarSeraphArmorModel.LAYER_LOCATION));
+                }
+                model.animateFor(livingEntity, equipmentSlot);
+                return model;
+            }
+        }, ModItems.SERAPH_HALO.get(), ModItems.SERAPH_CUIRASS.get(), ModItems.SERAPH_FAULDS.get(), ModItems.SERAPH_SABATONS.get());
+
+        event.registerItem(new IClientItemExtensions() {
+            private AstralOracleArmorModel<?> model;
+            @Override
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack,
+                                                          EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
+                if (model == null) {
+                    model = new AstralOracleArmorModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(AstralOracleArmorModel.LAYER_LOCATION));
+                }
+                model.animateFor(livingEntity, equipmentSlot);
+                return model;
+            }
+        }, ModItems.ASTRAL_DIADEM.get(), ModItems.ASTRAL_MANTLE.get(), ModItems.ASTRAL_HAKAMA.get(), ModItems.ASTRAL_SLIPPERS.get());
+
+        event.registerItem(new IClientItemExtensions() {
+            private GlacialKnightArmorModel<?> model;
+            @Override
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack,
+                                                          EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
+                if (model == null) {
+                    model = new GlacialKnightArmorModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(GlacialKnightArmorModel.LAYER_LOCATION));
+                }
+                model.animateFor(livingEntity, equipmentSlot);
+                return model;
+            }
+        }, ModItems.GLACIAL_VISOR.get(), ModItems.GLACIAL_PLATE.get(), ModItems.GLACIAL_CUISSES.get(), ModItems.GLACIAL_GREAVES.get());
     }
 
     @SubscribeEvent

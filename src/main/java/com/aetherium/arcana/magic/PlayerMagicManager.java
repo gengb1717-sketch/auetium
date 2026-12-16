@@ -70,7 +70,11 @@ public class PlayerMagicManager {
         int effectiveCost = ArcaneEquipmentHelper.getEffectiveManaCost(player, spell);
         int effectiveCd = ArcaneEquipmentHelper.getEffectiveCooldownTicks(player, spell);
         if (!player.isCreative()) {
-            st.mana = Math.max(0.0f, st.mana - effectiveCost);
+            float paid = effectiveCost;
+        if (ArcaneEquipmentHelper.hasFullAstralOracleSet(player) && player.getRandom().nextFloat() < 0.18f) {
+            paid = effectiveCost * 0.60f;
+        }
+        st.mana = Math.max(0.0f, st.mana - paid);
             st.regenPauseTicks = 24;
         }
         st.cooldowns.put(spell.getId(), effectiveCd);

@@ -28,6 +28,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -59,6 +60,7 @@ public class ArtifactManager {
     private static final List<ArtifactTask> PENDING_TASKS = new ArrayList<>();
     private static final Map<UUID, Integer> AETHER_SURGE_BUFF = new HashMap<>();
     private static final Map<UUID, Integer> LIFESTEAL_ICD = new HashMap<>();
+    private static final Map<UUID, Integer> GLACIAL_COUNTER_ICD = new HashMap<>();
     private static final Map<UUID, Boolean> ZEPHYR_JUMP_READY = new HashMap<>();
     private static final Map<UUID, Integer> MAGIC_KILL_COUNTER = new HashMap<>();
 
@@ -324,9 +326,32 @@ public class ArtifactManager {
     // -------------------------------------------------------------------------
     @SubscribeEvent
     public static void onLivingFall(LivingFallEvent event) {
-        if (event.getEntity() instanceof ServerPlayer sp && ArcaneEquipmentHelper.hasZephyrBoots(sp)) {
-            event.setDamageMultiplier(0.0f);
-            event.setDistance(0.0f);
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            if (ArcaneEquipmentHelper.hasZephyrBoots(sp) || ArcaneEquipmentHelper.hasFullSolarSeraphSet(sp)) {
+                event.setDamageMultiplier(0.0f);
+                event.setDistance(0.0f);
+            } else if (sp.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(ModItems.SERAPH_SABATONS.get())) {
+                event.setDamageMultiplier(event.getDamageMultiplier() * 0.50f);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            float glacialRed = ArcaneEquipmentHelper.getGlacialDamageReduction(sp);
+            if (glacialRed > 0.0f) {
+                event.setAmount(event.getAmount() * (1.0f - glacialRed));
+            }
+            // Полный сет Ледникового Рыцаря (4/4): Морозная Контратака (замораживает напавшего на 1.8с раз в 5с)!
+            if (ArcaneEquipmentHelper.hasFullGlacialKnightSet(sp)
+                    && event.getSource().getEntity() instanceof LivingEntity attacker
+                    && !attacker.getUUID().equals(sp.getUUID())
+                    && !GLACIAL_COUNTER_ICD.containsKey(sp.getUUID())) {
+                GLACIAL_COUNTER_ICD.put(sp.getUUID(), 100);
+                FreezeManager.freezeEntity(sp.serverLevel(), attacker, 36);
+                attacker.hurt(sp.serverLevel().damageSources().freeze(), 4.5f);
+            }
         }
     }
 
@@ -335,15 +360,19 @@ public class ArtifactManager {
         // Пассивный 10% магический вампиризм Амулета Кровавой Луны!
         if (event.getNewDamage() <= 0.5f) return;
         if (event.getSource().getEntity() instanceof ServerPlayer sp
-                && !event.getEntity().getUUID().equals(sp.getUUID())
-                && ArcaneEquipmentHelper.hasCrimsonAmulet(sp)) {
-            String msgId = event.getSource().getMsgId();
-            boolean isMagic = msgId.contains("magic") || msgId.contains("freeze") || msgId.contains("lightning");
-            if (isMagic && !LIFESTEAL_ICD.containsKey(sp.getUUID())) {
-                LIFESTEAL_ICD.put(sp.getUUID(), 6);
-                float heal = Math.min(3.5f, event.getNewDamage() * 0.10f);
-                if (heal > 0.2f && sp.isAlive()) {
-                    sp.heal(heal);
+                && !event.getEntity().getUUID().equals(sp.getUUID())) {
+            float stealRate = 0.0f;
+            if (ArcaneEquipmentHelper.hasCrimsonAmulet(sp)) stealRate += 0.10f;
+            if (ArcaneEquipmentHelper.hasFullAshenLichSet(sp)) stealRate += 0.08f;
+            if (stealRate > 0.0f) {
+                String msgId = event.getSource().getMsgId();
+                boolean isMagic = msgId.contains("magic") || msgId.contains("freeze") || msgId.contains("lightning");
+                if (isMagic && !LIFESTEAL_ICD.containsKey(sp.getUUID())) {
+                    LIFESTEAL_ICD.put(sp.getUUID(), 6);
+                    float heal = Math.min(4.5f, event.getNewDamage() * stealRate);
+                    if (heal > 0.2f && sp.isAlive()) {
+                        sp.heal(heal);
+                    }
                 }
             }
         }
@@ -376,10 +405,34 @@ public class ArtifactManager {
         // 1. Таймеры баффов и ICD
         tickMap(AETHER_SURGE_BUFF);
         tickMap(LIFESTEAL_ICD);
+        tickMap(GLACIAL_COUNTER_ICD);
 
         // 2. Пассивные эффекты экипированных артефактов для всех игроков
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             if (!player.isAlive()) continue;
+
+            // 4/4 Владыка Пепла: иммунитет к Иссушению
+            if (player.tickCount % 10 == 0 && ArcaneEquipmentHelper.hasFullAshenLichSet(player)) {
+                if (player.hasEffect(MobEffects.WITHER)) player.removeEffect(MobEffects.WITHER);
+            }
+            // 4/4 Солнечный Серафим: парение в воздухе при удержании Shift + периодический щит Поглощения каждые 14с!
+            if (ArcaneEquipmentHelper.hasFullSolarSeraphSet(player)) {
+                if (!player.onGround() && player.isShiftKeyDown() && player.getDeltaMovement().y < -0.05) {
+                    player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 12, 0, false, false));
+                }
+                if (player.tickCount % 280 == 0) {
+                    player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 260, 0, false, true));
+                }
+            }
+            // 4/4 Астральный Звездочёт: постоянная Скорость I
+            if (player.tickCount % 20 == 5 && ArcaneEquipmentHelper.hasFullAstralOracleSet(player)) {
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 35, 0, false, false));
+            }
+            // 4/4 Ледниковый Рыцарь: полный иммунитет к замерзанию и замедлению
+            if (player.tickCount % 10 == 2 && ArcaneEquipmentHelper.hasFullGlacialKnightSet(player)) {
+                if (player.getTicksFrozen() > 0) player.setTicksFrozen(0);
+                if (player.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            }
 
             // Сапоги Небесного Зефира: восстановление Двойного Прыжка на земле + Скорость I
             if (ArcaneEquipmentHelper.hasZephyrBoots(player)) {

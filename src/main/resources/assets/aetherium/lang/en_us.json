@@ -21,5 +21,21 @@
   "entity.aetherium.arcane_golem": "Ancient Stone Golem",
   "item.aetherium.sealing_diamond": "Sealing Diamond",
   "entity.aetherium.shadow_reaper": "Shadow Reaper",
-  "entity.aetherium.undead_servant": "Ashen Servant"
+  "entity.aetherium.undead_servant": "Ashen Servant",
+  "item.aetherium.ashen_crown": "Ashen Lich Crown",
+  "item.aetherium.ashen_shroud": "Ashen Lich Shroud",
+  "item.aetherium.ashen_tassets": "Ashen Lich Tassets",
+  "item.aetherium.ashen_greaves": "Ashen Lich Greaves",
+  "item.aetherium.seraph_halo": "Solar Seraph Halo",
+  "item.aetherium.seraph_cuirass": "Solar Seraph Winged Cuirass",
+  "item.aetherium.seraph_faulds": "Solar Seraph Faulds",
+  "item.aetherium.seraph_sabatons": "Solar Seraph Sabatons",
+  "item.aetherium.astral_diadem": "Astral Oracle Diadem",
+  "item.aetherium.astral_mantle": "Astral Oracle Mantle",
+  "item.aetherium.astral_hakama": "Astral Oracle Hakama",
+  "item.aetherium.astral_slippers": "Astral Oracle Slippers",
+  "item.aetherium.glacial_visor": "Glacial Knight Visor",
+  "item.aetherium.glacial_plate": "Glacial Knight Plate",
+  "item.aetherium.glacial_cuisses": "Glacial Knight Cuisses",
+  "item.aetherium.glacial_greaves": "Glacial Knight Greaves"
 }
