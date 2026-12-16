@@ -31,7 +31,7 @@ float fbm(vec2 p) {
     mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
     for (int i = 0; i < 4; i++) {
         v += amp * vnoise(p);
-        p = m * p * 2.05 + vec2(2.3, 1.7);
+        p = m * p * 2.06 + vec2(1.9, 2.7);
         amp *= 0.5;
     }
     return v;
@@ -41,35 +41,33 @@ void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    // 1. Вязкое пульсирующее течение живой артериальной крови (с вихревым смещением)
-    float flow1 = fbm(vec2(uv.x * 4.5, uv.y * 5.5 - t * 1.45));
-    float flow2 = fbm(vec2(uv.x * 7.5 + flow1 * 1.4, uv.y * 8.5 - t * 2.2));
-    float veins = smoothstep(0.46, 0.72, abs(sin((uv.x * 6.0 + flow1 * 3.8) * 3.14159)));
+    // 1. Чёрно-рубиновое пламя Предначертанной Смерти (Elden Ring style): смоляное чёрное ядро + тонкая бритвенная багровая кромка!
+    float swirl = fbm(vec2(uv.x * 5.0, uv.y * 6.5 - t * 2.1));
+    float wisp  = fbm(vec2(uv.x * 9.5 + swirl * 1.4, uv.y * 10.0 - t * 3.2));
 
-    // 2. Глянцевый влажный блик (мокрая кровь) + пульсация сердцебиения!
-    float heartbeat = 0.78 + 0.22 * pow(max(0.0, sin(t * 3.6)), 4.0);
-    float spec = pow(clamp(flow2 * 1.15 - 0.12, 0.0, 1.0), 5.0) * 0.95;
     float edgeX = min(uv.x, 1.0 - uv.x);
-    float razorEdge = smoothstep(0.10, 0.0, edgeX);
+    float edgeY = min(uv.y, 1.0 - uv.y);
+    float rimThin = smoothstep(0.16, 0.01, edgeX);
+    float razor   = smoothstep(0.055, 0.0, edgeX);
+    float vein    = smoothstep(0.62, 0.86, swirl * 0.6 + wisp * 0.4);
 
-    // 3. Богатая палитра: густой обсидианово-бордовый -> тёмный рубин -> живой алый -> глянцевый багрово-белый блик
-    vec3 colAbyssRed  = vec3(0.14, 0.01, 0.03);
-    vec3 colDarkRuby  = vec3(0.50, 0.02, 0.08);
-    vec3 colScarlet   = vec3(0.96, 0.08, 0.18);
-    vec3 colArterial  = vec3(1.00, 0.28, 0.34);
-    vec3 colWetSpec   = vec3(1.00, 0.84, 0.88);
+    vec3 colObsidian  = vec3(0.03, 0.01, 0.025);
+    vec3 colWineDark  = vec3(0.32, 0.015, 0.055);
+    vec3 colCrimson   = vec3(0.86, 0.06, 0.14);
+    vec3 colBoneGlow  = vec3(0.96, 0.86, 0.84);
 
-    float tone = clamp(flow1 * 0.55 + flow2 * 0.45, 0.0, 1.0);
-    vec3 rgb = mix(colAbyssRed, colDarkRuby, smoothstep(0.12, 0.48, tone));
-    rgb = mix(rgb, colScarlet, smoothstep(0.42, 0.78, tone) * heartbeat);
-    rgb = mix(rgb, colArterial, clamp(veins * 0.55 + razorEdge * 0.65, 0.0, 0.90));
-    rgb = mix(rgb, colWetSpec, clamp(spec * 0.75 + razorEdge * 0.28, 0.0, 0.85));
+    // Чёрное плотное тело -> тёмный бархатный рубин -> острая алая кромка!
+    vec3 rgb = mix(colObsidian, colWineDark, smoothstep(0.28, 0.68, swirl));
+    rgb = mix(rgb, colCrimson, clamp(rimThin * 0.85 + vein * 0.72, 0.0, 1.0));
+    rgb = mix(rgb, colBoneGlow, clamp(razor * 0.65, 0.0, 0.85));
 
-    // Сохраняем модуляцию цвета вершины (для кровавых клинков, тёмных жил или костяных деталей)
-    vec3 finalRgb = mix(rgb, rgb * vertexColor.rgb * 1.35, 0.46);
-    finalRgb += colArterial * (razorEdge * 0.25 + spec * 0.35);
+    // Если вершина окрашена в светлую кость (r,g,b близки и светлые), сохраняем цвет выбеленной кости!
+    float isBone = smoothstep(0.55, 0.80, min(vertexColor.r, min(vertexColor.g, vertexColor.b)));
+    vec3 boneShaded = vertexColor.rgb * (0.72 + 0.32 * swirl);
+    rgb = mix(rgb, boneShaded, isBone * 0.85);
 
-    float alpha = clamp((0.82 + razorEdge * 0.16 + spec * 0.12) * vertexColor.a, 0.0, 0.98);
+    // Чёткий силуэт с плавным дымным растворением на краях
+    float alpha = clamp((0.86 + rimThin * 0.14) * vertexColor.a, 0.0, 0.98);
     if (alpha < 0.01) discard;
-    fragColor = vec4(finalRgb, alpha) * ColorModulator;
+    fragColor = vec4(rgb, alpha) * ColorModulator;
 }

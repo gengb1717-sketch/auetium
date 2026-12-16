@@ -248,6 +248,15 @@ public record VfxPayload(
     public static final int TYPE_HEART_RUPTURE = 197;
     public static final int TYPE_BLOOD_ECLIPSE = 198;
 
+    // Mythic Death School v0.25.0 Ground-Up Visual Overhaul VFX
+    public static final int TYPE_DEVOUR_SKULL = 199;
+    public static final int TYPE_TOMBSTONE_RISE = 200;
+    public static final int TYPE_DEAD_HANDS_GRASP = 201;
+    public static final int TYPE_BLOOD_PACT_CRESCENTS = 202;
+    public static final int TYPE_GRIM_REAPER_EXEC = 203;
+    public static final int TYPE_CORPSE_PILLAR = 204;
+    public static final int TYPE_DEATH_GATE_MARCH = 205;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

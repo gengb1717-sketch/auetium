@@ -1456,132 +1456,72 @@ public class SpellManager {
                                 player.getId(), 150, 0, 11.0f));
             }
 
-            // ==================== MYTHIC DEATH SCHOOL SPELLS (v0.24.0 — ULTRA-CREATIVE REWORK!) ====================
+            // ==================== MYTHIC DEATH SCHOOL SPELLS (v0.25.0 — DARK FANTASY OVERHAUL!) ====================
             case BLOOD_SCYTHE -> {
-                // 1. «Кровавый Хлыст»: хлёсткий 3D-кнут крови (13 бл.) — дёргает врага к вам, вешает Кровотечение и тянет 3 сферы крови в хил!
-                Vec3 endPos = castOrigin.add(look.scale(13.0));
-                LivingEntity victim = findEntityAlongLook(level, player, 13.5, 2.2);
-                Vec3 whipTip = victim != null ? victim.position().add(0, victim.getBbHeight() * 0.55, 0) : endPos;
-
-                level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.35f, 1.25f);
-                level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 0.80f, 1.45f);
+                // 1. «Череп-Пожиратель»: самонаводящийся 3D-Череп из чёрного дыма (22 бл.), +2.5 ХП и +6 MP, при убийстве летит дальше!
+                level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 0.95f, 1.25f);
+                Vec3 vel = look.scale(1.25);
+                scheduleTask(new DevourSkullTask(level, player.getUUID(), castOrigin, vel, 3));
                 PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_BLOOD_WHIP, castOrigin.x, castOrigin.y, castOrigin.z,
-                                whipTip.x, whipTip.y, whipTip.z, 1.0f));
-
-                // Задеваем цель и всех на линии хлыста
-                Vec3 seg = whipTip.subtract(castOrigin);
-                double lenSq = Math.max(1e-4, seg.lengthSqr());
-                int hitCnt = 0;
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(castOrigin, whipTip).inflate(1.6),
-                        ent -> ent.isAlive() && !DeathManager.isFriendlyTarget(ent, player.getUUID()))) {
-                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                    double t = Math.max(0.0, Math.min(1.0, ep.subtract(castOrigin).dot(seg) / lenSq));
-                    if (e == victim || ep.distanceTo(castOrigin.add(seg.scale(t))) <= 1.55) {
-                        hitCnt++;
-                        boolean wounded = (e.getHealth() / Math.max(1f, e.getMaxHealth())) <= 0.45f;
-                        dealDeathMagicDamage(level, player.getUUID(), e, wounded ? 12.0f : 8.5f, true, false, 1.8f, "blood_scythe", 2);
-                        // Хлёсткий рывок врага к магу!
-                        Vec3 pull = player.position().subtract(e.position());
-                        double d = Math.max(0.5, pull.length());
-                        if (d > 2.6) {
-                            e.setDeltaMovement(pull.scale(0.85 / d).add(0, 0.34, 0));
-                            e.hurtMarked = true;
-                        }
-                        PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 112.0,
-                                new VfxPayload(VfxPayload.TYPE_BLOOD_TENDRIL, ep.x, ep.y, ep.z,
-                                        castOrigin.x, castOrigin.y, castOrigin.z, 1.0f));
-                        if (hitCnt >= 3) break;
-                    }
-                }
+                        new VfxPayload(VfxPayload.TYPE_DEVOUR_SKULL, castOrigin.x, castOrigin.y, castOrigin.z,
+                                vel.x, vel.y, vel.z, 1.0f));
             }
             case RAISE_DEAD -> {
-                // 2. «Восстание Мёртвых»: воскрешает до 3 недавно павших врагов или поднимает 2 Зомби-Берсерков и Скелета-Лучника!
-                Vec3 center = snapToSurface(level, raycastGround(level, player, 14.0));
-                int raisedCorpses = DeathManager.raiseNearbyCorpses(level, player.getUUID(), center, 14.0, 3, 480);
+                // 2. «Зов Могил»: 3 готических 3D-Надгробия -> воскрешают до 3 павших врагов или поднимают 2 Зомби и Скелета!
+                Vec3 flat = flatDirection(look);
+                Vec3 center = snapToSurface(level, raycastGround(level, player, 15.0));
+                int raisedCorpses = DeathManager.raiseNearbyCorpses(level, player.getUUID(), center, 15.0, 3, 480);
                 int toSpawn = Math.max(0, 3 - raisedCorpses);
                 int[] fallbackRoles = {DeathManager.ROLE_ZOMBIE, DeathManager.ROLE_SKELETON, DeathManager.ROLE_ZOMBIE};
                 for (int i = 0; i < toSpawn; i++) {
                     double ang = (i * (Math.PI * 2.0 / Math.max(1, toSpawn))) + 0.4;
                     Vec3 spot = snapToSurface(level, center.add(Math.cos(ang) * 2.2, 0, Math.sin(ang) * 2.2));
                     DeathManager.spawnUndead(level, player.getUUID(), fallbackRoles[i % fallbackRoles.length], spot, 480);
+                    PacketDistributor.sendToPlayersNear(level, null, spot.x, spot.y, spot.z, 120.0,
+                            new VfxPayload(VfxPayload.TYPE_TOMBSTONE_RISE, spot.x, spot.y, spot.z,
+                                    -flat.x, 0, -flat.z, 1.0f));
                 }
-                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.05f, 0.65f);
+                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.35f, 0.58f);
                 if (raisedCorpses > 0) {
-                    player.displayClientMessage(Component.literal("☠ Воскрешено павших душ: " + raisedCorpses
-                            + (toSpawn > 0 ? (" + поднято нежити: " + toSpawn) : "!")).withStyle(ChatFormatting.GREEN), true);
+                    player.displayClientMessage(Component.literal("☠ Зов Могил воскресил павших врагов: " + raisedCorpses
+                            + (toSpawn > 0 ? (" + поднято нежити: " + toSpawn) : "!")).withStyle(ChatFormatting.AQUA), true);
                 } else {
-                    player.displayClientMessage(Component.literal("☠ Из земли восстали 2 Зомби-Берсерка и Скелет-Лучник (24с)!")
-                            .withStyle(ChatFormatting.GREEN), true);
+                    player.displayClientMessage(Component.literal("☠ Из 3 могил восстали 2 Зомби-Воина и Скелет-Лучник (24с)!")
+                            .withStyle(ChatFormatting.AQUA), true);
                 }
             }
             case CURSE_OF_AGONY -> {
-                // 3. «Проклятие Вуду»: связывает до 4 врагов с парящей 3D-Куклой Вуду (7с) — 45% урона делится между всеми!
+                // 3. «Хватка Мертвецов»: 8 3D-Костяных Рук прорываются из земли (6.5 бл., 5с), сковывают и проклинают врагов!
                 Vec3 center = snapToSurface(level, raycastGround(level, player, 20.0));
-                List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class,
-                                new AABB(center, center).inflate(7.5, 4.5, 7.5),
-                                e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, player.getUUID()) && e.position().distanceTo(center) <= 7.6)
-                        .stream()
-                        .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(center)))
-                        .limit(4)
-                        .toList();
-
-                int groupId = nextVoodooGroupId++;
-                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.30f, 0.62f);
-                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.35f, 0.72f);
-
-                Vec3 totemPos = center.add(0, 2.35, 0);
+                level.playSound(null, center.x, center.y + 0.8, center.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.45f, 0.55f);
+                level.playSound(null, center.x, center.y + 0.8, center.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.15f, 0.65f);
+                scheduleTask(new DeadHandsGraspTask(level, player.getUUID(), center));
                 PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_VOODOO_TOTEM, center.x, center.y, center.z, 0, 140, 0, 7.5f));
-
-                for (LivingEntity v : victims) {
-                    DeathManager.applyVoodooCurse(level, player.getUUID(), v, groupId, 140);
-                    dealDeathMagicDamage(level, player.getUUID(), v, 4.5f, false, false, 0.0f, "curse_of_agony", 1);
-                    Vec3 vp = v.position().add(0, v.getBbHeight() * 0.55, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, totemPos.x, totemPos.y, totemPos.z, 128.0,
-                            new VfxPayload(VfxPayload.TYPE_BLOOD_TENDRIL, totemPos.x, totemPos.y, totemPos.z,
-                                    vp.x, vp.y, vp.z, 1.15f));
-                }
-                if (victims.size() >= 2) {
-                    player.displayClientMessage(Component.literal("☠ Проклятие Вуду связало врагов (" + victims.size() + ") общей болью!")
-                            .withStyle(ChatFormatting.DARK_RED), true);
-                }
+                        new VfxPayload(VfxPayload.TYPE_DEAD_HANDS_GRASP, center.x, center.y, center.z, 0, 100, 0, 6.5f));
             }
             case CRIMSON_SPEARS -> {
-                // 4. «Вскипание Крови»: заставляет кровь в венах врагов (6.5 бл.) закипеть 2.2с -> кровавый гейзер и разлёт кровотечения!
-                Vec3 center = snapToSurface(level, raycastGround(level, player, 18.0));
-                List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class,
-                                new AABB(center, center).inflate(6.5, 4.5, 6.5),
-                                e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, player.getUUID()) && e.position().distanceTo(center) <= 6.8)
-                        .stream()
-                        .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(center)))
-                        .limit(5)
-                        .toList();
-
-                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 1.25f, 0.72f);
-                level.playSound(null, center.x, center.y + 1.0, center.z, SoundEvents.FIRE_AMBIENT, SoundSource.PLAYERS, 1.4f, 0.85f);
-
-                if (!victims.isEmpty()) {
-                    for (LivingEntity v : victims) {
-                        v.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 46, 1, false, false));
-                        PacketDistributor.sendToPlayersNear(level, null, v.getX(), v.getY(), v.getZ(), 120.0,
-                                new VfxPayload(VfxPayload.TYPE_BLOOD_BOIL, v.getX(), v.getY(), v.getZ(), v.getId(), 44, 0, 1.0f));
-                    }
-                    scheduleTask(new BloodBoilTask(level, player.getUUID(), new ArrayList<>(victims)));
-                } else {
-                    PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 0.5, center.z, 112.0,
-                            new VfxPayload(VfxPayload.TYPE_DEATH_BURST, center.x, center.y + 0.5, center.z, 1, 1, 0, 1.6f));
+                // 4. «Кровавый Пакт»: жертвует 15% ХП (в креативе бесплатно) ради веера из 5 Чёрно-Алых Кровавых Серпов!
+                Vec3 flat = flatDirection(look);
+                if (!player.isCreative() && player.getHealth() > 2.5f) {
+                    float sac = Math.min(player.getHealth() - 2.0f, Math.max(1.5f, player.getHealth() * 0.15f));
+                    player.setHealth(player.getHealth() - sac);
                 }
+                level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.45f, 0.82f);
+                level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 0.90f, 1.35f);
+                scheduleTask(new BloodPactCrescentsTask(level, player.getUUID(), player.position().add(0, 1.05, 0), flat));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.05, player.getZ(), 128.0,
+                        new VfxPayload(VfxPayload.TYPE_BLOOD_PACT_CRESCENTS, player.getX(), player.getY() + 1.05, player.getZ(),
+                                flat.x, 0, flat.z, 12.0f));
             }
             case BLOOD_PUPPET -> {
-                // 5. «Власть Крови»: истинная магия крови — 2.5с таскаешь до 3 врагов за прицелом, высасывая ХП, затем вбиваешь в землю!
+                // 5. «Танец Марионетки»: подвешивает до 2 врагов под парящими 3D-Крестами Кукловода (2.8с) и вбивает в землю!
                 Vec3 aim = raycastGround(level, player, 16.0);
                 List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class,
                                 new AABB(aim, aim).inflate(5.8, 4.5, 5.8),
                                 e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, player.getUUID()))
                         .stream()
                         .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(aim)))
-                        .limit(3)
+                        .limit(2)
                         .toList();
                 if (victims.isEmpty()) {
                     LivingEntity lookTgt = findEntityAlongLook(level, player, 16.0, 2.8);
@@ -1589,87 +1529,95 @@ public class SpellManager {
                         victims = List.of(lookTgt);
                     }
                 }
-                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 0.72f);
-                level.playSound(null, aim.x, aim.y + 1.0, aim.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.15f, 0.85f);
+                level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.10f, 0.78f);
                 if (!victims.isEmpty()) {
                     for (LivingEntity v : victims) {
-                        DeathManager.markBloodPuppet(level, v, 50);
+                        DeathManager.markBloodPuppet(level, v, 56);
                         DeathManager.applyBleed(level, player.getUUID(), v, 90);
                     }
                     scheduleTask(new BloodPuppetTask(level, player.getUUID(), new ArrayList<>(victims)));
                 } else {
                     PacketDistributor.sendToPlayersNear(level, null, aim.x, aim.y + 1.0, aim.z, 96.0,
-                            new VfxPayload(VfxPayload.TYPE_DEATH_BURST, aim.x, aim.y + 1.0, aim.z, 1, 1, 0, 1.5f));
+                            new VfxPayload(VfxPayload.TYPE_DEATH_BURST, aim.x, aim.y + 1.0, aim.z, 1, 1, 0, 1.3f));
                 }
             }
             case BONE_CATACOMB -> {
-                // 6. «Разрыв Сердца»: вырывает над грудью врага пульсирующее 3D-Сердце (1.6с) -> 3 удара пульса -> ВИСЦЕРАЛЬНЫЙ РАЗРЫВ!
+                // 6. «Приговор Жнеца»: за спиной врага является гигантский 3D-Жнец с косой -> замах 0.7с -> казнь <28% ХП!
                 LivingEntity target = findEntityAlongLook(level, player, 18.0, 2.6);
                 if (target == null || DeathManager.isFriendlyTarget(target, player.getUUID())) {
                     Vec3 aim = raycastGround(level, player, 18.0);
-                    target = level.getEntitiesOfClass(LivingEntity.class, new AABB(aim, aim).inflate(5.0, 4.0, 5.0),
+                    target = level.getEntitiesOfClass(LivingEntity.class, new AABB(aim, aim).inflate(5.2, 4.0, 5.2),
                                     e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, player.getUUID()))
                             .stream()
                             .min(Comparator.comparingDouble(e -> e.distanceToSqr(aim)))
                             .orElse(null);
                 }
                 if (target != null) {
-                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 36, 3, false, false));
-                    DeathManager.applyBleed(level, player.getUUID(), target, 85);
-                    level.playSound(null, target.getX(), target.getY() + 1.0, target.getZ(),
-                            SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.25f, 0.52f);
-                    scheduleTask(new HeartRuptureTask(level, player.getUUID(), target));
-                    PacketDistributor.sendToPlayersNear(level, null, target.getX(), target.getY() + 1.0, target.getZ(), 128.0,
-                            new VfxPayload(VfxPayload.TYPE_HEART_RUPTURE, target.getX(), target.getY() + 1.0, target.getZ(),
-                                    target.getId(), 32, 0, 1.0f));
+                    Vec3 flat = flatDirection(look);
+                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 22, 4, false, false));
+                    DeathManager.applyDeathCurse(level, player.getUUID(), target, 100);
+                    level.playSound(null, target.getX(), target.getY() + 1.5, target.getZ(),
+                            SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.90f, 0.62f);
+                    scheduleTask(new GrimReaperExecTask(level, player.getUUID(), target));
+                    PacketDistributor.sendToPlayersNear(level, null, target.getX(), target.getY(), target.getZ(), 136.0,
+                            new VfxPayload(VfxPayload.TYPE_GRIM_REAPER_EXEC, target.getX(), target.getY(), target.getZ(),
+                                    target.getId(), 26, Math.atan2(-flat.x, flat.z), 1.15f));
                 } else {
-                    Vec3 aim = raycastGround(level, player, 14.0);
-                    PacketDistributor.sendToPlayersNear(level, null, aim.x, aim.y + 1.0, aim.z, 96.0,
-                            new VfxPayload(VfxPayload.TYPE_DEATH_BURST, aim.x, aim.y + 1.0, aim.z, 1, 1, 0, 1.5f));
+                    Vec3 aim = snapToSurface(level, raycastGround(level, player, 16.0));
+                    Vec3 flat = flatDirection(look);
+                    PacketDistributor.sendToPlayersNear(level, null, aim.x, aim.y, aim.z, 128.0,
+                            new VfxPayload(VfxPayload.TYPE_GRIM_REAPER_EXEC, aim.x, aim.y, aim.z,
+                                    -1, 26, Math.atan2(-flat.x, flat.z), 1.15f));
                 }
             }
             case HEMORRHAGE_NOVA -> {
-                // 7. «Кровавая Жатва»: комбо-взрыв всех кровоточащих/проклятых в 11.5 бл. + Кровавое Бешенство для всей вашей нежити!
-                Vec3 origin = player.position().add(0, 1.1, 0);
-                List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class,
-                                new AABB(origin, origin).inflate(11.5, 6.0, 11.5),
-                                e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, player.getUUID()) && e.position().distanceTo(origin) <= 11.5)
-                        .stream()
-                        .sorted(Comparator.comparingInt((LivingEntity e) -> DeathManager.isDeathAfflicted(e) ? 0 : 1)
-                                .thenComparingDouble(e -> e.distanceToSqr(origin)))
-                        .limit(10)
-                        .toList();
+                // 7. «Взрыв Трупов»: подрывает все павшие души (16 бл.) и проклятых/кровоточащих врагов (12 бл.) столбами чёрного пламени!
+                Vec3 origin = player.position();
+                List<Vec3> blastPoints = new ArrayList<>(DeathManager.consumeNearbyCorpses(level, origin, 16.0, 8));
+                List<LivingEntity> afflicted = level.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(origin, origin).inflate(12.5, 6.0, 12.5),
+                        e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, player.getUUID())
+                                && e.position().distanceTo(origin) <= 12.5 && DeathManager.isDeathAfflicted(e));
 
-                level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.45f, 0.72f);
-                level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.55f, 0.62f);
-                PacketDistributor.sendToPlayersNear(level, null, origin.x, origin.y, origin.z, 140.0,
-                        new VfxPayload(VfxPayload.TYPE_HEMORRHAGE_NOVA, origin.x, origin.y, origin.z, 0, 1, 0, 11.5f));
-
-                for (LivingEntity v : victims) {
-                    boolean afflicted = DeathManager.isDeathAfflicted(v);
-                    Vec3 vp = v.position().add(0, v.getBbHeight() * 0.55, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 128.0,
-                            new VfxPayload(VfxPayload.TYPE_BLOOD_TENDRIL, vp.x, vp.y, vp.z, origin.x, origin.y, origin.z, afflicted ? 1.5f : 0.9f));
-                    PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 128.0,
-                            new VfxPayload(VfxPayload.TYPE_DEATH_BURST, vp.x, vp.y, vp.z, 1, 1, 0, afflicted ? 2.1f : 1.3f));
-                    dealDeathMagicDamage(level, player.getUUID(), v, afflicted ? 21.5f : 10.5f, true, false, afflicted ? 2.6f : 1.0f,
-                            "hemorrhage_nova", afflicted ? 6 : 2);
+                for (LivingEntity e : afflicted) {
+                    blastPoints.add(e.position());
                 }
 
-                int buffed = DeathManager.bloodFrenzyAllUndead(level, player.getUUID(), origin, 18.0);
+                // Если вокруг нет ни трупов, ни проклятых — призываем 2 Визер-Рыцарей и делаем чёрный взрыв в точке прицела!
+                if (blastPoints.isEmpty()) {
+                    Vec3 aim = snapToSurface(level, raycastGround(level, player, 16.0));
+                    blastPoints.add(aim);
+                    DeathManager.spawnUndead(level, player.getUUID(), DeathManager.ROLE_WITHER_KNIGHT, aim.add(1.4, 0, 0), 360);
+                    DeathManager.spawnUndead(level, player.getUUID(), DeathManager.ROLE_WITHER_KNIGHT, aim.add(-1.4, 0, 0), 360);
+                }
+
+                level.playSound(null, origin.x, origin.y + 1.0, origin.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.55f, 0.58f);
+                for (Vec3 pt : blastPoints) {
+                    level.playSound(null, pt.x, pt.y + 1.0, pt.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.15f, 0.72f);
+                    PacketDistributor.sendToPlayersNear(level, null, pt.x, pt.y, pt.z, 140.0,
+                            new VfxPayload(VfxPayload.TYPE_CORPSE_PILLAR, pt.x, pt.y, pt.z, 0, 1, 0, 1.45f));
+                    for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(pt, pt).inflate(4.6, 4.5, 4.6),
+                            e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, player.getUUID()) && e.position().distanceTo(pt) <= 4.7)) {
+                        dealDeathMagicDamage(level, player.getUUID(), victim, 19.5f, true, false, 1.8f, "hemorrhage_nova", 4);
+                    }
+                }
+
+                int buffed = DeathManager.bloodFrenzyAllUndead(level, player.getUUID(), origin, 20.0);
                 if (buffed > 0) {
-                    player.displayClientMessage(Component.literal("☠ Кровавая Жатва! Исцелено и введено в Бешенство нежити: " + buffed)
-                            .withStyle(ChatFormatting.RED), true);
+                    player.displayClientMessage(Component.literal("☠ Взрыв Трупов (" + blastPoints.size() + ")! Ваша нежить (" + buffed + ") в Ярости!")
+                            .withStyle(ChatFormatting.DARK_RED), true);
                 }
             }
             case NECROPOLIS_OVERLORD -> {
-                // 8. Ульта «Кровавое Затмение»: 3D-Кровавая Луна в небе (12 бл., 7с), армия нежити + лучи крови + финальный Столп Казни!
-                Vec3 center = snapToSurface(level, player.position());
-                level.playSound(null, center.x, center.y + 4.0, center.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.35f, 0.52f);
-                level.playSound(null, center.x, center.y + 4.0, center.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.10f, 0.68f);
-                scheduleTask(new BloodEclipseTask(level, player.getUUID(), center));
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 160.0,
-                        new VfxPayload(VfxPayload.TYPE_BLOOD_ECLIPSE, center.x, center.y, center.z, 0, 144, 0, 12.0f));
+                // 8. Ульта «Марш Короля Мёртвых»: 7-метровые Готические 3D-Врата Смерти за спиной (6.5с) — марш армии + стаи Черепов!
+                Vec3 flat = flatDirection(look);
+                Vec3 gateBase = snapToSurface(level, player.position().subtract(flat.scale(2.8)));
+                level.playSound(null, gateBase.x, gateBase.y + 3.0, gateBase.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.45f, 0.50f);
+                level.playSound(null, gateBase.x, gateBase.y + 3.0, gateBase.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.15f, 0.62f);
+                scheduleTask(new DeathGateMarchTask(level, player.getUUID(), gateBase, flat));
+                PacketDistributor.sendToPlayersNear(level, null, gateBase.x, gateBase.y, gateBase.z, 160.0,
+                        new VfxPayload(VfxPayload.TYPE_DEATH_GATE_MARCH, gateBase.x, gateBase.y, gateBase.z,
+                                flat.x, 130, flat.z, 1.15f));
             }
         }
     }
@@ -7754,65 +7702,168 @@ public class SpellManager {
     }
 
     // =========================================================================
-    // MYTHIC DEATH SCHOOL v0.24.0 TASKS (CRASH-FREE, ULTRA-CREATIVE!)
+    // MYTHIC DEATH SCHOOL v0.25.0 TASKS (CRASH-FREE, HIGH-CONTRAST DARK RPG!)
     // =========================================================================
 
-    // 4. ВСКИПАНИЕ КРОВИ (2.2с кровь кипит в венах -> кровавый гейзер, заражающий соседей Кровотечением!)
-    private static class BloodBoilTask implements ActiveSpellInstance {
+    // 1. ЧЕРЕП-ПОЖИРАТЕЛЬ (самонаводящийся 3D-череп: кусает душу, лечит +2.5 HP, +6 MP, при убийстве прыгает к следующей цели!)
+    private static class DevourSkullTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final List<LivingEntity> victims;
+        private Vec3 pos, vel;
+        private final int chainsLeft;
         private int age = 0;
-        private static final int ERUPT_TICK = 44;
 
-        BloodBoilTask(ServerLevel level, UUID casterId, List<LivingEntity> victims) {
+        DevourSkullTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 vel, int chainsLeft) {
             this.level = level;
             this.casterId = casterId;
-            this.victims = victims;
+            this.pos = origin;
+            this.vel = vel;
+            this.chainsLeft = chainsLeft;
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age == 14 || age == 28) {
-                for (LivingEntity v : victims) {
-                    if (!v.isAlive() || v.isRemoved()) continue;
-                    level.playSound(null, v.getX(), v.getY() + 0.8, v.getZ(), SoundEvents.CAMPFIRE_CRACKLE, SoundSource.PLAYERS, 1.15f, 1.35f);
-                    dealDeathMagicDamage(level, casterId, v, 2.4f, true, false, 0.4f, "crimson_spears", 1);
-                }
+            Vec3 dir = vel.normalize();
+            LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(7.5, 4.5, 7.5),
+                            e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, casterId))
+                    .stream()
+                    .filter(e -> e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(pos).normalize().dot(dir) >= 0.45)
+                    .min(Comparator.comparingDouble(e -> e.distanceToSqr(pos)))
+                    .orElse(null);
+            if (target != null) {
+                Vec3 des = target.position().add(0, target.getBbHeight() * 0.55, 0).subtract(pos).normalize().scale(vel.length());
+                vel = vel.lerp(des, 0.28);
             }
-            if (age == ERUPT_TICK) {
-                for (LivingEntity v : victims) {
-                    if (!v.isAlive() || v.isRemoved()) continue;
-                    Vec3 vp = v.position().add(0, v.getBbHeight() * 0.55, 0);
-                    boolean wasBleeding = DeathManager.isBleeding(v);
-                    level.playSound(null, vp.x, vp.y, vp.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95f, 1.25f);
-                    PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 120.0,
-                            new VfxPayload(VfxPayload.TYPE_DEATH_BURST, vp.x, vp.y, vp.z, 1, 1, 0, wasBleeding ? 2.15f : 1.65f));
-                    dealDeathMagicDamage(level, casterId, v, wasBleeding ? 11.5f : 7.5f, true, false, 1.4f, "crimson_spears", 3);
 
-                    // Брызги кипящей крови разлетаются на соседей в 4.5 бл. и вешают всем Кровотечение!
-                    for (LivingEntity nb : level.getEntitiesOfClass(LivingEntity.class, new AABB(vp, vp).inflate(4.5),
-                            e -> e.isAlive() && e != v && !DeathManager.isFriendlyTarget(e, casterId))) {
-                        dealDeathMagicDamage(level, casterId, nb, 4.5f, true, false, 0.0f, "crimson_spears", 1);
-                        Vec3 np = nb.position().add(0, nb.getBbHeight() * 0.55, 0);
-                        PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 112.0,
-                                new VfxPayload(VfxPayload.TYPE_BLOOD_TENDRIL, vp.x, vp.y, vp.z, np.x, np.y, np.z, 0.85f));
+            Vec3 next = pos.add(vel);
+            List<LivingEntity> hits = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(0.95),
+                    e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, casterId));
+            if (!hits.isEmpty()) {
+                LivingEntity victim = hits.get(0);
+                Vec3 vp = victim.position().add(0, victim.getBbHeight() * 0.55, 0);
+                boolean wasAlive = victim.isAlive();
+                dealDeathMagicDamage(level, casterId, victim, 9.8f, true, true, 2.5f, "blood_scythe", 2);
+
+                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+                if (caster != null && caster.isAlive()) {
+                    PlayerMagicManager.restoreMana(caster, 6.0f);
+                }
+                level.playSound(null, vp.x, vp.y, vp.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 0.90f, 1.45f);
+                PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 112.0,
+                        new VfxPayload(VfxPayload.TYPE_DEATH_BURST, vp.x, vp.y, vp.z, 0, 1, 0, 1.15f));
+
+                // При убийстве цели Череп-Пожиратель сразу перелетает к следующему врагу в 12 бл.!
+                if (wasAlive && !victim.isAlive() && chainsLeft > 1) {
+                    LivingEntity nextPrey = level.getEntitiesOfClass(LivingEntity.class, new AABB(vp, vp).inflate(12.0, 5.0, 12.0),
+                                    e -> e.isAlive() && e != victim && !DeathManager.isFriendlyTarget(e, casterId))
+                            .stream()
+                            .min(Comparator.comparingDouble(e -> e.distanceToSqr(vp)))
+                            .orElse(null);
+                    if (nextPrey != null) {
+                        Vec3 np = nextPrey.position().add(0, nextPrey.getBbHeight() * 0.55, 0);
+                        Vec3 nVel = np.subtract(vp).normalize().scale(1.30);
+                        scheduleTask(new DevourSkullTask(level, casterId, vp, nVel, chainsLeft - 1));
+                        PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 128.0,
+                                new VfxPayload(VfxPayload.TYPE_DEVOUR_SKULL, vp.x, vp.y, vp.z, nVel.x, nVel.y, nVel.z, 1.0f));
                     }
                 }
                 return false;
             }
-            return age < ERUPT_TICK;
+
+            BlockHitResult bHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (bHit.getType() != HitResult.Type.MISS) {
+                Vec3 loc = bHit.getLocation();
+                PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y, loc.z, 96.0,
+                        new VfxPayload(VfxPayload.TYPE_DEATH_BURST, loc.x, loc.y, loc.z, 0, 1, 0, 0.9f));
+                return false;
+            }
+            pos = next;
+            return age < 22;
         }
     }
 
-    // 5. ВЛАСТЬ КРОВИ (2.5с управление врагами за прицелом -> удар о землю!)
+    // 3. ХВАТКА МЕРТВЕЦОВ (8 костяных рук из земли 5с: -75% скорости, Проклятие Гниения; умершие восстают Визер-Рыцарями!)
+    private static class DeadHandsGraspTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 center;
+        private int age = 0;
+
+        DeadHandsGraspTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.center = center;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age == 3 || age % 16 == 3) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(6.6, 4.0, 6.6),
+                        ent -> ent.isAlive() && !DeathManager.isFriendlyTarget(ent, casterId) && ent.position().distanceTo(center) <= 6.6)) {
+                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 3, false, false));
+                    Vec3 mv = e.getDeltaMovement();
+                    if (mv.y > 0.05) {
+                        e.setDeltaMovement(mv.x * 0.4, -0.15, mv.z * 0.4);
+                        e.hurtMarked = true;
+                    }
+                    dealDeathMagicDamage(level, casterId, e, age == 3 ? 5.0f : 2.6f, false, true, 0.0f, "curse_of_agony", 1);
+                }
+            }
+            return age < 100;
+        }
+    }
+
+    // 4. КРОВАВЫЙ ПАКТ (веер из 5 чёрно-алых бритвенных серпов на 12 бл. — двойной хил и щит за каждого врага!)
+    private static class BloodPactCrescentsTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private final Vec3 origin, flatDir, right;
+        private final Set<UUID> hit = new HashSet<>();
+        private int age = 0;
+
+        BloodPactCrescentsTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 flatDir) {
+            this.level = level;
+            this.casterId = casterId;
+            this.origin = origin;
+            this.flatDir = flatDir.normalize();
+            this.right = this.flatDir.cross(new Vec3(0, 1, 0)).normalize();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            double dist = age * 1.35;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            for (int k = -2; k <= 2; k++) {
+                double ang = k * 0.24;
+                Vec3 dir = flatDir.scale(Math.cos(ang)).add(right.scale(Math.sin(ang))).normalize();
+                Vec3 tip = origin.add(dir.scale(dist));
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(tip, tip).inflate(1.35, 1.8, 1.35),
+                        ent -> ent.isAlive() && !DeathManager.isFriendlyTarget(ent, casterId))) {
+                    if (hit.add(e.getUUID())) {
+                        dealDeathMagicDamage(level, casterId, e, 10.5f, true, false, 3.0f, "crimson_spears", 2);
+                        if (caster != null && caster.isAlive()) {
+                            caster.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 80, 0, false, true));
+                        }
+                        Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
+                        PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 112.0,
+                                new VfxPayload(VfxPayload.TYPE_DEATH_BURST, ep.x, ep.y, ep.z, 1, 1, 0, 1.15f));
+                    }
+                }
+            }
+            return age < 10;
+        }
+    }
+
+    // 5. ТАНЕЦ МАРИОНЕТКИ (2.8с держит до 2 врагов под 3D-Крестами Кукловода, затем с силой вбивает в землю!)
     private static class BloodPuppetTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final List<LivingEntity> victims;
         private int age = 0;
-        private static final int DURATION = 48;
+        private static final int DURATION = 54;
 
         BloodPuppetTask(ServerLevel level, UUID casterId, List<LivingEntity> victims) {
             this.level = level;
@@ -7829,27 +7880,20 @@ public class SpellManager {
             Vec3 look = caster.getLookAngle().normalize();
             Vec3 right = flatDirection(look).cross(new Vec3(0, 1, 0)).normalize();
             Vec3 holdCenter = caster.getEyePosition().add(look.scale(6.8));
-            Vec3 casterHand = caster.getEyePosition().add(look.scale(0.9)).add(0, -0.2, 0);
 
             if (age < DURATION) {
                 for (int i = 0; i < victims.size(); i++) {
                     LivingEntity v = victims.get(i);
                     if (!v.isAlive() || v.isRemoved()) continue;
-                    double offX = (i - (victims.size() - 1) * 0.5) * 1.9;
+                    double offX = (i - (victims.size() - 1) * 0.5) * 2.0;
                     Vec3 desired = holdCenter.add(right.scale(offX));
                     Vec3 pull = desired.subtract(v.position().add(0, v.getBbHeight() * 0.5, 0));
                     v.setDeltaMovement(pull.scale(0.32));
                     v.fallDistance = 0.0f;
                     v.hurtMarked = true;
 
-                    if (age % 6 == 1) {
-                        Vec3 vp = v.position().add(0, v.getBbHeight() * 0.55, 0);
-                        PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 112.0,
-                                new VfxPayload(VfxPayload.TYPE_BLOOD_TENDRIL, casterHand.x, casterHand.y, casterHand.z,
-                                        vp.x, vp.y, vp.z, 1.1f));
-                    }
-                    if (age % 10 == 5) {
-                        dealDeathMagicDamage(level, casterId, v, 2.8f, true, false, 1.1f, "blood_puppet", 1);
+                    if (age % 12 == 6) {
+                        dealDeathMagicDamage(level, casterId, v, 3.0f, true, false, 1.2f, "blood_puppet", 1);
                     }
                 }
                 return true;
@@ -7858,26 +7902,26 @@ public class SpellManager {
             for (LivingEntity v : victims) {
                 if (!v.isAlive() || v.isRemoved()) continue;
                 Vec3 vp = v.position();
-                v.setDeltaMovement(look.x * 0.95, -1.35, look.z * 0.95);
+                v.setDeltaMovement(look.x * 1.05, -1.40, look.z * 1.05);
                 v.hurtMarked = true;
-                dealDeathMagicDamage(level, casterId, v, 9.5f, true, false, 1.8f, "blood_puppet", 3);
-                level.playSound(null, vp.x, vp.y, vp.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95f, 1.15f);
+                dealDeathMagicDamage(level, casterId, v, 10.5f, true, false, 2.0f, "blood_puppet", 3);
+                level.playSound(null, vp.x, vp.y, vp.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95f, 1.05f);
                 PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y + 0.5, vp.z, 112.0,
-                        new VfxPayload(VfxPayload.TYPE_DEATH_BURST, vp.x, vp.y + 0.5, vp.z, 1, 1, 0, 1.9f));
+                        new VfxPayload(VfxPayload.TYPE_DEATH_BURST, vp.x, vp.y + 0.5, vp.z, 1, 1, 0, 1.85f));
             }
             return false;
         }
     }
 
-    // 6. РАЗРЫВ СЕРДЦА (1.6с: 3 ускоряющихся удара пульса -> ВЗРЫВ 3D-СЕРДЦА + казнь <25% ХП + брызги крови!)
-    private static class HeartRuptureTask implements ActiveSpellInstance {
+    // 6. ПРИГОВОР ЖНЕЦА (за спиной цели является 3D-Жнец -> тик 14: сокрушительный удар косой + казнь <28% ХП!)
+    private static class GrimReaperExecTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final LivingEntity target;
         private int age = 0;
-        private static final int RUPTURE_TICK = 32;
+        private static final int SLASH_TICK = 14;
 
-        HeartRuptureTask(ServerLevel level, UUID casterId, LivingEntity target) {
+        GrimReaperExecTask(ServerLevel level, UUID casterId, LivingEntity target) {
             this.level = level;
             this.casterId = casterId;
             this.target = target;
@@ -7887,122 +7931,111 @@ public class SpellManager {
         public boolean tick() {
             age++;
             if (!target.isAlive() || target.isRemoved()) return false;
-            Vec3 chest = target.position().add(0, target.getBbHeight() * 0.62, 0);
-
-            // 3 ускоряющихся гулких удара сердца (тики 8, 18, 26)!
-            if (age == 8 || age == 18 || age == 26) {
-                float pitch = age == 8 ? 0.55f : (age == 18 ? 0.72f : 0.94f);
-                level.playSound(null, chest.x, chest.y, chest.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.45f, pitch);
-                level.playSound(null, chest.x, chest.y, chest.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.15f, pitch + 0.15f);
-                target.setDeltaMovement(target.getDeltaMovement().scale(0.25));
-                target.hurtMarked = true;
-            }
-
-            // Тик 32 (1.6с): ВИСЦЕРАЛЬНЫЙ РАЗРЫВ СЕРДЦА!
-            if (age == RUPTURE_TICK) {
+            if (age == SLASH_TICK) {
+                Vec3 tp = target.position().add(0, target.getBbHeight() * 0.55, 0);
                 boolean afflicted = DeathManager.isDeathAfflicted(target);
-                float dmg = afflicted ? 26.0f : 19.5f;
-                // Казнь ослабленных целей (<25% ХП)
-                if (target.getMaxHealth() <= 160.0f && (target.getHealth() / Math.max(1f, target.getMaxHealth())) <= 0.25f) {
-                    dmg = Math.max(dmg, target.getHealth() + 24.0f);
+                float dmg = afflicted ? 28.0f : 20.0f;
+                boolean exec = target.getMaxHealth() <= 180.0f && (target.getHealth() / Math.max(1f, target.getMaxHealth())) <= 0.28f;
+                if (exec) {
+                    dmg = Math.max(dmg, target.getHealth() + 28.0f);
                 }
 
-                level.playSound(null, chest.x, chest.y, chest.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.65f, 0.72f);
-                level.playSound(null, chest.x, chest.y, chest.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.45f, 0.58f);
-                level.playSound(null, chest.x, chest.y, chest.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.55f, 0.55f);
+                level.playSound(null, tp.x, tp.y, tp.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.75f, 0.55f);
+                level.playSound(null, tp.x, tp.y, tp.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.35f, 0.65f);
+                PacketDistributor.sendToPlayersNear(level, null, tp.x, tp.y, tp.z, 136.0,
+                        new VfxPayload(VfxPayload.TYPE_DEATH_BURST, tp.x, tp.y, tp.z, 1, 1, 0, exec ? 2.8f : 1.9f));
 
-                PacketDistributor.sendToPlayersNear(level, null, chest.x, chest.y, chest.z, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_DEATH_BURST, chest.x, chest.y, chest.z, 1, 1, 0, 3.1f));
-
-                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-                if (caster != null && caster.isAlive()) {
-                    Vec3 cc = caster.position().add(0, 1.15, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, chest.x, chest.y, chest.z, 128.0,
-                            new VfxPayload(VfxPayload.TYPE_BLOOD_TENDRIL, chest.x, chest.y, chest.z, cc.x, cc.y, cc.z, 1.6f));
-                }
-
-                dealDeathMagicDamage(level, casterId, target, dmg, true, false, 6.0f, "bone_catacomb", 8);
-
-                // Осколки крови разлетаются на всех врагов в радиусе 4.5 бл.!
-                for (LivingEntity splash : level.getEntitiesOfClass(LivingEntity.class, new AABB(chest, chest).inflate(4.5),
-                        e -> e.isAlive() && e != target && !DeathManager.isFriendlyTarget(e, casterId))) {
-                    dealDeathMagicDamage(level, casterId, splash, 6.5f, true, false, 0.0f, "bone_catacomb", 1);
+                boolean wasAlive = target.isAlive();
+                dealDeathMagicDamage(level, casterId, target, dmg, true, true, exec ? 6.0f : 2.5f, "bone_catacomb", exec ? 10 : 5);
+                if (wasAlive && !target.isAlive()) {
+                    ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+                    if (caster != null) {
+                        PlayerMagicManager.restoreMana(caster, 24.0f);
+                        caster.displayClientMessage(Component.literal("☠ КАЗНЬ ЖНЕЦА! Душа поглощена (+6 ХП, +24 MP)!")
+                                .withStyle(ChatFormatting.DARK_RED), true);
+                    }
                 }
                 return false;
             }
-            return age < RUPTURE_TICK;
+            return age < SLASH_TICK;
         }
     }
 
-    // 8. УЛЬТА «КРОВАВОЕ ЗАТМЕНИЕ» (100% без крашей: 3D-Кровавая Луна в небе, 5 элитных слуг + лучи крови + Столп Казни!)
-    private static class BloodEclipseTask implements ActiveSpellInstance {
+    // 8. УЛЬТА «МАРШ КОРОЛЯ МЁРТВЫХ» (6.5с: Готические 3D-Врата Смерти за спиной -> армия + 4 стаи Черепов + финальный Шквал!)
+    private static class DeathGateMarchTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 center;
+        private final Vec3 gateBase, flatDir, right;
         private int age = 0;
-        private static final int CLIMAX_TICK = 132;
-        private static final int DURATION = 144;
-        private static final double RADIUS = 12.0;
+        private static final int DURATION = 130;
 
-        BloodEclipseTask(ServerLevel level, UUID casterId, Vec3 center) {
+        DeathGateMarchTask(ServerLevel level, UUID casterId, Vec3 gateBase, Vec3 flatDir) {
             this.level = level;
             this.casterId = casterId;
-            this.center = center;
+            this.gateBase = gateBase;
+            this.flatDir = flatDir.normalize();
+            this.right = this.flatDir.cross(new Vec3(0, 1, 0)).normalize();
         }
 
         @Override
         public boolean tick() {
             age++;
-            Vec3 moonPos = center.add(0, 9.2, 0);
-            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-            if (caster != null && caster.isAlive() && caster.position().distanceTo(center) <= RADIUS && age % 20 == 1) {
-                caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 38, 1, false, false));
-                caster.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 38, 1, false, false));
-            }
+            Vec3 portalCenter = gateBase.add(0, 3.2, 0);
 
-            // Тик 8: Поднимаем Владыку Костей + 4 слуг Некрополя (+ бесплатно воскрешаем до 3 павших рядом!)
+            // Тик 8: Из Врат выходят Владыка Костей и 4 слуги Некрополя (+ воскрешаются до 3 павших рядом)!
             if (age == 8) {
-                DeathManager.raiseNearbyCorpses(level, casterId, center, 16.0, 3, 460);
+                DeathManager.raiseNearbyCorpses(level, casterId, gateBase, 16.0, 3, 460);
                 DeathManager.spawnUndead(level, casterId, DeathManager.ROLE_OVERLORD,
-                        snapToSurface(level, center.add(0, 0, 2.5)), 520);
+                        snapToSurface(level, gateBase.add(flatDir.scale(2.2))), 520);
                 int[] escort = {DeathManager.ROLE_STRAY, DeathManager.ROLE_ZOMBIE, DeathManager.ROLE_STRAY, DeathManager.ROLE_ZOMBIE};
                 for (int i = 0; i < 4; i++) {
-                    double a = i * (Math.PI * 0.5) + 0.55;
-                    Vec3 sp = snapToSurface(level, center.add(Math.cos(a) * 4.4, 0, Math.sin(a) * 4.4));
+                    double sideOff = (i - 1.5) * 1.85;
+                    Vec3 sp = snapToSurface(level, gateBase.add(flatDir.scale(1.6)).add(right.scale(sideOff)));
                     DeathManager.spawnUndead(level, casterId, escort[i], sp, 500);
                 }
+                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
                 if (caster != null) {
-                    caster.displayClientMessage(Component.literal("☠ КРОВАВОЕ ЗАТМЕНИЕ! Восстал Владыка Костей и легион Некрополя!")
+                    caster.displayClientMessage(Component.literal("☠ МАРШ КОРОЛЯ МЁРТВЫХ! Врата Некрополя распахнуты!")
                             .withStyle(ChatFormatting.DARK_RED), true);
                 }
             }
 
-            // Тики 34, 68, 102: Кровавая Луна тянет артериальные лучи из всех врагов в 12 бл.!
-            if (age == 34 || age == 68 || age == 102) {
-                level.playSound(null, moonPos.x, moonPos.y, moonPos.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.45f, 0.65f);
+            // Тики 26, 52, 78, 104: Врата выпускают стаю из 3 самонаводящихся 3D-Черепов-Призраков!
+            if (age == 26 || age == 52 || age == 78 || age == 104) {
+                level.playSound(null, portalCenter.x, portalCenter.y, portalCenter.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.35f, 0.78f);
                 List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(center, center).inflate(RADIUS, 7.0, RADIUS),
-                        ent -> ent.isAlive() && !DeathManager.isFriendlyTarget(ent, casterId) && ent.position().distanceTo(center) <= RADIUS);
-                for (LivingEntity e : enemies) {
-                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.55, 0);
-                    PacketDistributor.sendToPlayersNear(level, null, ep.x, ep.y, ep.z, 150.0,
-                            new VfxPayload(VfxPayload.TYPE_BLOOD_TENDRIL, ep.x, ep.y, ep.z, moonPos.x, moonPos.y, moonPos.z, 1.35f));
-                    dealDeathMagicDamage(level, casterId, e, 6.8f, true, true, 1.0f, "necropolis_overlord", 2);
+                        new AABB(gateBase, gateBase).inflate(18.0, 8.0, 18.0),
+                        e -> e.isAlive() && !DeathManager.isFriendlyTarget(e, casterId));
+
+                for (int k = -1; k <= 1; k++) {
+                    Vec3 spawnP = portalCenter.add(right.scale(k * 1.45)).add(0, (k == 0 ? 0.8 : -0.3), 0);
+                    Vec3 shotDir;
+                    if (!enemies.isEmpty()) {
+                        LivingEntity pick = enemies.get((k + 1 + age) % enemies.size());
+                        shotDir = pick.position().add(0, pick.getBbHeight() * 0.55, 0).subtract(spawnP).normalize();
+                    } else {
+                        shotDir = flatDir.add(right.scale(k * 0.25)).add(0, -0.10, 0).normalize();
+                    }
+                    Vec3 vel = shotDir.scale(1.30);
+                    scheduleTask(new DevourSkullTask(level, casterId, spawnP, vel, 1));
+                    PacketDistributor.sendToPlayersNear(level, null, spawnP.x, spawnP.y, spawnP.z, 140.0,
+                            new VfxPayload(VfxPayload.TYPE_DEVOUR_SKULL, spawnP.x, spawnP.y, spawnP.z, vel.x, vel.y, vel.z, 1.15f));
                 }
             }
 
-            // Тик 132 (6.6с): КРОВАВАЯ ЛУНА РАСКАЛЫВАЕТСЯ И ОБРУШИВАЕТ СТОЛП КАЗНИ!
-            if (age == CLIMAX_TICK) {
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.95f, 0.58f);
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.30f, 0.68f);
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 160.0,
-                        new VfxPayload(VfxPayload.TYPE_DEATH_BURST, center.x, center.y + 1.5, center.z, 1, 1, 0, 5.0f));
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(center, center).inflate(RADIUS, 7.0, RADIUS),
-                        ent -> ent.isAlive() && !DeathManager.isFriendlyTarget(ent, casterId) && ent.position().distanceTo(center) <= RADIUS)) {
-                    dealDeathMagicDamage(level, casterId, e, 24.0f, true, true, 2.0f, "necropolis_overlord", 10);
+            // Тик 120: Финальный Костяной Шквал Душ вперёд на 18 бл. + Ярость всей армии нежити!
+            if (age == 120) {
+                level.playSound(null, portalCenter.x, portalCenter.y, portalCenter.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.85f, 0.55f);
+                for (int s = 1; s <= 4; s++) {
+                    Vec3 pt = snapToSurface(level, gateBase.add(flatDir.scale(s * 4.2)));
+                    PacketDistributor.sendToPlayersNear(level, null, pt.x, pt.y, pt.z, 150.0,
+                            new VfxPayload(VfxPayload.TYPE_CORPSE_PILLAR, pt.x, pt.y, pt.z, 0, 1, 0, 1.65f));
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pt, pt).inflate(4.4, 5.0, 4.4),
+                            ent -> ent.isAlive() && !DeathManager.isFriendlyTarget(ent, casterId))) {
+                        dealDeathMagicDamage(level, casterId, e, 16.5f, true, true, 1.5f, "necropolis_overlord", 6);
+                    }
                 }
-                DeathManager.bloodFrenzyAllUndead(level, casterId, center, 22.0);
+                DeathManager.bloodFrenzyAllUndead(level, casterId, gateBase, 24.0);
             }
             return age < DURATION;
         }

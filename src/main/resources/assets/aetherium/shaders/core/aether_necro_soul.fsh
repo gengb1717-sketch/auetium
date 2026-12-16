@@ -25,31 +25,45 @@ float vnoise(vec2 p) {
     );
 }
 
+float fbm(vec2 p) {
+    float v = 0.0;
+    float amp = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += amp * vnoise(p);
+        p = p * 2.08 + vec2(1.7, 3.1);
+        amp *= 0.5;
+    }
+    return v;
+}
+
 void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    // 1. Восходящие призрачные потоки загробных душ и некро-пламени
-    float n1 = vnoise(vec2(uv.x * 5.0 + sin(uv.y * 5.0 - t * 2.2) * 0.4, uv.y * 6.0 - t * 2.6));
-    float n2 = vnoise(vec2(uv.x * 11.0 - t * 1.2, uv.y * 12.0 - t * 4.2));
-    float wisp = clamp(n1 * 0.62 + n2 * 0.38, 0.0, 1.0);
+    // 1. Клубящийся смоляно-чёрный теневой дым + призрачная бирюзово-пепельная окантовка душ!
+    float smoke = fbm(vec2(uv.x * 4.5 + sin(uv.y * 4.0 - t * 1.8) * 0.35, uv.y * 5.5 - t * 2.4));
+    float detail = vnoise(vec2(uv.x * 12.0 - t * 1.0, uv.y * 12.0 - t * 3.8));
 
     float edgeX = min(uv.x, 1.0 - uv.x);
-    float edgeGlow = smoothstep(0.14, 0.0, edgeX);
-    float pulse = 0.76 + 0.24 * sin(t * 4.2 + uv.y * 7.0);
+    float rim = smoothstep(0.18, 0.015, edgeX);
+    float razor = smoothstep(0.055, 0.0, edgeX);
 
-    // 2. Палитра некромантии: мрачный пепельно-фиолетовый -> призрачный некро-изумруд -> костяно-белое сияние душ
-    vec3 colCryptDark = vec3(0.06, 0.05, 0.11);
-    vec3 colNecroJade = vec3(0.12, 0.86, 0.60);
-    vec3 colSoulCyan  = vec3(0.32, 0.98, 0.84);
-    vec3 colBoneWhite = vec3(0.92, 0.96, 0.90);
+    vec3 colPitchBlack = vec3(0.03, 0.035, 0.055);
+    vec3 colAshSlate   = vec3(0.16, 0.22, 0.26);
+    vec3 colSoulTeal   = vec3(0.18, 0.88, 0.78);
+    vec3 colPaleBone   = vec3(0.88, 0.92, 0.90);
 
-    vec3 rgb = mix(colCryptDark, colNecroJade, smoothstep(0.24, 0.66, wisp));
-    rgb = mix(rgb, colSoulCyan, smoothstep(0.60, 0.88, wisp) * pulse);
-    rgb = mix(rgb, colBoneWhite, clamp(edgeGlow * 0.68 + smoothstep(0.84, 0.98, wisp) * 0.75, 0.0, 0.95));
+    vec3 rgb = mix(colPitchBlack, colAshSlate, smoothstep(0.28, 0.74, smoke));
+    rgb = mix(rgb, colSoulTeal, clamp(rim * 0.78 + smoothstep(0.68, 0.92, smoke * 0.65 + detail * 0.35) * 0.75, 0.0, 1.0));
+    rgb = mix(rgb, colPaleBone, clamp(razor * 0.75, 0.0, 0.90));
 
-    vec3 finalRgb = mix(rgb, rgb * vertexColor.rgb * 1.32, 0.45);
-    float alpha = clamp((0.38 + wisp * 0.56 + edgeGlow * 0.34) * vertexColor.a, 0.0, 0.96);
+    // Если вершина окрашена в тёплую кость или алые глаза — уважаем vertexColor!
+    float isBone = smoothstep(0.60, 0.82, min(vertexColor.r, min(vertexColor.g, vertexColor.b)));
+    float isCrimsonEye = smoothstep(0.45, 0.75, vertexColor.r - vertexColor.g);
+    rgb = mix(rgb, vertexColor.rgb * (0.76 + 0.28 * smoke), isBone * 0.85);
+    rgb = mix(rgb, vec3(0.98, 0.14, 0.24), isCrimsonEye * 0.92);
+
+    float alpha = clamp((0.82 + rim * 0.16) * vertexColor.a, 0.0, 0.98);
     if (alpha < 0.01) discard;
-    fragColor = vec4(finalRgb, alpha) * ColorModulator;
+    fragColor = vec4(rgb, alpha) * ColorModulator;
 }

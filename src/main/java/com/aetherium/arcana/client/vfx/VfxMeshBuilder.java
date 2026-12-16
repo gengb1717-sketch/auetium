@@ -2938,4 +2938,201 @@ public final class VfxMeshBuilder {
         drawPlasmaSphere(poseStack, center, radius * 0.88f, 12, 16, -timeSec * 0.8f,
                 0.08f, 0.01f, 0.03f, 0.98f * a);
     }
+
+    // =========================================================================
+    // MYTHIC DEATH SCHOOL v0.25.0 3D GEOMETRY:
+    // ЛЕТЯЩИЙ 3D-ЧЕРЕП, КОСТЯНЫЕ РУКИ ИЗ ЗЕМЛИ, 3D-НАДГРОБИЯ, КРЕСТ КУКЛОВОДА,
+    // ПРИЗРАК ЖНЕЦА С КОСОЙ И 7-МЕТРОВЫЕ ГОТИЧЕСКИЕ ВРАТА СМЕРТИ!
+    // =========================================================================
+
+    /**
+     * Летящий 3D-Череп-Пожиратель с оскаленной челюстью и горящими глазницами (вид чёткий даже днём!).
+     */
+    public static void drawFlyingSkull3D(PoseStack poseStack, Vec3 center, Vec3 dir,
+                                         float scale, float timeSec, float a) {
+        if (scale <= 0.03f || a <= 0.01f) return;
+        Vec3 fwd = dir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : dir.normalize();
+        Vec3 upRef = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(upRef).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        // Черепная коробка (выбеленная кость)
+        drawStoneSlab(poseStack, center.add(up.scale(0.16 * scale)), fwd, up,
+                0.34f * scale, 0.28f * scale, 0.34f * scale, 0.90f, 0.88f, 0.82f, a);
+        // Оскаленная челюсть (слегка приоткрывается и клацает в полёте!)
+        float jawOpen = 0.06f + 0.06f * (float) Math.abs(Math.sin(timeSec * 12.0));
+        drawStoneSlab(poseStack, center.subtract(up.scale((0.20 + jawOpen) * scale)).add(fwd.scale(0.08 * scale)), fwd, up,
+                0.24f * scale, 0.12f * scale, 0.24f * scale, 0.82f, 0.78f, 0.72f, a);
+        // Два тёмно-алых горящих глаза в глубоких глазницах
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 eyeP = center.add(fwd.scale(0.35 * scale)).add(right.scale(sgn * 0.14 * scale)).add(up.scale(0.14 * scale));
+            drawPlasmaSphere(poseStack, eyeP, 0.09f * scale, 5, 7, timeSec * 5f,
+                    0.98f, 0.10f, 0.20f, a);
+        }
+    }
+
+    /**
+     * Настоящая 3D-Костяная Рука Мертвеца, вырывающаяся из земли (запястье + ладонь + 5 согнутых пальцев!).
+     */
+    public static void drawSkeletalHand3D(PoseStack poseStack, Vec3 base, float yawRad,
+                                          float scale, float curlFrac, float a) {
+        if (scale <= 0.03f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+        Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 up = new Vec3(0, 1, 0);
+
+        // 1. Две кости предплечья (лучевая и локтевая!) + костяная ладонь
+        drawStoneSlab(poseStack, base.add(right.scale(-0.08 * scale)).add(0, 0.42 * scale, 0), fwd, up,
+                0.06f * scale, 0.44f * scale, 0.07f * scale, 0.84f, 0.80f, 0.74f, a);
+        drawStoneSlab(poseStack, base.add(right.scale(0.08 * scale)).add(0, 0.42 * scale, 0), fwd, up,
+                0.06f * scale, 0.44f * scale, 0.07f * scale, 0.84f, 0.80f, 0.74f, a);
+        Vec3 palm = base.add(0, 0.96 * scale, 0);
+        drawStoneSlab(poseStack, palm, fwd, up,
+                0.24f * scale, 0.18f * scale, 0.10f * scale, 0.88f, 0.84f, 0.78f, a);
+
+        // 2. 5 сочленённых костлявых пальцев (каждый из 2 фаланг, сжимающихся в хватку!)
+        float curl = 0.25f + curlFrac * 0.65f;
+        for (int f = 0; f < 5; f++) {
+            boolean isThumb = (f == 0);
+            float xOff = isThumb ? -0.26f : (-0.18f + (f - 1) * 0.12f);
+            float yOff = isThumb ? 0.02f : 0.18f;
+            float len1 = (isThumb ? 0.24f : (f == 2 || f == 3 ? 0.34f : 0.28f)) * scale;
+            float len2 = len1 * 0.82f;
+
+            Vec3 knuckle = palm.add(right.scale(xOff * scale)).add(0, yOff * scale, 0);
+            Vec3 spread = isThumb ? right.scale(-0.55) : right.scale((f - 2.5f) * 0.14f);
+            Vec3 dir1 = up.add(fwd.scale(curl * 0.55)).add(spread).normalize();
+            Vec3 mid = knuckle.add(dir1.scale(len1));
+            Vec3 dir2 = up.scale(1.0 - curl * 0.65).add(fwd.scale(curl * 1.15)).add(spread.scale(0.4)).normalize();
+
+            drawStoneSlab(poseStack, knuckle.add(dir1.scale(len1 * 0.5)), fwd, dir1,
+                    0.042f * scale, len1 * 0.52f, 0.042f * scale, 0.90f, 0.86f, 0.80f, a);
+            drawStoneSlab(poseStack, mid.add(dir2.scale(len2 * 0.5)), fwd, dir2,
+                    0.032f * scale, len2 * 0.52f, 0.032f * scale, 0.86f, 0.82f, 0.76f, a);
+        }
+    }
+
+    /**
+     * Готическое 3D-Надгробие с каменным постаментом и светящейся руной-крестом (для «Зова Могил»!).
+     */
+    public static void drawTombstone3D(PoseStack poseStack, Vec3 base, Vec3 facingDir, float scale, float a) {
+        if (scale <= 0.03f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(facingDir.x, 0, facingDir.z);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : fwd.normalize();
+        Vec3 up = new Vec3(0, 1, 0);
+
+        // Тёмный обсидианово-гранитный цоколь + основная плита + арочная вершина
+        drawStoneSlab(poseStack, base.add(0, 0.14 * scale, 0), fwd, up,
+                0.56f * scale, 0.15f * scale, 0.30f * scale, 0.14f, 0.14f, 0.16f, a);
+        drawStoneSlab(poseStack, base.add(0, 0.88 * scale, 0), fwd, up,
+                0.46f * scale, 0.64f * scale, 0.18f * scale, 0.24f, 0.25f, 0.28f, a);
+        drawStoneSlab(poseStack, base.add(0, 1.58 * scale, 0), fwd, up,
+                0.34f * scale, 0.16f * scale, 0.16f * scale, 0.20f, 0.21f, 0.24f, a);
+
+        // Светящийся некро-крест на лицевой стороне надгробия
+        Vec3 front = base.add(fwd.scale(0.19 * scale)).add(0, 0.96 * scale, 0);
+        drawStoneSlab(poseStack, front, fwd, up, 0.055f * scale, 0.34f * scale, 0.03f * scale, 0.22f, 0.92f, 0.82f, a);
+        drawStoneSlab(poseStack, front.add(0, 0.12 * scale, 0), fwd, up, 0.22f * scale, 0.055f * scale, 0.03f * scale, 0.22f, 0.92f, 0.82f, a);
+    }
+
+    /**
+     * Парящий 3D-Крест Кукловода из чёрной кости над головой марионетки (для «Танца Марионетки»!).
+     */
+    public static void drawPuppetCross3D(PoseStack poseStack, Vec3 center, float yawRad, float scale, float a) {
+        if (scale <= 0.03f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+        Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 up = new Vec3(0, 1, 0);
+
+        drawStoneSlab(poseStack, center, fwd, up, 0.72f * scale, 0.07f * scale, 0.09f * scale, 0.86f, 0.82f, 0.76f, a);
+        drawStoneSlab(poseStack, center, right, up, 0.72f * scale, 0.07f * scale, 0.09f * scale, 0.86f, 0.82f, 0.76f, a);
+        drawPlasmaSphere(poseStack, center, 0.14f * scale, 6, 8, yawRad * 2f, 0.96f, 0.10f, 0.20f, a);
+    }
+
+    /**
+     * Исполинский 3D-Призрак Жнеца в рваном обсидиановом капюшоне с черепом в тени и гигантской Косой
+     * (для казни «Приговор Жнеца»!).
+     */
+    public static void drawGrimReaper3D(PoseStack poseStack, Vec3 feetPos, Vec3 facingDir,
+                                        float scale, float swingProgress, float timeSec, float a) {
+        if (scale <= 0.05f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(facingDir.x, 0, facingDir.z);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : fwd.normalize();
+        Vec3 right = fwd.cross(new Vec3(0, 1, 0)).normalize();
+        float yawRad = (float) Math.atan2(-fwd.x, fwd.z);
+
+        // 1. Рваная чёрно-дымная мантия Жнеца (сужающийся 8-гранный конус от подола к широким плечам и острому капюшону!)
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        int sides = 8;
+        float[] ringY   = {0.15f, 1.15f, 2.25f, 2.85f, 3.55f};
+        float[] ringRad = {0.88f, 0.62f, 0.58f, 0.44f, 0.05f};
+        float[] ringAlp = {0.20f, 0.88f, 0.96f, 0.96f, 0.88f};
+
+        for (int s = 0; s < ringY.length - 1; s++) {
+            float y0 = ringY[s] * scale, y1 = ringY[s + 1] * scale;
+            float r0 = ringRad[s] * scale, r1 = ringRad[s + 1] * scale;
+            float a0 = ringAlp[s] * a, a1 = ringAlp[s + 1] * a;
+            for (int i = 0; i < sides; i++) {
+                float u0 = (float) i / sides, u1 = (float) (i + 1) / sides;
+                double ang0 = yawRad + 2.0 * Math.PI * u0;
+                double ang1 = yawRad + 2.0 * Math.PI * u1;
+                float rag0 = (s == 0 ? (float) Math.sin(timeSec * 5.0 + i * 1.9) * 0.14f * scale : 0f);
+                float rag1 = (s == 0 ? (float) Math.sin(timeSec * 5.0 + (i + 1) * 1.9) * 0.14f * scale : 0f);
+                Vec3 p00 = feetPos.add(Math.cos(ang0) * (r0 + rag0), y0, Math.sin(ang0) * (r0 + rag0));
+                Vec3 p10 = feetPos.add(Math.cos(ang1) * (r0 + rag1), y0, Math.sin(ang1) * (r0 + rag1));
+                Vec3 p11 = feetPos.add(Math.cos(ang1) * r1, y1, Math.sin(ang1) * r1);
+                Vec3 p01 = feetPos.add(Math.cos(ang0) * r1, y1, Math.sin(ang0) * r1);
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, ringY[s] * 0.3f).setColor(0.08f, 0.06f, 0.09f, a0);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, ringY[s] * 0.3f).setColor(0.08f, 0.06f, 0.09f, a0);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, ringY[s + 1] * 0.3f).setColor(0.10f, 0.08f, 0.12f, a1);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, ringY[s + 1] * 0.3f).setColor(0.10f, 0.08f, 0.12f, a1);
+            }
+        }
+        flush(bb);
+
+        // 2. Череп внутри тени капюшона с двумя алыми глазами!
+        drawFlyingSkull3D(poseStack, feetPos.add(fwd.scale(0.16 * scale)).add(0, 2.75 * scale, 0),
+                fwd, 0.92f * scale, timeSec, a);
+
+        // 3. Гигантская анимированная Коса Жнеца (замах вправо-вверх -> стремительный рубящий разрез слева-вниз!)
+        double ang = -1.35 + swingProgress * 2.85;
+        Vec3 hDir = fwd.scale(Math.cos(ang) * 0.85).add(right.scale(Math.sin(ang))).add(0, 0.45 - swingProgress * 0.95, 0).normalize();
+        Vec3 bSide = fwd.scale(-Math.sin(ang)).add(right.scale(Math.cos(ang))).normalize();
+        Vec3 gripPos = feetPos.add(0, 1.95 * scale, 0).add(right.scale(0.35 * scale));
+        drawDeathScythe(poseStack, gripPos, hDir, bSide, 3.6f * scale, 1.35f * scale, 0.96f, 0.08f, 0.18f, a);
+    }
+
+    /**
+     * Монументальные 7-метровые Готические 3D-Врата Смерти (для ульты «Марш Короля Мёртвых»):
+     * две изогнутые чёрно-костяные колонны-рога, гигантский Череп-замок на вершине и смоляной портал душ!
+     */
+    public static void drawDeathGate3D(PoseStack poseStack, Vec3 base, Vec3 facingDir,
+                                       float scale, float openFrac, float timeSec, float a) {
+        if (scale <= 0.05f || openFrac <= 0.02f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(facingDir.x, 0, facingDir.z);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : fwd.normalize();
+        Vec3 right = fwd.cross(new Vec3(0, 1, 0)).normalize();
+        float yawRad = (float) Math.atan2(-fwd.x, fwd.z);
+
+        float halfW = 2.85f * scale * openFrac;
+        float h = 6.6f * scale * openFrac;
+
+        // 1. Две гигантские изогнутые костяно-обсидиановые колонны-арки по бокам врат!
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 pillarBase = base.add(right.scale(sgn * halfW)).add(0, -0.2, 0);
+            drawCurvedBoneRib(poseStack, pillarBase, right.scale(-sgn),
+                    h, halfW * 0.72f, 0.48f * scale, 0.86f, 0.82f, 0.76f, a);
+            // Дополнительный внешний костяной контрфорс-рог
+            drawCurvedBoneRib(poseStack, base.add(right.scale(sgn * (halfW + 0.65f * scale))).add(0, -0.2, 0),
+                    right.scale(-sgn), h * 0.62f, halfW * 0.25f, 0.32f * scale, 0.24f, 0.22f, 0.26f, a);
+        }
+
+        // 2. Монументальный Череп-ключ на самом своде Врат Смерти!
+        drawDeathSkullMonolith(poseStack, base.add(0, h * 0.92f, 0), yawRad, 1.35f * scale * openFrac, timeSec, a);
+
+        // 3. Чёрная дымная завеса портала душ внутри арки (строго внутри проёма Врат — НЕ закрывает экран!)
+        drawMirrorGlassPane(poseStack, base.add(0, h * 0.46f, 0), fwd,
+                halfW * 0.78f, h * 0.46f, 0.14f, 0.06f, 0.08f, 0.12f, a * 0.92f);
+    }
 }

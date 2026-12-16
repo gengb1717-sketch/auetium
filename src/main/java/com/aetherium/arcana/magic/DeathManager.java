@@ -200,6 +200,22 @@ public class DeathManager {
         sync(level, entity);
     }
 
+    /**
+     * Забирает координаты всех недавно павших трупов в радиусе (для «Взрыва Трупов»).
+     */
+    public static List<Vec3> consumeNearbyCorpses(ServerLevel level, Vec3 center, double radius, int maxCount) {
+        List<Vec3> result = new ArrayList<>();
+        Iterator<FallenCorpse> it = RECENT_CORPSES.iterator();
+        while (it.hasNext() && result.size() < maxCount) {
+            FallenCorpse fc = it.next();
+            if (fc.level == level && fc.pos.distanceTo(center) <= radius) {
+                result.add(fc.pos);
+                it.remove();
+            }
+        }
+        return result;
+    }
+
     public static int raiseNearbyCorpses(ServerLevel level, UUID ownerId, Vec3 center, double radius, int maxCount, int durationTicks) {
         int raised = 0;
         Iterator<FallenCorpse> it = RECENT_CORPSES.iterator();
