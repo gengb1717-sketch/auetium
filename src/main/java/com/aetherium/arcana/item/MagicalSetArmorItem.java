@@ -69,7 +69,7 @@ public class MagicalSetArmorItem extends ArmorItem {
                         .withStyle(ChatFormatting.GOLD));
             }
             case GLACIAL_KNIGHT -> {
-                tooltip.add(Component.literal("✦ Одеяние Ледникового Архимага [3D Сет 2/2]").withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.literal("✦ Одеяние Вечной Зимы [3D Корона & Ледяные Кристаллы]").withStyle(ChatFormatting.AQUA));
                 if (isHead) {
                     tooltip.add(Component.literal(" • +35 к макс. Мане • +15% реген • -8% КД • +6% урона").withStyle(ChatFormatting.AQUA));
                 } else {

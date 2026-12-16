@@ -333,6 +333,16 @@ public class VfxEngine {
             }
         }
 
+        if (mc.level.dimension().location().equals(AetheriumMod.id("astral_plane")) && mc.player != null && clientTickCounter % 3 == 0) {
+            long slotX = Math.round(mc.player.getX() / 512.0) * 512L;
+            double ang = RNG.nextDouble() * Math.PI * 2.0;
+            double rad = 2.0 + RNG.nextDouble() * 9.5;
+            Vec3 ap = new Vec3(slotX + 0.5 + Math.cos(ang) * rad, 64.2 + RNG.nextDouble() * 11.0, 0.5 + Math.sin(ang) * rad);
+            boolean gold = RNG.nextInt(3) == 0;
+            spawnEmber(ap, new Vec3(0, 0.022, 0), 0.10f, 34,
+                    gold ? 1.00f : 0.68f, gold ? 0.90f : 0.46f, gold ? 0.46f : 1.00f);
+        }
+
         boolean inVoidCosm = mc.level.dimension().location().equals(AetheriumMod.id("void_realm"))
                 || ClientVoidStatusManager.isLocalPlayerInRealm();
         if (inVoidCosm && mc.player != null && clientTickCounter % 2 == 0) {
@@ -555,6 +565,7 @@ public class VfxEngine {
         renderLightningStatuses(poseStack, camPos, partialTick, timeSec);
         renderIllusionStatuses(poseStack, camPos, partialTick, timeSec);
         renderDeathStatuses(poseStack, camPos, partialTick, timeSec);
+        renderAstralPlaneEnvironment(poseStack, camPos, partialTick, timeSec);
         renderArchmageEquipmentAuras(poseStack, partialTick, timeSec);
 
         // 3. Все активные эффекты заклинаний
@@ -6156,17 +6167,14 @@ public class VfxEngine {
 
             // === 3. УНИКАЛЬНЫЕ МАГИЧЕСКИЕ КРУГИ И 3D-АУРЫ ДЛЯ ВСЕХ 4 НОВЫХ 2-ЧАСТНЫХ СЕТОВ! ===
 
-            // 3A. ПОВЕЛИТЕЛЬ СМЕРТИ (2/2): двойной чёрно-серебряный круг некроманта у ног + 2 орбитальных пепельных духа!
+            // 3A. ПОВЕЛИТЕЛЬ СМЕРТИ (2/2): чистый идеально-круглый двойной серебряно-пепельный круг (НОЛЬ квадрата!) + 2 духа!
             if (fullDeath) {
                 float pulse = 0.88f + 0.12f * (float) Math.sin(timeSec * 2.6f + pl.getId());
-                VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
-                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.05, z), new Vec3(0, 1, 0),
-                        1.15f * pulse, timeSec * 0.75f, 0.78f, 0.86f, 0.96f, 0.52f);
-                VfxMeshBuilder.endAdditive();
-
                 VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.05, z), new Vec3(0, 1, 0),
+                        1.14f * pulse, timeSec * 0.75f, 0.56f, 0.68f, 0.84f, 0.46f);
                 VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.07, z), new Vec3(0, 1, 0),
-                        0.76f, -timeSec * 1.35f, 0.82f, 0.90f, 1.00f, 0.36f);
+                        0.74f, -timeSec * 1.35f, 0.86f, 0.92f, 1.00f, 0.38f);
                 VfxMeshBuilder.endAdditive();
 
                 if (!isLocalFirst) {
@@ -10438,5 +10446,64 @@ public class VfxEngine {
         ReaperSummonRiftEffect(Vec3 b, int d, float r) {}
         @Override public boolean tick() { return false; }
         @Override public void render(PoseStack p, Vec3 c, float pt, float t) {}
+    }
+
+    /**
+     * Визуальная атмосфера карманного измерения «Астральный План» (aetherium:astral_plane):
+     * - Парящий золотисто-фиолетовый астральный ореол высоко в небе над островом
+     * - 4 деликатных световых маяка по углам 21×21 святилища
+     * - Мягкая мерцающая линия границы, плавно проявляющаяся, когда вы подходите к краю 21×21!
+     */
+    private static void renderAstralPlaneEnvironment(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        if (!mc.level.dimension().location().equals(AetheriumMod.id("astral_plane"))) return;
+
+        double cx = Math.round(mc.player.getX() / 512.0) * 512.0 + 0.5;
+        double cz = 0.5;
+        double half = 10.5;
+
+        // 1. Высокий небесный Астральный Венец (Y = 86) — придаёт измерению ощущение настоящего Астрального Плана!
+        VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+        VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(cx, 86.0, cz), new Vec3(0, 1, 0),
+                14.5f, timeSec * 0.14f, 0.58f, 0.36f, 1.00f, 0.32f);
+        VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(cx, 86.4, cz), new Vec3(0, 1, 0),
+                9.2f, -timeSec * 0.24f, 1.00f, 0.86f, 0.44f, 0.26f);
+        VfxMeshBuilder.endAdditive();
+
+        // 2. Парящие звёзды-маяки в 4 углах 21×21 границы (ненавязчиво очерчивают зону застройки!)
+        double[][] corners = {
+                {cx - half, cz - half}, {cx + half, cz - half},
+                {cx + half, cz + half}, {cx - half, cz + half}
+        };
+        VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+        for (int i = 0; i < 4; i++) {
+            double bx = corners[i][0], bz = corners[i][1];
+            double by = 66.2 + Math.sin(timeSec * 1.8 + i * 1.57) * 0.45;
+            VfxMeshBuilder.drawStar3D(poseStack, new Vec3(bx, by, bz), 0.42f, timeSec * 1.4f + i,
+                    0.78f, 0.62f, 1.00f, 0.65f);
+        }
+        VfxMeshBuilder.endAdditive();
+
+        // 3. Тонкие астральные нити по периметру 21×21 (усиливаются, когда вы подходите ближе к краю!)
+        double px = mc.player.xo + (mc.player.getX() - mc.player.xo) * partialTick;
+        double pz = mc.player.zo + (mc.player.getZ() - mc.player.zo) * partialTick;
+        double edgeDist = Math.max(Math.abs(px - cx), Math.abs(pz - cz));
+        float borderAlpha = (float) Math.max(0.16, Math.min(0.75, (edgeDist - 5.5) / 5.5));
+
+        VfxMeshBuilder.beginAdditive(ModShaders.CONSTELLATION);
+        for (int i = 0; i < 4; i++) {
+            int nxt = (i + 1) % 4;
+            Vec3 pA = new Vec3(corners[i][0], 64.15, corners[i][1]);
+            Vec3 pB = new Vec3(corners[nxt][0], 64.15, corners[nxt][1]);
+            VfxMeshBuilder.drawConstellationLine(poseStack, pA, pB, camPos, 0.08f,
+                    0.66f, 0.48f, 1.00f, borderAlpha);
+            // Вертикальная тонкая нить в углу до потолка Y = 85
+            VfxMeshBuilder.drawConstellationLine(poseStack,
+                    new Vec3(corners[i][0], 56.0, corners[i][1]),
+                    new Vec3(corners[i][0], 85.0, corners[i][1]),
+                    camPos, 0.055f, 0.85f, 0.72f, 1.00f, borderAlpha * 0.65f);
+        }
+        VfxMeshBuilder.endAdditive();
     }
 }

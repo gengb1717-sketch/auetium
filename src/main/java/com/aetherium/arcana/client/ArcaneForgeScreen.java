@@ -33,7 +33,7 @@ public class ArcaneForgeScreen extends AbstractContainerScreen<ArcaneForgeMenu> 
     public ArcaneForgeScreen(ArcaneForgeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 326;
-        this.imageHeight = 224;
+        this.imageHeight = 232;
     }
 
     @Override
@@ -46,14 +46,14 @@ public class ArcaneForgeScreen extends AbstractContainerScreen<ArcaneForgeMenu> 
 
         // Левая колонка: 8 кнопок артефактов
         int listX = x + 10;
-        int listY = y + 30;
+        int listY = y + 28;
         int btnW = 140;
-        int btnH = 21;
+        int btnH = 20;
 
         for (int i = 0; i < recipes.size(); i++) {
             final int idx = i;
             ArcaneForgeRecipes.ForgeRecipe rec = recipes.get(i);
-            ArcaneButton btn = addRenderableWidget(new ArcaneButton(listX, listY + i * 23, btnW, btnH,
+            ArcaneButton btn = addRenderableWidget(new ArcaneButton(listX, listY + i * 22, btnW, btnH,
                     Component.literal("   " + shortTitle(rec.displayName())),
                     b -> {
                         selectedIndex = idx;
@@ -66,7 +66,7 @@ public class ArcaneForgeScreen extends AbstractContainerScreen<ArcaneForgeMenu> 
         }
 
         // Правая нижняя кнопка ковки
-        forgeButton = addRenderableWidget(new ArcaneButton(x + 162, y + 188, 152, 24,
+        forgeButton = addRenderableWidget(new ArcaneButton(x + 162, y + 196, 152, 24,
                 Component.literal("⚒ Выковать Артефакт"),
                 b -> {
                     ArcaneForgeRecipes.ForgeRecipe rec = getSelected();
@@ -157,7 +157,7 @@ public class ArcaneForgeScreen extends AbstractContainerScreen<ArcaneForgeMenu> 
         int px = x + 156;
         int py = y + 29;
         int pw = 162;
-        int ph = 186;
+        int ph = 194;
         gg.fillGradient(px, py, px + pw, py + ph, 0xAA160E26, 0xAA0C0716);
         gg.renderOutline(px, py, pw, ph, 0xBB7A58A6);
         ArcaneUiUtils.drawOrnateCorners(gg, px, py, pw, ph, 0xFF000000 | accent, 6);
@@ -192,7 +192,7 @@ public class ArcaneForgeScreen extends AbstractContainerScreen<ArcaneForgeMenu> 
         // Рисуем 2D-иконки артефактов прямо поверх левых кнопок!
         for (int i = 0; i < recipes.size(); i++) {
             ItemStack icon = recipes.get(i).createResult();
-            gg.renderItem(icon, x + 13, y + 32 + i * 23);
+            gg.renderItem(icon, x + 13, y + 30 + i * 22);
         }
 
         // Рисуем детали выбранного артефакта справа

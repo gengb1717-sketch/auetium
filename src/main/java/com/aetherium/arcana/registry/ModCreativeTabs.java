@@ -31,6 +31,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.ETERNAL_ELIXIR.get());
                         output.accept(ModItems.PRISMATIC_STAFF.get());
                         output.accept(ModItems.SOUL_LANTERN_RELIC.get());
+                        output.accept(ModItems.ASTRAL_COMPASS.get());
                         output.accept(ModItems.SEALING_DIAMOND.get());
                         output.accept(ModItems.ASHEN_CROWN.get());
                         output.accept(ModItems.ASHEN_SHROUD.get());

@@ -150,6 +150,21 @@ public final class ArcaneForgeRecipes {
                             new IngredientReq(Items.DIAMOND, 2)
                     ),
                     "Пасс.: 2 3D-огонька-хранителя • ПКМ: рой 5 самонаводящихся душ с хилом!"
+            ),
+            new ForgeRecipe(
+                    "astral_compass",
+                    "Астральный Компас",
+                    "Карманный План",
+                    0xB882FF,
+                    10,
+                    ModItems.ASTRAL_COMPASS,
+                    List.of(
+                            new IngredientReq(Items.COMPASS, 1),
+                            new IngredientReq(Items.ENDER_EYE, 4),
+                            new IngredientReq(Items.AMETHYST_SHARD, 8),
+                            new IngredientReq(Items.GOLD_INGOT, 4)
+                    ),
+                    "Пасс.: +20 Маны • ПКМ: переносит в личный Астральный План (21×21 для стройки) и обратно!"
             )
     );
 

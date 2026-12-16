@@ -133,6 +133,10 @@ public final class ArcaneEquipmentHelper {
         return hasInHotbarOrOffhand(player, ModItems.SOUL_LANTERN_RELIC.get());
     }
 
+    public static boolean hasAstralCompass(Player player) {
+        return hasInHotbarOrOffhand(player, ModItems.ASTRAL_COMPASS.get());
+    }
+
     public static float getGlacialDamageReduction(Player player) {
         if (player == null) return 0.0f;
         return player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get()) ? 0.12f : 0.0f;
@@ -145,6 +149,7 @@ public final class ArcaneEquipmentHelper {
         if (hasArchmageCloak(player)) bonus += CLOAK_BONUS_MANA;
         if (hasZephyrBoots(player)) bonus += 15.0f;
         if (hasRingOfAether(player)) bonus += 40.0f;
+        if (hasAstralCompass(player)) bonus += 20.0f;
 
         if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASHEN_CROWN.get())) bonus += 40.0f;
         if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get())) bonus += 65.0f;
@@ -185,6 +190,7 @@ public final class ArcaneEquipmentHelper {
             if (player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.GLACIAL_VISOR.get())) mult += 0.15f;
             if (player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get())) mult += 0.20f;
 
+            if (AstralPlaneManager.isInAstralPlane(player.level())) mult += 1.00f;
             if (RuneManager.isOvercharged(player.getUUID())) mult *= 2.2f;
         }
         return wd.getManaRegenPerSecond() * mult;
