@@ -1,0 +1,106 @@
+package com.aetherium.arcana.network;
+
+import com.aetherium.arcana.AetheriumMod;
+import com.aetherium.arcana.block.AwakeningAltarBlockEntity;
+import com.aetherium.arcana.item.GrimoireItem;
+import com.aetherium.arcana.magic.GrimoireData;
+import com.aetherium.arcana.magic.MagicSchool;
+import com.aetherium.arcana.magic.Spell;
+import com.aetherium.arcana.magic.WizardProgressionManager;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+import java.util.List;
+
+public record AwakeningActionPayload(BlockPos pos, int actionType) implements CustomPacketPayload {
+    public static final int ACTION_AWAKEN = 0;
+    public static final int ACTION_REVERT = 1;
+    public static final Type<AwakeningActionPayload> TYPE = new Type<>(AetheriumMod.id("awakening_action"));
+    public static final StreamCodec<ByteBuf, AwakeningActionPayload> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC, AwakeningActionPayload::pos,
+            ByteBufCodecs.VAR_INT, AwakeningActionPayload::actionType,
+            AwakeningActionPayload::new
+    );
+    @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+
+    public static void handle(AwakeningActionPayload msg, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            if (player.distanceToSqr(msg.pos.getX() + 0.5, msg.pos.getY() + 0.5, msg.pos.getZ() + 0.5) > 64.0) return;
+            ServerLevel level = player.serverLevel();
+            if (!(level.getBlockEntity(msg.pos) instanceof AwakeningAltarBlockEntity altar)) return;
+            ItemStack grimoire = altar.getGrimoire();
+            if (grimoire.isEmpty() || !(grimoire.getItem() instanceof GrimoireItem)) return;
+
+            GrimoireData data = GrimoireItem.getData(grimoire);
+            MagicSchool school = data.getSchool();
+            double cx = msg.pos.getX() + 0.5, cy = msg.pos.getY() + 1.25, cz = msg.pos.getZ() + 0.5;
+
+            if (msg.actionType == ACTION_AWAKEN) {
+                if (!school.canBeAwakened()) {
+                    player.displayClientMessage(Component.literal("✦ Для этой школы ритуал Пробуждения пока не открыт!").withStyle(ChatFormatting.YELLOW), true);
+                    return;
+                }
+                MagicSchool awakened = school.getAwakenedForm();
+                Item reqRelic = AwakeningAltarBlockEntity.getRequiredRelicFor(school);
+                ItemStack relicStack = altar.getRelic();
+
+                if (!player.isCreative()) {
+                    if (reqRelic != null && (relicStack.isEmpty() || !relicStack.is(reqRelic))) {
+                        player.displayClientMessage(Component.literal("✦ Требуется реликвия: " + reqRelic.getDescription().getString() + "!").withStyle(ChatFormatting.RED), true);
+                        return;
+                    }
+                    if (player.experienceLevel < AwakeningAltarBlockEntity.AWAKEN_XP_COST) {
+                        player.displayClientMessage(Component.literal("✦ Недостаточно опыта! Нужно " + AwakeningAltarBlockEntity.AWAKEN_XP_COST + " ур. XP!").withStyle(ChatFormatting.RED), true);
+                        return;
+                    }
+                    player.giveExperienceLevels(-AwakeningAltarBlockEntity.AWAKEN_XP_COST);
+                    if (!relicStack.isEmpty()) relicStack.shrink(1);
+                } else if (!relicStack.isEmpty() && reqRelic != null && relicStack.is(reqRelic)) {
+                    relicStack.shrink(1);
+                }
+
+                List<Spell> newSpells = Spell.bySchool(awakened);
+                Spell starter = newSpells.isEmpty() ? null : newSpells.get(0);
+                GrimoireData updated = data.awakenToTranscendent(awakened, 2, starter);
+                GrimoireItem.setData(grimoire, updated);
+                WizardProgressionManager.setBoundSchool(player, awakened);
+                WizardProgressionManager.grantXp(player, 120, false);
+                altar.syncToClient();
+
+                level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.90f, 1.45f);
+                level.playSound(null, msg.pos, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.BLOCKS, 1.35f, 1.15f);
+                level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 1.00f, 1.20f);
+                level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.10f, 1.25f);
+
+                PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_AWAKENING_RITUAL, cx, cy, cz, 0, 70, 0, 2.2f));
+
+                player.sendSystemMessage(Component.literal("☀ ПРОБУЖДЕНИЕ СВЕРШИЛОСЬ! ").withStyle(ChatFormatting.GOLD)
+                        .append(Component.literal("Гримуар возвысился до «" + awakened.getDisplayName() + "»!").withStyle(ChatFormatting.YELLOW))
+                        .append(Component.literal(" Все очки возвращены (+2 бонусных очка, открыт «Град Облачных Ударов»!).").withStyle(ChatFormatting.AQUA)));
+            } else if (msg.actionType == ACTION_REVERT) {
+                if (!school.isAwakenedForm()) return;
+                MagicSchool base = school.getBaseSchool();
+                GrimoireItem.setData(grimoire, data.revertFromAwakened(base));
+                WizardProgressionManager.setBoundSchool(player, base);
+                altar.syncToClient();
+                level.playSound(null, msg.pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.2f, 0.95f);
+                player.displayClientMessage(Component.literal("↺ Школа возвращена к базовой («" + base.getDisplayName() + "»). Все очки сохранены!").withStyle(ChatFormatting.AQUA), true);
+            }
+        });
+    }
+}

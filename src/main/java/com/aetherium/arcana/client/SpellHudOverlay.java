@@ -56,7 +56,7 @@ public class SpellHudOverlay {
         boolean isCloud = school == MagicSchool.CLOUD;
         boolean isEarth = school == MagicSchool.EARTH;
         boolean isVoid = school == MagicSchool.VOID;
-        boolean isStars = school == MagicSchool.STARS;
+        boolean isStars = school == MagicSchool.STARS || school == MagicSchool.CLOUD_AWAKENED;
         boolean isRunes = school == MagicSchool.RUNES;
         boolean isGolem = school == MagicSchool.GOLEM;
         boolean isLight = school == MagicSchool.LIGHTNING;

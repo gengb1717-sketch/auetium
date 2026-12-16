@@ -33,6 +33,9 @@ public class ModItems {
     public static final DeferredItem<BlockItem> ARCANE_ALTAR = ITEMS.register("arcane_altar",
             () -> new BlockItem(ModBlocks.ARCANE_ALTAR.get(), new Item.Properties().rarity(Rarity.RARE)));
 
+    public static final DeferredItem<BlockItem> AWAKENING_ALTAR = ITEMS.register("awakening_altar",
+            () -> new BlockItem(ModBlocks.AWAKENING_ALTAR.get(), new Item.Properties().rarity(Rarity.EPIC)));
+
     public static final DeferredItem<BlockItem> ARCANE_FORGE = ITEMS.register("arcane_forge",
             () -> new BlockItem(ModBlocks.ARCANE_FORGE.get(), new Item.Properties().rarity(Rarity.EPIC)));
 

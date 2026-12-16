@@ -30,5 +30,8 @@
   "item.aetherium.astral_mantle": "Astral Oracle Kimono",
   "item.aetherium.glacial_visor": "Crown of Eternal Winter",
   "item.aetherium.glacial_plate": "Mantle of Eternal Winter",
-  "item.aetherium.astral_compass": "Astral Compass"
+  "item.aetherium.astral_compass": "Astral Compass",
+  "block.aetherium.awakening_altar": "Awakening Altar",
+  "item.aetherium.awakening_altar": "Awakening Altar",
+  "block.aetherium.solid_cloud": "Solid Cloud"
 }

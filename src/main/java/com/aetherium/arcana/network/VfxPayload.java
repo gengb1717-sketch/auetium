@@ -276,6 +276,19 @@ public record VfxPayload(
     public static final int TYPE_SHADOW_BLINK_WISPS = 219;
     public static final int TYPE_SOUL_HARVEST_BOLT = 220;
 
+    // Awakened Cloud School & Awakening Altar VFX (v0.34.0)
+    public static final int TYPE_CAST_SIGIL_CLOUD_AWAKENED = 221;
+    public static final int TYPE_ALTAR_RITUAL_CLOUD_AWAKENED = 222;
+    public static final int TYPE_AWAKENING_RITUAL = 223;
+    public static final int TYPE_AWAKENED_CLOUD_FIST = 224;
+    public static final int TYPE_WALKABLE_CLOUD_ISLAND = 225;
+    public static final int TYPE_THUNDERHEAD_STORM = 226;
+    public static final int TYPE_MEGA_LIGHTNING_STRIKE = 227;
+    public static final int TYPE_LULLABY_MIST_BANK = 228;
+    public static final int TYPE_SOLAR_DEITY_BEAM = 229;
+    public static final int TYPE_CLOUD_GATE_FIST = 230;
+    public static final int TYPE_SOLAR_APOCALYPSE = 231;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

@@ -91,6 +91,28 @@ public record GrimoireData(
                 this.rerollCount, this.totalPointsInfused);
     }
 
+    public GrimoireData awakenToTranscendent(MagicSchool awakenedSchool, int bonusPoints, Spell starterSpell) {
+        int refunded = 0;
+        for (String id : this.unlockedSpells) {
+            Spell s = Spell.byId(id);
+            if (s != null) refunded += s.getCost();
+        }
+        List<String> nextUnlocked = starterSpell != null ? List.of(starterSpell.getId()) : List.of();
+        String nextSel = starterSpell != null ? starterSpell.getId() : "";
+        return new GrimoireData(awakenedSchool.getId(), this.points + refunded + bonusPoints,
+                nextUnlocked, nextSel, this.rerollCount, this.totalPointsInfused);
+    }
+
+    public GrimoireData revertFromAwakened(MagicSchool baseSchool) {
+        int refunded = 0;
+        for (String id : this.unlockedSpells) {
+            Spell s = Spell.byId(id);
+            if (s != null) refunded += s.getCost();
+        }
+        return new GrimoireData(baseSchool.getId(), this.points + refunded, List.of(), "",
+                this.rerollCount, this.totalPointsInfused);
+    }
+
     public GrimoireData purgeSchool() {
         return new GrimoireData("none", this.points, List.of(), "",
                 this.rerollCount + 1, this.totalPointsInfused);

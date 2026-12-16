@@ -35,12 +35,14 @@ public class ClientModEvents {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.ARCANE_ALTAR.get(), ArcaneAltarScreen::new);
         event.register(ModMenus.ARCANE_FORGE.get(), ArcaneForgeScreen::new);
+        event.register(ModMenus.AWAKENING_ALTAR.get(), AwakeningAltarScreen::new);
     }
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.ARCANE_ALTAR.get(), ArcaneAltarRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ARCANE_FORGE.get(), ArcaneForgeRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.AWAKENING_ALTAR.get(), AwakeningAltarRenderer::new);
         event.registerEntityRenderer(ModEntities.ARCANE_GOLEM.get(), ArcaneGolemRenderer::new);
         event.registerEntityRenderer(ModEntities.SHADOW_REAPER.get(), ShadowReaperRenderer::new);
         event.registerEntityRenderer(ModEntities.UNDEAD_SERVANT.get(), UndeadServantRenderer::new);
