@@ -14,11 +14,14 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 /**
- * Настоящая 3D-модель Армии Скелетов Школы Смерти (v0.30.0 — 128x128 UV + EyesLayer):
- * - У всех вариантов 100% видимый резной костяной череп с глубокими глазницами и сияющими глазами!
- * - Костяной Рыцарь: открытая рогатая корона, 3D-рёбра, 2-сегментный рваный плащ, обсидиановый меч.
- * - Пепельный Жрец: капюшон с настоящим сквозным проёмом (череп виден внутри!), парящая мантия, посох-фонарь.
- * - Костяной Страж: открытый рогатый шлем, кираса с костяными вставками, щит с черепом и боевая алебарда.
+ * 3D-модель Армии Скелетов Школы Смерти (v0.31.0 — 128x128 UV + EyesLayer):
+ * - Тела скелетов сохранены с резными черепами, 3D-рёбрами, сквозным капюшоном и 2-сегментным плащом.
+ * - ОРУЖИЕ ПОЛНОСТЬЮ ПЕРЕСОБРАНО В СКУЛЬПТУРНОЕ МНОГОДЕТАЛЬНОЕ 3D:
+ *   • Костяной Рыцарь: 10-детальный Рунный Двуручник (навершие-кристалл, кожаная рукоять,
+ *     изогнутая крылатая гарда с самоцветом и 3-ступенчатый сужающийся клинок с руническим долом!).
+ *   • Пепельный Жрец: 10-детальный Изогнутый Посох-Кадило с дугой-крюком и КАЧАЮЩИМСЯ решётчатым фонарём душ!
+ *   • Костяной Страж: 11-детальная Секира Палача (серповидное 3-сегментное лезвие, задний клевец,
+ *     копейное остриё сверху) + сужающийся готический щит с объёмным 3D-черепом!
  */
 public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
 
@@ -40,7 +43,8 @@ public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
     private final ModelPart rightArm;
     private final ModelPart leftArm;
     private final ModelPart knightSword;
-    private final ModelPart acolyteLantern;
+    private final ModelPart acolyteStaff;
+    private final ModelPart hangingCenser;
     private final ModelPart dreadHalberd;
     private final ModelPart dreadShield;
     private final ModelPart rightLeg;
@@ -62,7 +66,8 @@ public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
         this.rightArm = this.body.getChild("right_arm");
         this.leftArm = this.body.getChild("left_arm");
         this.knightSword = this.rightArm.getChild("knight_sword");
-        this.acolyteLantern = this.rightArm.getChild("acolyte_lantern");
+        this.acolyteStaff = this.rightArm.getChild("acolyte_staff");
+        this.hangingCenser = this.acolyteStaff.getChild("hanging_censer");
         this.dreadHalberd = this.rightArm.getChild("dread_halberd");
         this.dreadShield = this.leftArm.getChild("dread_shield");
         this.rightLeg = root.getChild("right_leg");
@@ -73,6 +78,7 @@ public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
 
+        // 1. ТОРС СКЕЛЕТА (резные 3D-рёбра, позвоночник, пояс, 2-сегментный рваный плащ)
         PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create()
                         .texOffs(0, 20).addBox(-3.0F, -11.0F, -2.0F, 6.0F, 11.0F, 4.0F, new CubeDeformation(0.0F))
                         .texOffs(22, 26).addBox(-4.0F, -2.2F, -2.5F, 8.0F, 4.0F, 5.0F, new CubeDeformation(0.05F))
@@ -107,6 +113,7 @@ public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
                         .texOffs(52, 38).addBox(-4.5F, 0.0F, -2.5F, 9.0F, 12.0F, 5.0F, new CubeDeformation(0.08F)),
                 PartPose.offsetAndRotation(0.0F, 0.4F, 0.0F, 0.14F, 0.0F, 0.0F));
 
+        // 2. ЧЕРЕП + ОТКРЫТЫЙ КАПЮШОН / БОЕВАЯ КОРОНА
         PartDefinition head = body.addOrReplaceChild("head", CubeListBuilder.create()
                         .texOffs(0, 0).addBox(-4.0F, -8.2F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.0F)),
                 PartPose.offset(0.0F, -11.4F, 0.0F));
@@ -128,28 +135,90 @@ public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
                         .texOffs(110, 12).mirror().addBox(-1.0F, -5.0F, -1.0F, 2.0F, 5.0F, 2.0F, new CubeDeformation(0.0F)),
                 PartPose.offsetAndRotation(-4.4F, -8.0F, -0.6F, -0.35F, -0.14F, -0.42F));
 
+        // 3. ПРАВАЯ РУКА + СКУЛЬПТУРНОЕ МНОГОДЕТАЛЬНОЕ 3D-ОРУЖИЕ!
         PartDefinition rArm = body.addOrReplaceChild("right_arm", CubeListBuilder.create()
                         .texOffs(54, 26).addBox(-4.0F, -2.2F, -3.0F, 6.0F, 4.0F, 6.0F, new CubeDeformation(0.14F))
                         .texOffs(0, 38).addBox(-2.2F, 0.6F, -1.5F, 3.0F, 12.0F, 3.0F, new CubeDeformation(0.0F))
                         .texOffs(14, 38).addBox(-2.7F, 6.6F, -2.0F, 4.0F, 6.0F, 4.0F, new CubeDeformation(0.08F)),
                 PartPose.offset(-5.0F, -9.6F, 0.0F));
 
-        rArm.addOrReplaceChild("knight_sword", CubeListBuilder.create()
-                        .texOffs(10, 58).addBox(-2.5F, -1.0F, -1.0F, 5.0F, 2.0F, 2.0F, new CubeDeformation(-0.1F))
-                        .texOffs(0, 58).addBox(-0.5F, -18.5F, -1.5F, 1.0F, 18.0F, 3.0F, new CubeDeformation(0.0F)),
+        // === ОРУЖИЕ 1: РУННЫЙ ДВУРУЧНИК ПРАХА (10-детальный сужающийся меч с крылатой гардой!) ===
+        PartDefinition sword = rArm.addOrReplaceChild("knight_sword", CubeListBuilder.create()
+                        // Кожаная рукоять + кристальное навершие-противовес!
+                        .texOffs(0, 58).addBox(-0.8F, -0.8F, -0.8F, 1.6F, 5.6F, 1.6F, new CubeDeformation(-0.1F))
+                        .texOffs(30, 68).addBox(-1.0F, 4.4F, -1.0F, 2.0F, 2.0F, 2.0F, new CubeDeformation(-0.15F))
+                        // Центральный узел гарды с сияющей руной
+                        .texOffs(10, 58).addBox(-1.4F, -2.8F, -1.4F, 2.8F, 2.8F, 2.8F, new CubeDeformation(-0.1F))
+                        // 3-ступенчатый сужающийся к острию клинок с широким долом и тонкой режущей кромкой!
+                        .texOffs(0, 68).addBox(-0.5F, -11.4F, -2.0F, 1.0F, 9.0F, 4.0F, new CubeDeformation(-0.12F))
+                        .texOffs(12, 68).addBox(-0.45F, -18.8F, -1.5F, 0.9F, 8.0F, 3.0F, new CubeDeformation(-0.12F))
+                        .texOffs(22, 68).addBox(-0.35F, -23.0F, -1.0F, 0.7F, 4.8F, 2.0F, new CubeDeformation(-0.12F)),
                 PartPose.offsetAndRotation(-0.8F, 11.4F, -1.5F, 1.38F, 0.0F, 0.0F));
 
-        rArm.addOrReplaceChild("acolyte_lantern", CubeListBuilder.create()
-                        .texOffs(10, 64).addBox(-0.8F, -13.5F, -0.8F, 1.6F, 21.5F, 1.6F, new CubeDeformation(0.0F))
-                        .texOffs(20, 64).addBox(-2.0F, -18.5F, -2.0F, 4.0F, 5.0F, 4.0F, new CubeDeformation(0.05F))
-                        .texOffs(20, 76).addBox(-1.0F, -17.4F, -1.0F, 2.0F, 3.0F, 2.0F, new CubeDeformation(-0.1F)),
+        // Изогнутые крылья-квиллоны гарды + бритвенное остриё-ромб на самом кончике меча!
+        sword.addOrReplaceChild("guard_front", CubeListBuilder.create()
+                        .texOffs(24, 58).addBox(-0.75F, -0.9F, -4.6F, 1.5F, 1.8F, 4.6F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(0.0F, -1.6F, -0.6F, 0.34F, 0.0F, 0.0F));
+        sword.addOrReplaceChild("guard_back", CubeListBuilder.create()
+                        .texOffs(24, 58).mirror().addBox(-0.75F, -0.9F, 0.0F, 1.5F, 1.8F, 4.6F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(0.0F, -1.6F, 0.6F, -0.34F, 0.0F, 0.0F));
+        sword.addOrReplaceChild("blade_needle", CubeListBuilder.create()
+                        .texOffs(22, 68).addBox(-0.3F, -1.2F, -1.2F, 0.6F, 2.4F, 2.4F, new CubeDeformation(-0.15F)),
+                PartPose.offsetAndRotation(0.0F, -22.8F, 0.0F, 0.7854F, 0.0F, 0.0F));
+
+        // === ОРУЖИЕ 2: ИЗОГНУТЫЙ ПОСОХ-КАДИЛО ПЕПЕЛЬНОГО ЖРЕЦА (с качающимся фонарём душ!) ===
+        PartDefinition staff = rArm.addOrReplaceChild("acolyte_staff", CubeListBuilder.create()
+                        .texOffs(0, 84).addBox(-0.75F, -14.0F, -0.75F, 1.5F, 21.5F, 1.5F, new CubeDeformation(-0.08F))
+                        .texOffs(30, 68).addBox(-1.0F, 7.2F, -1.0F, 2.0F, 2.0F, 2.0F, new CubeDeformation(-0.2F)),
                 PartPose.offsetAndRotation(-0.8F, 11.0F, -1.5F, 1.24F, 0.0F, 0.0F));
 
-        rArm.addOrReplaceChild("dread_halberd", CubeListBuilder.create()
-                        .texOffs(10, 64).addBox(-0.9F, -15.5F, -0.9F, 1.8F, 22.0F, 1.8F, new CubeDeformation(0.05F))
-                        .texOffs(62, 58).addBox(-0.5F, -17.8F, -6.2F, 1.0F, 9.0F, 7.0F, new CubeDeformation(0.05F)),
+        // Изогнутая 3-сегментная готическая дуга-крюк на вершине посоха!
+        PartDefinition crook1 = staff.addOrReplaceChild("crook_1", CubeListBuilder.create()
+                        .texOffs(70, 84).addBox(-0.85F, -4.6F, -0.85F, 1.7F, 4.8F, 1.7F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(0.0F, -13.6F, 0.0F, -0.45F, 0.0F, 0.0F));
+        PartDefinition crook2 = crook1.addOrReplaceChild("crook_2", CubeListBuilder.create()
+                        .texOffs(70, 84).addBox(-0.80F, -4.5F, -0.80F, 1.6F, 4.6F, 1.6F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(0.0F, -4.2F, 0.0F, -0.85F, 0.0F, 0.0F));
+        crook2.addOrReplaceChild("crook_3", CubeListBuilder.create()
+                        .texOffs(70, 84).addBox(-0.70F, -3.6F, -0.70F, 1.4F, 3.8F, 1.4F, new CubeDeformation(-0.15F)),
+                PartPose.offsetAndRotation(0.0F, -4.0F, 0.0F, -0.95F, 0.0F, 0.0F));
+
+        // Свободно качающийся на цепочке решётчатый готический фонарь душ с кристаллом внутри!
+        staff.addOrReplaceChild("hanging_censer", CubeListBuilder.create()
+                        .texOffs(80, 84).addBox(-2.0F, 0.8F, -2.0F, 4.0F, 2.2F, 4.0F, new CubeDeformation(-0.1F))
+                        .texOffs(80, 94).addBox(-1.8F, 2.8F, -1.8F, 3.6F, 4.8F, 3.6F, new CubeDeformation(0.0F))
+                        .texOffs(98, 94).addBox(-1.0F, 3.7F, -1.0F, 2.0F, 3.0F, 2.0F, new CubeDeformation(-0.1F))
+                        .texOffs(80, 84).addBox(-1.3F, 7.4F, -1.3F, 2.6F, 1.6F, 2.6F, new CubeDeformation(-0.15F)),
+                PartPose.offsetAndRotation(0.0F, -16.2F, -5.2F, -1.24F, 0.0F, 0.0F));
+
+        // === ОРУЖИЕ 3: СЕКИРА ПАЛАЧА КОСТЯНОГО СТРАЖА (11-детальная алебарда с серповидным лезвием и клевцом!) ===
+        PartDefinition halberd = rArm.addOrReplaceChild("dread_halberd", CubeListBuilder.create()
+                        .texOffs(0, 84).addBox(-0.85F, -16.5F, -0.85F, 1.7F, 24.0F, 1.7F, new CubeDeformation(0.0F))
+                        // Центральный кованый узел с сияющим глазом
+                        .texOffs(10, 58).addBox(-1.5F, -17.5F, -1.5F, 3.0F, 3.6F, 3.0F, new CubeDeformation(0.0F))
+                        // Верхний ступенчатый копейный наконечник алебарды!
+                        .texOffs(12, 68).addBox(-0.45F, -23.0F, -1.4F, 0.9F, 5.8F, 2.8F, new CubeDeformation(-0.12F))
+                        .texOffs(22, 68).addBox(-0.35F, -26.5F, -0.95F, 0.7F, 4.0F, 1.9F, new CubeDeformation(-0.12F))
+                        // Нижний шип на торце древка
+                        .texOffs(22, 68).addBox(-0.4F, 7.2F, -0.9F, 0.8F, 3.2F, 1.8F, new CubeDeformation(-0.15F)),
                 PartPose.offsetAndRotation(-0.8F, 11.5F, -1.5F, 1.40F, 0.0F, 0.0F));
 
+        // 3-сегментное изогнутое СЕРПОВИДНОЕ ЛЕЗВИЕ СЕКИРЫ (верхний рог + широкое пузо + нижняя борода!)
+        halberd.addOrReplaceChild("axe_mid", CubeListBuilder.create()
+                        .texOffs(26, 84).addBox(-0.5F, -3.0F, -6.4F, 1.0F, 6.0F, 6.0F, new CubeDeformation(-0.12F)),
+                PartPose.offset(0.0F, -15.6F, -0.6F));
+        halberd.addOrReplaceChild("axe_horn_up", CubeListBuilder.create()
+                        .texOffs(10, 84).addBox(-0.45F, -3.6F, -6.4F, 0.9F, 3.8F, 5.8F, new CubeDeformation(-0.14F)),
+                PartPose.offsetAndRotation(0.0F, -17.4F, -0.4F, 0.42F, 0.0F, 0.0F));
+        halberd.addOrReplaceChild("axe_beard_low", CubeListBuilder.create()
+                        .texOffs(42, 84).addBox(-0.45F, 0.0F, -5.6F, 0.9F, 3.8F, 5.2F, new CubeDeformation(-0.14F)),
+                PartPose.offsetAndRotation(0.0F, -13.4F, -0.5F, -0.46F, 0.0F, 0.0F));
+        // Задний изогнутый бронебойный клевец!
+        halberd.addOrReplaceChild("war_pick_rear", CubeListBuilder.create()
+                        .texOffs(56, 84).addBox(-0.5F, -1.0F, 0.4F, 1.0F, 2.0F, 5.2F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(0.0F, -16.0F, 0.8F, -0.28F, 0.0F, 0.0F));
+
+        // 4. ЛЕВАЯ РУКА + СКУЛЬПТУРНЫЙ ГОТИЧЕСКИЙ КАПЛЕВИДНЫЙ ЩИТ С 3D-ЧЕРЕПОМ!
         PartDefinition lArm = body.addOrReplaceChild("left_arm", CubeListBuilder.create()
                         .texOffs(54, 26).mirror().addBox(-2.0F, -2.2F, -3.0F, 6.0F, 4.0F, 6.0F, new CubeDeformation(0.14F))
                         .texOffs(0, 38).mirror().addBox(-0.8F, 0.6F, -1.5F, 3.0F, 12.0F, 3.0F, new CubeDeformation(0.0F))
@@ -157,9 +226,14 @@ public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
                 PartPose.offset(5.0F, -9.6F, 0.0F));
 
         lArm.addOrReplaceChild("dread_shield", CubeListBuilder.create()
-                        .texOffs(38, 58).addBox(2.2F, 1.0F, -4.5F, 2.0F, 16.0F, 9.0F, new CubeDeformation(0.10F)),
+                        // Сужающийся 3-ярусный каплевидный рыцарский щит + объёмный 3D-череп в центре!
+                        .texOffs(40, 58).addBox(2.2F, -0.5F, -4.5F, 2.0F, 10.0F, 9.0F, new CubeDeformation(0.08F))
+                        .texOffs(64, 58).addBox(2.3F, 9.2F, -3.5F, 1.8F, 6.0F, 7.0F, new CubeDeformation(0.06F))
+                        .texOffs(84, 58).addBox(2.4F, 14.8F, -2.0F, 1.6F, 3.6F, 4.0F, new CubeDeformation(0.04F))
+                        .texOffs(98, 58).addBox(3.4F, 3.0F, -2.5F, 1.5F, 5.0F, 5.0F, new CubeDeformation(-0.10F)),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.0F));
 
+        // 5. КОСТЯНЫЕ НОГИ В ЛАТНЫХ ПОНОЖАХ
         root.addOrReplaceChild("right_leg", CubeListBuilder.create()
                         .texOffs(0, 38).addBox(-1.5F, 0.0F, -1.5F, 3.0F, 12.0F, 3.0F, new CubeDeformation(0.0F))
                         .texOffs(14, 38).addBox(-2.0F, 6.0F, -2.0F, 4.0F, 6.0F, 4.0F, new CubeDeformation(0.08F)),
@@ -189,7 +263,7 @@ public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
         this.dreadPlate.visible = isDread;
         this.ribCage.visible = !isDread;
         this.knightSword.visible = (v == UndeadServantEntity.VARIANT_KNIGHT);
-        this.acolyteLantern.visible = isAcolyte;
+        this.acolyteStaff.visible = isAcolyte;
         this.dreadHalberd.visible = isDread;
         this.dreadShield.visible = isDread;
 
@@ -217,6 +291,10 @@ public class UndeadServantModel extends HierarchicalModel<UndeadServantEntity> {
         this.cloakUpper.xRot = 0.16F + walk * 0.42F + Mth.sin(ageInTicks * 0.16F) * 0.06F;
         this.cloakLower.xRot = 0.10F + walk * 0.24F + Mth.sin(ageInTicks * 0.22F - 0.9F) * 0.09F;
         this.wraithRobe.xRot = 0.14F + walk * 0.22F + Mth.sin(ageInTicks * 0.18F) * 0.07F;
+
+        // Маятниковое качание подвесного фонаря-кадила у Пепельного Жреца!
+        this.hangingCenser.xRot = -1.24F + Mth.sin(ageInTicks * 0.22F) * (0.14F + walk * 0.22F);
+        this.hangingCenser.zRot = Mth.cos(ageInTicks * 0.18F) * (0.12F + walk * 0.18F);
 
         int atk = entity.getAttackTick();
         if (atk > 0) {

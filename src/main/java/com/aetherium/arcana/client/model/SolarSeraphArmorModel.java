@@ -14,12 +14,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 
-/**
- * 3D-модель 2-частного комплекта «Солнечный Серафим» (Венец + Мантия с Крыльями, 128x128 UV):
- * - Венец: золотая диадема с лазурным солнцем и ЦЕЛЬНЫЙ сомкнутый 8-гранный золотой Нимб за головой!
- * - Мантия: бело-золотое одеяние с высоким воротником, золотыми наплечниками, широкими рукавами,
- *   распашными полами, шёлковым плащом и парой изящных анимированных 3D-Крыльев Света!
- */
 public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel<T> {
 
     public static final ModelLayerLocation LAYER_LOCATION =
@@ -32,8 +26,9 @@ public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel
     private final ModelPart capeLower;
     private final ModelPart skirtLeft;
     private final ModelPart skirtRight;
-    private final ModelPart charmLeft;
-    private final ModelPart charmRight;
+    private final ModelPart hipScroll;
+    private final ModelPart tasselL;
+    private final ModelPart tasselR;
 
     public SolarSeraphArmorModel(ModelPart root) {
         super(root);
@@ -44,8 +39,9 @@ public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel
         this.capeLower = this.capeUpper.getChild("cape_lower");
         this.skirtLeft = this.body.getChild("skirt_left");
         this.skirtRight = this.body.getChild("skirt_right");
-        this.charmLeft = this.body.getChild("charm_left");
-        this.charmRight = this.body.getChild("charm_right");
+        this.hipScroll = this.body.getChild("hip_scroll");
+        this.tasselL = this.leftArm.getChild("tassel_l");
+        this.tasselR = this.rightArm.getChild("tassel_r");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -55,112 +51,136 @@ public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel
         root.addOrReplaceChild("right_leg", CubeListBuilder.create(), PartPose.offset(-1.9F, 12.0F, 0.0F));
         root.addOrReplaceChild("left_leg", CubeListBuilder.create(), PartPose.offset(1.9F, 12.0F, 0.0F));
 
-        // 1. ВЕНЕЦ СОЛНЕЧНОГО СЕРАФИМА + ЦЕЛЬНЫЙ 8-ГРАННЫЙ ЗОЛОТОЙ НИМБ!
+        // 1. ВЕНЕЦ СЕРАФИМА: золотая диадема + 2-пёрышковые височные крылья + ТОНКИЙ 12-СЕГМЕНТНЫЙ НИМБ!
         PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create()
-                        .texOffs(60, 39).addBox(-4.5F, -8.1F, -4.5F, 9.0F, 2.0F, 9.0F, new CubeDeformation(0.22F))
-                        .texOffs(96, 14).addBox(-1.5F, -9.2F, -5.2F, 3.0F, 3.0F, 1.0F, new CubeDeformation(-0.15F)),
+                        .texOffs(0, 0).addBox(-4.5F, -8.2F, -4.5F, 9.0F, 2.0F, 9.0F, new CubeDeformation(0.22F))
+                        .texOffs(8, 13).addBox(-2.0F, -9.2F, -5.15F, 4.0F, 3.0F, 1.0F, new CubeDeformation(-0.10F))
+                        .texOffs(0, 13).addBox(-1.0F, -8.7F, -5.55F, 2.0F, 2.0F, 1.0F, new CubeDeformation(-0.12F)),
                 PartPose.ZERO);
 
-        // Цельный замкнутый 8-гранный золотой нимб за головой (все 8 сегментов идеально стыкуются в кольцо!)
+        // Височные золотые крылышки (по 2 пёрышка с каждой стороны!)
+        head.addOrReplaceChild("twing_l1", CubeListBuilder.create()
+                        .texOffs(72, 56).addBox(0.0F, -2.0F, 0.0F, 0.8F, 2.0F, 4.4F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(4.55F, -6.8F, -1.2F, 0.34F, 0.34F, 0.0F));
+        head.addOrReplaceChild("twing_l2", CubeListBuilder.create()
+                        .texOffs(72, 56).addBox(0.0F, -1.5F, 0.0F, 0.8F, 1.6F, 3.4F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(4.55F, -5.6F, -0.4F, 0.05F, 0.28F, 0.0F));
+        head.addOrReplaceChild("twing_r1", CubeListBuilder.create()
+                        .texOffs(72, 56).mirror().addBox(-0.8F, -2.0F, 0.0F, 0.8F, 2.0F, 4.4F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(-4.55F, -6.8F, -1.2F, 0.34F, -0.34F, 0.0F));
+        head.addOrReplaceChild("twing_r2", CubeListBuilder.create()
+                        .texOffs(72, 56).mirror().addBox(-0.8F, -1.5F, 0.0F, 0.8F, 1.6F, 3.4F, new CubeDeformation(-0.12F)),
+                PartPose.offsetAndRotation(-4.55F, -5.6F, -0.4F, 0.05F, -0.28F, 0.0F));
+
+        // Изящный тонкий 12-сегментный сомкнутый Золотой Нимб с чередующимися длинными/короткими лучами!
         PartDefinition halo = head.addOrReplaceChild("halo_ring", CubeListBuilder.create(),
-                PartPose.offsetAndRotation(0.0F, -6.4F, 5.4F, 0.14F, 0.0F, 0.0F));
-        float r = 6.2F;
-        for (int i = 0; i < 8; i++) {
-            float ang = i * ((float) Math.PI / 4.0F);
-            float sx = Mth.sin(ang) * r;
-            float sy = -Mth.cos(ang) * r;
-            halo.addOrReplaceChild("halo_s" + i, CubeListBuilder.create()
-                            .texOffs(72, 20).addBox(-2.8F, -0.65F, -0.5F, 5.6F, 1.3F, 1.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.0F, -6.6F, 5.2F, 0.14F, 0.0F, 0.0F));
+        float hr = 6.2F;
+        for (int i = 0; i < 12; i++) {
+            float ang = i * ((float) Math.PI / 6.0F);
+            float sx = Mth.sin(ang) * hr;
+            float sy = -Mth.cos(ang) * hr;
+            halo.addOrReplaceChild("hs" + i, CubeListBuilder.create()
+                            .texOffs(78, 21).addBox(-1.8F, -0.42F, -0.35F, 3.6F, 0.84F, 0.7F, new CubeDeformation(0.0F)),
                     PartPose.offsetAndRotation(sx, sy, 0.0F, 0.0F, 0.0F, ang));
             if (i % 2 == 0) {
-                halo.addOrReplaceChild("halo_ray" + i, CubeListBuilder.create()
-                                .texOffs(106, 14).addBox(-0.65F, -3.2F, -0.4F, 1.3F, 2.8F, 0.8F, new CubeDeformation(-0.1F)),
-                        PartPose.offsetAndRotation(sx * 1.08F, sy * 1.08F, 0.0F, 0.0F, 0.0F, ang));
+                float rayLen = (i % 4 == 0) ? 2.8F : 1.7F;
+                halo.addOrReplaceChild("hray" + i, CubeListBuilder.create()
+                                .texOffs(20, 13).addBox(-0.42F, -rayLen, -0.3F, 0.84F, rayLen, 0.6F, new CubeDeformation(-0.08F)),
+                        PartPose.offsetAndRotation(sx * 1.05F, sy * 1.05F, 0.0F, 0.0F, 0.0F, ang));
             }
         }
 
-        // 2. МАНТИЯ СЕРАФИМА + ШЁЛКОВЫЙ ПЛАЩ + 3D-КРЫЛЬЯ СВЕТА!
+        // 2. МАНТИЯ СЕРАФИМА + ЗОЛОТЫЕ ФЛАКОНЫ СВЕТА + СВИТОК + СКУЛЬПТУРНЫЕ 10-ПЕРЬЕВЫЕ КРЫЛЬЯ!
         PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create()
-                        .texOffs(0, 20).addBox(-4.5F, -0.2F, -2.5F, 9.0F, 12.0F, 5.0F, new CubeDeformation(0.26F))
-                        .texOffs(86, 20).addBox(-1.5F, 1.4F, -3.15F, 3.0F, 3.0F, 1.0F, new CubeDeformation(0.02F))
-                        .texOffs(72, 20).addBox(-2.0F, 9.0F, -3.15F, 4.0F, 2.6F, 1.4F, new CubeDeformation(-0.08F)),
+                        .texOffs(0, 21).addBox(-4.5F, -0.2F, -2.5F, 9.0F, 12.0F, 5.0F, new CubeDeformation(0.25F))
+                        .texOffs(68, 21).addBox(-1.6F, 1.4F, -3.15F, 3.2F, 3.2F, 1.0F, new CubeDeformation(0.02F))
+                        .texOffs(0, 13).addBox(-1.0F, 2.0F, -3.55F, 2.0F, 2.0F, 1.0F, new CubeDeformation(-0.20F))
+                        .texOffs(78, 21).addBox(-1.5F, 9.2F, -3.18F, 3.0F, 2.0F, 1.0F, new CubeDeformation(0.06F))
+                        .texOffs(88, 21).addBox(-3.5F, 10.2F, -3.05F, 1.0F, 3.0F, 1.0F, new CubeDeformation(0.10F))
+                        .texOffs(94, 21).addBox(-2.1F, 10.5F, -3.05F, 1.0F, 3.0F, 1.0F, new CubeDeformation(0.08F)),
                 PartPose.ZERO);
 
-        body.addOrReplaceChild("charm_left", CubeListBuilder.create()
-                        .texOffs(112, 52).addBox(-0.8F, 0.0F, -0.8F, 1.6F, 3.0F, 1.6F, new CubeDeformation(-0.08F)),
-                PartPose.offset(3.2F, 10.6F, -2.75F));
-        body.addOrReplaceChild("charm_right", CubeListBuilder.create()
-                        .texOffs(112, 52).addBox(-0.8F, 0.0F, -0.8F, 1.6F, 3.0F, 1.6F, new CubeDeformation(-0.08F)),
-                PartPose.offset(-3.2F, 10.6F, -2.75F));
+        body.addOrReplaceChild("hip_scroll", CubeListBuilder.create()
+                        .texOffs(100, 21).addBox(-1.4F, 0.0F, -0.9F, 2.8F, 3.8F, 1.8F, new CubeDeformation(-0.08F)),
+                PartPose.offsetAndRotation(3.3F, 10.2F, -2.5F, 0.08F, -0.20F, -0.10F));
 
         body.addOrReplaceChild("collar_back", CubeListBuilder.create()
-                        .texOffs(30, 20).addBox(-5.0F, -3.8F, 0.0F, 10.0F, 3.8F, 1.4F, new CubeDeformation(0.05F)),
-                PartPose.offsetAndRotation(0.0F, 0.5F, 2.3F, -0.26F, 0.0F, 0.0F));
+                        .texOffs(30, 21).addBox(-5.0F, -4.0F, 0.0F, 10.0F, 4.0F, 1.0F, new CubeDeformation(0.05F)),
+                PartPose.offsetAndRotation(0.0F, 0.5F, 2.35F, -0.26F, 0.0F, 0.0F));
         body.addOrReplaceChild("collar_left", CubeListBuilder.create()
-                        .texOffs(56, 20).addBox(-0.6F, -3.8F, -2.5F, 1.4F, 3.8F, 5.0F, new CubeDeformation(0.04F)),
-                PartPose.offsetAndRotation(4.6F, 0.5F, 0.3F, -0.10F, 0.22F, 0.28F));
+                        .texOffs(54, 21).addBox(-0.5F, -4.0F, -2.5F, 1.0F, 4.0F, 5.0F, new CubeDeformation(0.04F)),
+                PartPose.offsetAndRotation(4.65F, 0.5F, 0.35F, -0.10F, 0.22F, 0.28F));
         body.addOrReplaceChild("collar_right", CubeListBuilder.create()
-                        .texOffs(56, 20).mirror().addBox(-0.8F, -3.8F, -2.5F, 1.4F, 3.8F, 5.0F, new CubeDeformation(0.04F)),
-                PartPose.offsetAndRotation(-4.6F, 0.5F, 0.3F, -0.10F, -0.22F, -0.28F));
+                        .texOffs(54, 21).mirror().addBox(-0.5F, -4.0F, -2.5F, 1.0F, 4.0F, 5.0F, new CubeDeformation(0.04F)),
+                PartPose.offsetAndRotation(-4.65F, 0.5F, 0.35F, -0.10F, -0.22F, -0.28F));
 
         body.addOrReplaceChild("skirt_left", CubeListBuilder.create()
-                        .texOffs(96, 22).addBox(-0.3F, 0.0F, -2.5F, 5.0F, 9.0F, 5.0F, new CubeDeformation(0.16F)),
+                        .texOffs(0, 40).addBox(-0.3F, 0.0F, -2.5F, 5.0F, 9.0F, 5.0F, new CubeDeformation(0.16F)),
                 PartPose.offsetAndRotation(0.35F, 11.4F, 0.0F, 0.05F, 0.0F, -0.08F));
         body.addOrReplaceChild("skirt_right", CubeListBuilder.create()
-                        .texOffs(96, 22).mirror().addBox(-4.7F, 0.0F, -2.5F, 5.0F, 9.0F, 5.0F, new CubeDeformation(0.16F)),
+                        .texOffs(0, 40).mirror().addBox(-4.7F, 0.0F, -2.5F, 5.0F, 9.0F, 5.0F, new CubeDeformation(0.16F)),
                 PartPose.offsetAndRotation(-0.35F, 11.4F, 0.0F, 0.05F, 0.0F, 0.08F));
 
-        // Плавные 2-сегментные шёлковые полы плаща + пара изящных крыльев поверх них!
         PartDefinition capeUpper = body.addOrReplaceChild("cape_upper", CubeListBuilder.create()
-                        .texOffs(0, 39).addBox(-5.5F, 0.0F, 0.0F, 11.0F, 9.0F, 1.0F, new CubeDeformation(0.04F)),
+                        .texOffs(22, 40).addBox(-5.8F, 0.0F, 0.0F, 11.6F, 9.0F, 1.0F, new CubeDeformation(0.05F)),
                 PartPose.offsetAndRotation(0.0F, 0.25F, 2.55F, 0.14F, 0.0F, 0.0F));
         capeUpper.addOrReplaceChild("cape_lower", CubeListBuilder.create()
-                        .texOffs(28, 39).addBox(-6.5F, 0.0F, 0.0F, 13.0F, 9.0F, 1.0F, new CubeDeformation(0.04F)),
+                        .texOffs(50, 40).addBox(-6.8F, 0.0F, 0.0F, 13.6F, 9.0F, 1.0F, new CubeDeformation(0.05F)),
                 PartPose.offsetAndRotation(0.0F, 8.85F, 0.0F, 0.10F, 0.0F, 0.0F));
 
-        // Изящные слоистые перьевые Крылья Света (веер из 3 постепенно сужающихся перьев с каждой стороны!)
+        // СКУЛЬПТУРНЫЕ 5-ПЕРЬЕВЫЕ КРЫЛЬЯ СВЕТА (золотая дуга-основа + 5 веерных сужающихся перьев на каждом крыле!)
         PartDefinition wL = body.addOrReplaceChild("wing_left", CubeListBuilder.create()
-                        .texOffs(48, 52).addBox(0.0F, -4.5F, 0.0F, 1.0F, 5.0F, 11.0F, new CubeDeformation(-0.08F)),
-                PartPose.offsetAndRotation(2.2F, 2.2F, 3.0F, 0.28F, 0.56F, 0.16F));
-        wL.addOrReplaceChild("wL_2", CubeListBuilder.create()
-                        .texOffs(74, 52).addBox(0.15F, -1.0F, 0.8F, 1.0F, 4.0F, 8.5F, new CubeDeformation(-0.10F)),
-                PartPose.offsetAndRotation(0.0F, 1.0F, 0.5F, -0.22F, 0.08F, 0.0F));
-        wL.addOrReplaceChild("wL_3", CubeListBuilder.create()
-                        .texOffs(74, 52).addBox(0.25F, 1.0F, 1.0F, 1.0F, 3.0F, 6.2F, new CubeDeformation(-0.12F)),
-                PartPose.offsetAndRotation(0.0F, 2.4F, 1.0F, -0.58F, 0.14F, 0.0F));
+                        .texOffs(78, 21).addBox(-0.3F, -1.2F, 0.0F, 0.9F, 1.8F, 4.2F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(2.0F, 2.4F, 3.0F, 0.14F, 0.54F, 0.12F));
+        float[] fPitch = {0.42F, 0.18F, -0.08F, -0.34F, -0.60F};
+        float[] fLen   = {10.5F, 9.6F, 8.4F, 6.8F, 5.2F};
+        float[] fYOff  = {-1.6F, -0.2F, 1.1F, 2.3F, 3.4F};
+        for (int i = 0; i < 5; i++) {
+            boolean primary = i < 3;
+            wL.addOrReplaceChild("wl_f" + i, CubeListBuilder.create()
+                            .texOffs(primary ? 48 : 72, 56).addBox(0.0F, -1.2F, 0.0F, 0.85F, 2.4F, fLen[i], new CubeDeformation(-0.10F)),
+                    PartPose.offsetAndRotation(0.12F * i, fYOff[i], 0.8F + i * 0.35F, fPitch[i], 0.04F * i, 0.0F));
+        }
 
         PartDefinition wR = body.addOrReplaceChild("wing_right", CubeListBuilder.create()
-                        .texOffs(48, 52).mirror().addBox(-1.0F, -4.5F, 0.0F, 1.0F, 5.0F, 11.0F, new CubeDeformation(-0.08F)),
-                PartPose.offsetAndRotation(-2.2F, 2.2F, 3.0F, 0.28F, -0.56F, -0.16F));
-        wR.addOrReplaceChild("wR_2", CubeListBuilder.create()
-                        .texOffs(74, 52).mirror().addBox(-1.15F, -1.0F, 0.8F, 1.0F, 4.0F, 8.5F, new CubeDeformation(-0.10F)),
-                PartPose.offsetAndRotation(0.0F, 1.0F, 0.5F, -0.22F, -0.08F, 0.0F));
-        wR.addOrReplaceChild("wR_3", CubeListBuilder.create()
-                        .texOffs(74, 52).mirror().addBox(-1.25F, 1.0F, 1.0F, 1.0F, 3.0F, 6.2F, new CubeDeformation(-0.12F)),
-                PartPose.offsetAndRotation(0.0F, 2.4F, 1.0F, -0.58F, -0.14F, 0.0F));
+                        .texOffs(78, 21).mirror().addBox(-0.6F, -1.2F, 0.0F, 0.9F, 1.8F, 4.2F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(-2.0F, 2.4F, 3.0F, 0.14F, -0.54F, -0.12F));
+        for (int i = 0; i < 5; i++) {
+            boolean primary = i < 3;
+            wR.addOrReplaceChild("wr_f" + i, CubeListBuilder.create()
+                            .texOffs(primary ? 48 : 72, 56).mirror().addBox(-0.85F, -1.2F, 0.0F, 0.85F, 2.4F, fLen[i], new CubeDeformation(-0.10F)),
+                    PartPose.offsetAndRotation(-0.12F * i, fYOff[i], 0.8F + i * 0.35F, fPitch[i], -0.04F * i, 0.0F));
+        }
 
-        // 3. ЗОЛОТЫЕ НАПЛЕЧНИКИ И ШИРОКИЕ БЕЛЫЕ РУКАВА
+        // 3. ЗОЛОТЫЕ НАПЛЕЧНИКИ С КАЧАЮЩИМИСЯ КИСТЯМИ И РУКАВА
         PartDefinition rArm = root.addOrReplaceChild("right_arm", CubeListBuilder.create()
-                        .texOffs(0, 52).addBox(-3.5F, -1.8F, -2.5F, 5.0F, 8.0F, 5.0F, new CubeDeformation(0.18F))
-                        .texOffs(22, 52).addBox(-4.0F, 6.0F, -3.0F, 6.0F, 3.0F, 6.0F, new CubeDeformation(0.05F)),
+                        .texOffs(0, 56).addBox(-3.5F, -1.8F, -2.5F, 5.0F, 8.0F, 5.0F, new CubeDeformation(0.18F))
+                        .texOffs(22, 56).addBox(-4.0F, 6.0F, -3.0F, 6.0F, 3.0F, 6.0F, new CubeDeformation(0.05F)),
                 PartPose.offset(-5.0F, 2.0F, 0.0F));
         rArm.addOrReplaceChild("p_r_top", CubeListBuilder.create()
-                        .texOffs(60, 39).addBox(-3.8F, -2.8F, -3.0F, 6.0F, 3.0F, 6.0F, new CubeDeformation(0.15F)),
+                        .texOffs(82, 40).addBox(-3.8F, -2.8F, -3.0F, 6.0F, 3.0F, 6.0F, new CubeDeformation(0.15F)),
                 PartPose.offsetAndRotation(-0.3F, -0.3F, 0.0F, 0.0F, 0.0F, -0.14F));
         rArm.addOrReplaceChild("p_r_sub", CubeListBuilder.create()
-                        .texOffs(86, 39).addBox(-3.6F, 0.0F, -2.5F, 5.0F, 2.0F, 5.0F, new CubeDeformation(0.28F)),
+                        .texOffs(108, 40).addBox(-3.6F, 0.0F, -2.5F, 5.0F, 2.0F, 5.0F, new CubeDeformation(0.28F)),
                 PartPose.offsetAndRotation(-0.3F, 0.3F, 0.0F, 0.0F, 0.0F, -0.08F));
+        rArm.addOrReplaceChild("tassel_r", CubeListBuilder.create()
+                        .texOffs(30, 13).addBox(-0.6F, 0.0F, -0.4F, 1.2F, 3.4F, 0.8F, new CubeDeformation(-0.15F)),
+                PartPose.offset(-3.8F, 1.6F, 0.0F));
 
         PartDefinition lArm = root.addOrReplaceChild("left_arm", CubeListBuilder.create()
-                        .texOffs(0, 52).mirror().addBox(-1.5F, -1.8F, -2.5F, 5.0F, 8.0F, 5.0F, new CubeDeformation(0.18F))
-                        .texOffs(22, 52).mirror().addBox(-2.0F, 6.0F, -3.0F, 6.0F, 3.0F, 6.0F, new CubeDeformation(0.05F)),
+                        .texOffs(0, 56).mirror().addBox(-1.5F, -1.8F, -2.5F, 5.0F, 8.0F, 5.0F, new CubeDeformation(0.18F))
+                        .texOffs(22, 56).mirror().addBox(-2.0F, 6.0F, -3.0F, 6.0F, 3.0F, 6.0F, new CubeDeformation(0.05F)),
                 PartPose.offset(5.0F, 2.0F, 0.0F));
         lArm.addOrReplaceChild("p_l_top", CubeListBuilder.create()
-                        .texOffs(60, 39).mirror().addBox(-2.2F, -2.8F, -3.0F, 6.0F, 3.0F, 6.0F, new CubeDeformation(0.15F)),
+                        .texOffs(82, 40).mirror().addBox(-2.2F, -2.8F, -3.0F, 6.0F, 3.0F, 6.0F, new CubeDeformation(0.15F)),
                 PartPose.offsetAndRotation(0.3F, -0.3F, 0.0F, 0.0F, 0.0F, 0.14F));
         lArm.addOrReplaceChild("p_l_sub", CubeListBuilder.create()
-                        .texOffs(86, 39).mirror().addBox(-1.4F, 0.0F, -2.5F, 5.0F, 2.0F, 5.0F, new CubeDeformation(0.28F)),
+                        .texOffs(108, 40).mirror().addBox(-1.4F, 0.0F, -2.5F, 5.0F, 2.0F, 5.0F, new CubeDeformation(0.28F)),
                 PartPose.offsetAndRotation(0.3F, 0.3F, 0.0F, 0.0F, 0.0F, 0.08F));
+        lArm.addOrReplaceChild("tassel_l", CubeListBuilder.create()
+                        .texOffs(30, 13).mirror().addBox(-0.6F, 0.0F, -0.4F, 1.2F, 3.4F, 0.8F, new CubeDeformation(-0.15F)),
+                PartPose.offset(3.8F, 1.6F, 0.0F));
 
         return LayerDefinition.create(mesh, 128, 128);
     }
@@ -187,9 +207,11 @@ public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel
             float stride = Mth.sin(entity.walkAnimation.position() * 0.6662f) * walkSpd * 0.28f;
             this.skirtLeft.xRot = 0.06f + move * 0.14f + Math.max(0.0f, stride);
             this.skirtRight.xRot = 0.06f + move * 0.14f + Math.max(0.0f, -stride);
-            float cSw = Mth.sin(t * 4.0f + entity.getId()) * (0.06f + move * 0.18f);
-            this.charmLeft.zRot = -cSw;
-            this.charmRight.zRot = cSw;
+
+            float tSw = Mth.sin(t * 3.8f + entity.getId()) * (0.08f + move * 0.18f);
+            this.tasselL.zRot = -0.10f + tSw;
+            this.tasselR.zRot = 0.10f + tSw;
+            this.hipScroll.zRot = -0.10f + tSw * 0.6f;
         }
     }
 }
