@@ -3704,6 +3704,40 @@ public class VfxEngine {
                         1.45f, timeSec * 1.5f, 1.00f, 0.88f, 0.42f, 0.78f * fade);
                 VfxMeshBuilder.endAdditive();
             }
+
+            // 3. ОБЛАЧНАЯ ФОРМА (Пробужд. Школа Облаков): игрок превращается в живое солнечно-грозовое 3D-Облако с молниями!
+            if (ce.cloudFormTicks > 0) {
+                boolean isLocalFirst = (living == mc.player && mc.options.getCameraType().isFirstPerson());
+                if (!isLocalFirst) {
+                    float fade = Math.min(1f, ce.cloudFormTicks / 12f);
+                    Vec3 bodyCenter = new Vec3(x, y + h * 0.56, z);
+
+                    // Основное объёмное солнечно-грозовое тело облака
+                    VfxMeshBuilder.beginTranslucent(ModShaders.STORM_CLOUD);
+                    VfxMeshBuilder.drawCloudCluster(poseStack, bodyCenter, 1.25f * fade, 0.85f * fade, 1.25f * fade,
+                            6, timeSec * 1.4f, ce.entityId * 1.3f, 0.92f, 0.94f, 1.00f, 0.92f * fade);
+                    VfxMeshBuilder.endAdditive();
+
+                    // Верхний пушистый золотисто-белый венец облака
+                    VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
+                    VfxMeshBuilder.drawCloudCluster(poseStack, bodyCenter.add(0, 0.45 * fade, 0), 0.95f * fade, 0.52f * fade, 0.95f * fade,
+                            5, timeSec * 1.8f, ce.entityId * 2.1f, 1.00f, 0.94f, 0.72f, 0.88f * fade);
+                    VfxMeshBuilder.endAdditive();
+
+                    // Искрящиеся золотисто-циановые дуги молний, бегущие по телу облака!
+                    VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+                    long seed = (long) (timeSec * 14.0f) + ce.entityId * 31L;
+                    for (int k = 0; k < 2; k++) {
+                        double a1 = timeSec * 3.8 + k * Math.PI;
+                        double a2 = a1 + 1.85;
+                        Vec3 p1 = bodyCenter.add(Math.cos(a1) * 1.05, Math.sin(timeSec * 5.0 + k) * 0.35, Math.sin(a1) * 1.05);
+                        Vec3 p2 = bodyCenter.add(Math.cos(a2) * 1.05, -Math.sin(timeSec * 5.0 + k) * 0.35, Math.sin(a2) * 1.05);
+                        VfxMeshBuilder.drawLightningBolt(poseStack, p1, p2, camPos, 0.065f * fade, 6, seed + k * 17L,
+                                k == 0 ? 1.00f : 0.48f, k == 0 ? 0.90f : 0.94f, k == 0 ? 0.44f : 1.00f, 0.92f * fade);
+                    }
+                    VfxMeshBuilder.endAdditive();
+                }
+            }
         }
     }
 
@@ -4530,39 +4564,6 @@ public class VfxEngine {
                     radius * 0.86f * env, -timeSec * 1.5f, 0.62f, 0.86f, 1.00f, 0.82f * env);
             VfxMeshBuilder.endAdditive();
 
-            // 3. ОБЛАЧНАЯ ФОРМА (Пробужд. Школа Облаков): игрок превращается в живое солнечно-грозовое 3D-Облако с молниями!
-            if (ce.cloudFormTicks > 0) {
-                boolean isLocalFirst = (living == mc.player && mc.options.getCameraType().isFirstPerson());
-                if (!isLocalFirst) {
-                    float fade = Math.min(1f, ce.cloudFormTicks / 12f);
-                    Vec3 bodyCenter = new Vec3(x, y + h * 0.56, z);
-
-                    // Основное объёмное солнечно-грозовое тело облака
-                    VfxMeshBuilder.beginTranslucent(ModShaders.STORM_CLOUD);
-                    VfxMeshBuilder.drawCloudCluster(poseStack, bodyCenter, 1.25f * fade, 0.85f * fade, 1.25f * fade,
-                            6, timeSec * 1.4f, ce.entityId * 1.3f, 0.92f, 0.94f, 1.00f, 0.92f * fade);
-                    VfxMeshBuilder.endAdditive();
-
-                    // Верхний пушистый золотисто-белый венец облака
-                    VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
-                    VfxMeshBuilder.drawCloudCluster(poseStack, bodyCenter.add(0, 0.45 * fade, 0), 0.95f * fade, 0.52f * fade, 0.95f * fade,
-                            5, timeSec * 1.8f, ce.entityId * 2.1f, 1.00f, 0.94f, 0.72f, 0.88f * fade);
-                    VfxMeshBuilder.endAdditive();
-
-                    // Искрящиеся золотисто-циановые дуги молний, бегущие по телу облака!
-                    VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
-                    long seed = (long) (timeSec * 14.0f) + ce.entityId * 31L;
-                    for (int k = 0; k < 2; k++) {
-                        double a1 = timeSec * 3.8 + k * Math.PI;
-                        double a2 = a1 + 1.85;
-                        Vec3 p1 = bodyCenter.add(Math.cos(a1) * 1.05, Math.sin(timeSec * 5.0 + k) * 0.35, Math.sin(a1) * 1.05);
-                        Vec3 p2 = bodyCenter.add(Math.cos(a2) * 1.05, -Math.sin(timeSec * 5.0 + k) * 0.35, Math.sin(a2) * 1.05);
-                        VfxMeshBuilder.drawLightningBolt(poseStack, p1, p2, camPos, 0.065f * fade, 6, seed + k * 17L,
-                                k == 0 ? 1.00f : 0.48f, k == 0 ? 0.90f : 0.94f, k == 0 ? 0.44f : 1.00f, 0.92f * fade);
-                    }
-                    VfxMeshBuilder.endAdditive();
-                }
-            }
         }
     }
 
