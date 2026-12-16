@@ -39,7 +39,7 @@ public class MagicalSetArmorItem extends ArmorItem {
         boolean isHead = (this.getType() == Type.HELMET);
         switch (setKind) {
             case ASHEN_LICH -> {
-                tooltip.add(Component.literal("✦ Одеяние Владыки Пепла [3D Сет 2/2]").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.literal("✦ Одеяние Повелителя Смерти [3D Корона & Мантия]").withStyle(ChatFormatting.GRAY));
                 if (isHead) {
                     tooltip.add(Component.literal(" • +40 к макс. Мане • +20% реген • -10% КД").withStyle(ChatFormatting.AQUA));
                 } else {

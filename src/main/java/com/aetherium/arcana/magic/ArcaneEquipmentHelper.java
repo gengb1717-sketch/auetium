@@ -56,6 +56,31 @@ public final class ArcaneEquipmentHelper {
                 && chest.getItem() instanceof MagicalSetArmorItem c && c.getSetKind() == kind;
     }
 
+    public static boolean hasAshenCrown(Player player) {
+        return player != null && player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASHEN_CROWN.get());
+    }
+    public static boolean hasAshenShroud(Player player) {
+        return player != null && player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASHEN_SHROUD.get());
+    }
+    public static boolean hasSeraphHalo(Player player) {
+        return player != null && player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SERAPH_HALO.get());
+    }
+    public static boolean hasSeraphCuirass(Player player) {
+        return player != null && player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SERAPH_CUIRASS.get());
+    }
+    public static boolean hasAstralDiadem(Player player) {
+        return player != null && player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.ASTRAL_DIADEM.get());
+    }
+    public static boolean hasAstralMantle(Player player) {
+        return player != null && player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.ASTRAL_MANTLE.get());
+    }
+    public static boolean hasGlacialVisor(Player player) {
+        return player != null && player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.GLACIAL_VISOR.get());
+    }
+    public static boolean hasGlacialPlate(Player player) {
+        return player != null && player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.GLACIAL_PLATE.get());
+    }
+
     public static boolean hasFullAshenLichSet(Player player) {
         return hasFullRobeSet(player, MagicalSetArmorItem.ArmorSetKind.ASHEN_LICH);
     }

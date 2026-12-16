@@ -32,6 +32,8 @@ public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel
     private final ModelPart capeLower;
     private final ModelPart skirtLeft;
     private final ModelPart skirtRight;
+    private final ModelPart charmLeft;
+    private final ModelPart charmRight;
 
     public SolarSeraphArmorModel(ModelPart root) {
         super(root);
@@ -42,6 +44,8 @@ public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel
         this.capeLower = this.capeUpper.getChild("cape_lower");
         this.skirtLeft = this.body.getChild("skirt_left");
         this.skirtRight = this.body.getChild("skirt_right");
+        this.charmLeft = this.body.getChild("charm_left");
+        this.charmRight = this.body.getChild("charm_right");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -81,6 +85,13 @@ public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel
                         .texOffs(86, 20).addBox(-1.5F, 1.4F, -3.15F, 3.0F, 3.0F, 1.0F, new CubeDeformation(0.02F))
                         .texOffs(72, 20).addBox(-2.0F, 9.0F, -3.15F, 4.0F, 2.6F, 1.4F, new CubeDeformation(-0.08F)),
                 PartPose.ZERO);
+
+        body.addOrReplaceChild("charm_left", CubeListBuilder.create()
+                        .texOffs(112, 52).addBox(-0.8F, 0.0F, -0.8F, 1.6F, 3.0F, 1.6F, new CubeDeformation(-0.08F)),
+                PartPose.offset(3.2F, 10.6F, -2.75F));
+        body.addOrReplaceChild("charm_right", CubeListBuilder.create()
+                        .texOffs(112, 52).addBox(-0.8F, 0.0F, -0.8F, 1.6F, 3.0F, 1.6F, new CubeDeformation(-0.08F)),
+                PartPose.offset(-3.2F, 10.6F, -2.75F));
 
         body.addOrReplaceChild("collar_back", CubeListBuilder.create()
                         .texOffs(30, 20).addBox(-5.0F, -3.8F, 0.0F, 10.0F, 3.8F, 1.4F, new CubeDeformation(0.05F)),
@@ -176,6 +187,9 @@ public class SolarSeraphArmorModel<T extends LivingEntity> extends HumanoidModel
             float stride = Mth.sin(entity.walkAnimation.position() * 0.6662f) * walkSpd * 0.28f;
             this.skirtLeft.xRot = 0.06f + move * 0.14f + Math.max(0.0f, stride);
             this.skirtRight.xRot = 0.06f + move * 0.14f + Math.max(0.0f, -stride);
+            float cSw = Mth.sin(t * 4.0f + entity.getId()) * (0.06f + move * 0.18f);
+            this.charmLeft.zRot = -cSw;
+            this.charmRight.zRot = cSw;
         }
     }
 }

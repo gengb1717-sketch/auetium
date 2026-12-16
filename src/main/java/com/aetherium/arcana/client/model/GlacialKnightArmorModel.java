@@ -30,6 +30,10 @@ public class GlacialKnightArmorModel<T extends LivingEntity> extends HumanoidMod
     private final ModelPart capeLower;
     private final ModelPart skirtLeft;
     private final ModelPart skirtRight;
+    private final ModelPart iceGemL;
+    private final ModelPart iceGemR;
+    private final ModelPart frostVialL;
+    private final ModelPart frostVialR;
 
     public GlacialKnightArmorModel(ModelPart root) {
         super(root);
@@ -37,6 +41,10 @@ public class GlacialKnightArmorModel<T extends LivingEntity> extends HumanoidMod
         this.capeLower = this.capeUpper.getChild("cape_lower");
         this.skirtLeft = this.body.getChild("skirt_left");
         this.skirtRight = this.body.getChild("skirt_right");
+        this.iceGemL = this.head.getChild("ice_gem_l");
+        this.iceGemR = this.head.getChild("ice_gem_r");
+        this.frostVialL = this.body.getChild("frost_vial_l");
+        this.frostVialR = this.body.getChild("frost_vial_r");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -74,6 +82,13 @@ public class GlacialKnightArmorModel<T extends LivingEntity> extends HumanoidMod
                         .texOffs(30, 20).addBox(-5.4F, -1.6F, -3.4F, 10.8F, 3.2F, 6.8F, new CubeDeformation(0.24F)),
                 PartPose.ZERO);
 
+        body.addOrReplaceChild("frost_vial_l", CubeListBuilder.create()
+                        .texOffs(112, 52).addBox(-0.8F, 0.0F, -0.8F, 1.6F, 3.2F, 1.6F, new CubeDeformation(-0.05F)),
+                PartPose.offset(3.2F, 10.6F, -2.75F));
+        body.addOrReplaceChild("frost_vial_r", CubeListBuilder.create()
+                        .texOffs(112, 52).addBox(-0.8F, 0.0F, -0.8F, 1.6F, 3.2F, 1.6F, new CubeDeformation(-0.05F)),
+                PartPose.offset(-3.2F, 10.6F, -2.75F));
+
         body.addOrReplaceChild("skirt_left", CubeListBuilder.create()
                         .texOffs(96, 22).addBox(-0.3F, 0.0F, -2.5F, 5.0F, 9.0F, 5.0F, new CubeDeformation(0.20F)),
                 PartPose.offsetAndRotation(0.35F, 11.4F, 0.0F, 0.05F, 0.0F, -0.08F));
@@ -109,7 +124,11 @@ public class GlacialKnightArmorModel<T extends LivingEntity> extends HumanoidMod
     }
 
     public void animateFor(LivingEntity entity, EquipmentSlot slot) {
-        if (slot == EquipmentSlot.CHEST) {
+        float gt = (System.currentTimeMillis() % 120000L) / 1000.0f;
+        if (slot == EquipmentSlot.HEAD) {
+            this.iceGemL.y = -8.5f + Mth.sin(gt * 3.0f + entity.getId()) * 0.45f;
+            this.iceGemR.y = -8.5f + Mth.sin(gt * 3.0f + 2.2f + entity.getId()) * 0.45f;
+        } else if (slot == EquipmentSlot.CHEST) {
             float t = (System.currentTimeMillis() % 120000L) / 1000.0f;
             float walkSpd = Mth.clamp(entity.walkAnimation.speed(), 0.0f, 1.5f);
             float horizSpd = (float) Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo);
@@ -124,6 +143,9 @@ public class GlacialKnightArmorModel<T extends LivingEntity> extends HumanoidMod
             float stride = Mth.sin(entity.walkAnimation.position() * 0.6662f) * walkSpd * 0.28f;
             this.skirtLeft.xRot = 0.06f + move * 0.14f + Math.max(0.0f, stride);
             this.skirtRight.xRot = 0.06f + move * 0.14f + Math.max(0.0f, -stride);
+            float fSw = Mth.sin(gt * 3.8f + entity.getId()) * (0.06f + move * 0.16f);
+            this.frostVialL.zRot = -fSw;
+            this.frostVialR.zRot = fSw;
         }
     }
 }

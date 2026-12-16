@@ -356,7 +356,19 @@ public class VfxEngine {
                 boolean hasHat = ArcaneEquipmentHelper.hasWizardHat(pl);
                 boolean hasCloak = ArcaneEquipmentHelper.hasArchmageCloak(pl);
                 boolean hasZephyr = ArcaneEquipmentHelper.hasZephyrBoots(pl);
-                if (!hasHat && !hasCloak && !hasZephyr) continue;
+
+                boolean hasDeathH = ArcaneEquipmentHelper.hasAshenCrown(pl);
+                boolean hasDeathC = ArcaneEquipmentHelper.hasAshenShroud(pl);
+                boolean hasSeraphH = ArcaneEquipmentHelper.hasSeraphHalo(pl);
+                boolean hasSeraphC = ArcaneEquipmentHelper.hasSeraphCuirass(pl);
+                boolean hasAstralH = ArcaneEquipmentHelper.hasAstralDiadem(pl);
+                boolean hasAstralC = ArcaneEquipmentHelper.hasAstralMantle(pl);
+                boolean hasGlacialH = ArcaneEquipmentHelper.hasGlacialVisor(pl);
+                boolean hasGlacialC = ArcaneEquipmentHelper.hasGlacialPlate(pl);
+
+                if (!hasHat && !hasCloak && !hasZephyr
+                        && !hasDeathH && !hasDeathC && !hasSeraphH && !hasSeraphC
+                        && !hasAstralH && !hasAstralC && !hasGlacialH && !hasGlacialC) continue;
 
                 if (hasZephyr) {
                     double hSpd = Math.hypot(pl.getX() - pl.xo, pl.getZ() - pl.zo);
@@ -397,6 +409,74 @@ public class VfxEngine {
                                 0.09f, 20,
                                 cyan ? 0.52f : ar, cyan ? 0.94f : ag, cyan ? 1.00f : ab);
                     }
+                }
+
+                // === 4 НОВЫХ 3D-КОМПЛЕКТА МАГИЧЕСКОЙ ОДЕЖДЫ: ЖИВЫЕ ЧАСТИЦЫ И ШЛЕЙФЫ! ===
+                double hSpdAll = Math.hypot(pl.getX() - pl.xo, pl.getZ() - pl.zo);
+                double bodyYawRad = Math.toRadians(pl.yBodyRot);
+                double bX = Math.sin(bodyYawRad);
+                double bZ = -Math.cos(bodyYawRad);
+
+                // 1. Повелитель Смерти: холодный призрачно-пепельный дымок с короны и шлейф чёрного пепла за мантией!
+                if (hasDeathH && !isLocalFirst && clientTickCounter % 5 == 0) {
+                    double ang = RNG.nextDouble() * Math.PI * 2.0;
+                    Vec3 hp = pl.position().add(Math.cos(ang) * 0.42, pl.getBbHeight() + 0.30 + RNG.nextDouble() * 0.35, Math.sin(ang) * 0.42);
+                    boolean pale = RNG.nextBoolean();
+                    spawnEmber(hp, new Vec3(0, 0.035, 0), 0.085f, 20,
+                            pale ? 0.84f : 0.20f, pale ? 0.92f : 0.24f, pale ? 1.00f : 0.32f);
+                }
+                if (hasDeathC && (hSpdAll > 0.05 || !pl.onGround() || (clientTickCounter % 7 == 0 && !isLocalFirst))) {
+                    double side = (RNG.nextDouble() - 0.5) * 0.78;
+                    Vec3 cp = pl.position().add(bX * 0.46 - bZ * side, 0.22 + RNG.nextDouble() * 0.95, bZ * 0.46 + bX * side);
+                    boolean pale = RNG.nextInt(3) == 0;
+                    spawnEmber(cp, new Vec3(bX * 0.02, 0.03 + RNG.nextDouble() * 0.02, bZ * 0.02), 0.095f, 22,
+                            pale ? 0.86f : 0.16f, pale ? 0.94f : 0.20f, pale ? 1.00f : 0.28f);
+                }
+
+                // 2. Солнечный Серафим: золотые солнечные искры от нимба и лазурно-золотой шлейф крыльев!
+                if (hasSeraphH && !isLocalFirst && clientTickCounter % 5 == 0) {
+                    double ang = RNG.nextDouble() * Math.PI * 2.0;
+                    Vec3 hp = pl.position().add(Math.cos(ang) * 0.48, pl.getBbHeight() + 0.25 + RNG.nextDouble() * 0.40, Math.sin(ang) * 0.48);
+                    boolean az = RNG.nextInt(3) == 0;
+                    spawnEmber(hp, new Vec3(0, 0.028, 0), 0.085f, 20,
+                            az ? 0.46f : 1.00f, az ? 0.92f : 0.88f, az ? 1.00f : 0.38f);
+                }
+                if (hasSeraphC && (hSpdAll > 0.05 || !pl.onGround() || (clientTickCounter % 7 == 0 && !isLocalFirst))) {
+                    double side = (RNG.nextDouble() - 0.5) * 1.15;
+                    Vec3 cp = pl.position().add(bX * 0.52 - bZ * side, 0.55 + RNG.nextDouble() * 0.95, bZ * 0.52 + bX * side);
+                    boolean white = RNG.nextBoolean();
+                    spawnEmber(cp, new Vec3(bX * 0.025, -0.015 + RNG.nextDouble() * 0.03, bZ * 0.025), 0.09f, 22,
+                            white ? 1.00f : 1.00f, white ? 0.98f : 0.84f, white ? 0.92f : 0.34f);
+                }
+
+                // 3. Звёздный Оракул: золотые и аметистовые звёздочки вокруг шляпы и звёздный след кимоно!
+                if (hasAstralH && !isLocalFirst && clientTickCounter % 5 == 0) {
+                    double ang = RNG.nextDouble() * Math.PI * 2.0;
+                    Vec3 hp = pl.position().add(Math.cos(ang) * 0.52, pl.getBbHeight() + 0.45 + RNG.nextDouble() * 0.45, Math.sin(ang) * 0.52);
+                    boolean gold = RNG.nextBoolean();
+                    spawnEmber(hp, new Vec3(0, 0.025, 0), 0.085f, 22,
+                            gold ? 1.00f : 0.72f, gold ? 0.88f : 0.42f, gold ? 0.40f : 1.00f);
+                }
+                if (hasAstralC && (hSpdAll > 0.05 || !pl.onGround() || (clientTickCounter % 7 == 0 && !isLocalFirst))) {
+                    double side = (RNG.nextDouble() - 0.5) * 0.80;
+                    Vec3 cp = pl.position().add(bX * 0.48 - bZ * side, 0.24 + RNG.nextDouble() * 0.95, bZ * 0.48 + bX * side);
+                    boolean gold = RNG.nextInt(3) == 0;
+                    spawnEmber(cp, new Vec3(bX * 0.02, 0.028, bZ * 0.02), 0.09f, 22,
+                            gold ? 1.00f : 0.62f, gold ? 0.86f : 0.36f, gold ? 0.38f : 1.00f);
+                }
+
+                // 4. Ледниковый Архимаг: морозные снежинки и ледяной пар вокруг капюшона и зимней шубы!
+                if (hasGlacialH && !isLocalFirst && clientTickCounter % 5 == 0) {
+                    double ang = RNG.nextDouble() * Math.PI * 2.0;
+                    Vec3 hp = pl.position().add(Math.cos(ang) * 0.45, pl.getBbHeight() + 0.25 + RNG.nextDouble() * 0.38, Math.sin(ang) * 0.45);
+                    spawnEmber(hp, new Vec3(0, -0.015, 0), 0.085f, 22, 0.54f, 0.94f, 1.00f);
+                }
+                if (hasGlacialC && (hSpdAll > 0.05 || !pl.onGround() || (clientTickCounter % 7 == 0 && !isLocalFirst))) {
+                    double side = (RNG.nextDouble() - 0.5) * 0.85;
+                    Vec3 cp = pl.position().add(bX * 0.46 - bZ * side, 0.20 + RNG.nextDouble() * 1.00, bZ * 0.46 + bX * side);
+                    boolean snow = RNG.nextBoolean();
+                    spawnEmber(cp, new Vec3(bX * 0.02, -0.012, bZ * 0.02), 0.09f, 24,
+                            snow ? 0.92f : 0.38f, snow ? 0.98f : 0.88f, 1.00f);
                 }
             }
         }
@@ -6008,7 +6088,15 @@ public class VfxEngine {
             boolean hasFullSet = ArcaneEquipmentHelper.hasFullArchmageSet(pl);
             boolean hasLantern = ArcaneEquipmentHelper.hasSoulLantern(pl);
             boolean holdingCube = ArcaneEquipmentHelper.hasInHands(pl, com.aetherium.arcana.registry.ModItems.CHRONO_CUBE.get());
-            if (!hasHat && !hasFullSet && !hasLantern && !holdingCube) continue;
+
+            boolean fullDeath = ArcaneEquipmentHelper.hasFullAshenLichSet(pl);
+            boolean fullSeraph = ArcaneEquipmentHelper.hasFullSolarSeraphSet(pl);
+            boolean fullAstral = ArcaneEquipmentHelper.hasFullAstralOracleSet(pl);
+            boolean fullGlacial = ArcaneEquipmentHelper.hasFullGlacialKnightSet(pl);
+            boolean hasAstralHat = ArcaneEquipmentHelper.hasAstralDiadem(pl);
+
+            if (!hasHat && !hasFullSet && !hasLantern && !holdingCube
+                    && !fullDeath && !fullSeraph && !fullAstral && !fullGlacial && !hasAstralHat) continue;
 
             double x = pl.xo + (pl.getX() - pl.xo) * partialTick;
             double y = pl.yo + (pl.getY() - pl.yo) * partialTick;
@@ -6064,6 +6152,111 @@ public class VfxEngine {
                 VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
                 VfxMeshBuilder.drawStar3D(poseStack, starPos, starSz, timeSec * 2.2f, 1.00f, 0.92f, 0.54f, 0.85f);
                 VfxMeshBuilder.endAdditive();
+            }
+
+            // === 3. УНИКАЛЬНЫЕ МАГИЧЕСКИЕ КРУГИ И 3D-АУРЫ ДЛЯ ВСЕХ 4 НОВЫХ 2-ЧАСТНЫХ СЕТОВ! ===
+
+            // 3A. ПОВЕЛИТЕЛЬ СМЕРТИ (2/2): двойной чёрно-серебряный круг некроманта у ног + 2 орбитальных пепельных духа!
+            if (fullDeath) {
+                float pulse = 0.88f + 0.12f * (float) Math.sin(timeSec * 2.6f + pl.getId());
+                VfxMeshBuilder.beginTranslucent(ModShaders.BLOOD_CRIMSON);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.05, z), new Vec3(0, 1, 0),
+                        1.15f * pulse, timeSec * 0.75f, 0.78f, 0.86f, 0.96f, 0.52f);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.07, z), new Vec3(0, 1, 0),
+                        0.76f, -timeSec * 1.35f, 0.82f, 0.90f, 1.00f, 0.36f);
+                VfxMeshBuilder.endAdditive();
+
+                if (!isLocalFirst) {
+                    VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                    for (int k = 0; k < 2; k++) {
+                        double a = timeSec * 1.45 + k * Math.PI + pl.getId();
+                        Vec3 wp = new Vec3(x + Math.cos(a) * 0.96, y + 1.15 + Math.sin(timeSec * 2.4 + k * 2.1) * 0.24, z + Math.sin(a) * 0.96);
+                        VfxMeshBuilder.drawStar3D(poseStack, wp, 0.16f, timeSec * 2.4f + k, 0.80f, 0.90f, 1.00f, 0.78f);
+                    }
+                    VfxMeshBuilder.endAdditive();
+                }
+            }
+
+            // 3B. СОЛНЕЧНЫЙ СЕРАФИМ (2/2): сияющий золотисто-лазурный круг солнца у ног + 2 орбитальных солнечных огонька!
+            if (fullSeraph) {
+                float pulse = 0.88f + 0.12f * (float) Math.sin(timeSec * 3.0f + pl.getId());
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.05, z), new Vec3(0, 1, 0),
+                        1.14f * pulse, timeSec * 0.85f, 1.00f, 0.86f, 0.36f, 0.44f);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.07, z), new Vec3(0, 1, 0),
+                        0.74f, -timeSec * 1.45f, 0.44f, 0.92f, 1.00f, 0.36f);
+                VfxMeshBuilder.endAdditive();
+
+                if (!isLocalFirst) {
+                    VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+                    for (int k = 0; k < 2; k++) {
+                        double a = -timeSec * 1.6 + k * Math.PI + pl.getId();
+                        Vec3 sp = new Vec3(x + Math.cos(a) * 1.02, y + 1.45 + Math.sin(timeSec * 2.8 + k * 2.4) * 0.22, z + Math.sin(a) * 1.02);
+                        VfxMeshBuilder.drawStar3D(poseStack, sp, 0.17f, timeSec * 3.0f + k, 1.00f, 0.90f, 0.42f, 0.84f);
+                    }
+                    VfxMeshBuilder.endAdditive();
+                }
+            }
+
+            // 3C. ЗВЁЗДНЫЙ ОРАКУЛ (2/2): двойной звёздный круг у ног + 3 орбитальные 3D-звезды + звезда на шляпе!
+            if (fullAstral) {
+                float pulse = 0.88f + 0.12f * (float) Math.sin(timeSec * 2.8f + pl.getId());
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.05, z), new Vec3(0, 1, 0),
+                        1.14f * pulse, timeSec * 0.90f, 0.56f, 0.38f, 1.00f, 0.44f);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.07, z), new Vec3(0, 1, 0),
+                        0.75f, -timeSec * 1.50f, 1.00f, 0.86f, 0.40f, 0.38f);
+                VfxMeshBuilder.endAdditive();
+
+                if (!isLocalFirst) {
+                    VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                    for (int k = 0; k < 3; k++) {
+                        double a = timeSec * 1.55 + k * (Math.PI * 2.0 / 3.0) + pl.getId();
+                        Vec3 sp = new Vec3(x + Math.cos(a) * 0.98, y + 1.05 + Math.sin(timeSec * 2.6 + k * 2.0) * 0.28, z + Math.sin(a) * 0.98);
+                        VfxMeshBuilder.drawStar3D(poseStack, sp, 0.15f, timeSec * 2.8f + k,
+                                k == 0 ? 1.00f : 0.72f, k == 0 ? 0.88f : 0.48f, k == 0 ? 0.42f : 1.00f, 0.86f);
+                    }
+                    VfxMeshBuilder.endAdditive();
+                }
+            }
+            if (hasAstralHat && !isLocalFirst) {
+                double headYaw = Math.toRadians(pl.yHeadRotO + (pl.yHeadRot - pl.yHeadRotO) * partialTick);
+                Vec3 starPos = new Vec3(
+                        x + Math.sin(headYaw) * 0.36 - Math.cos(headYaw) * 0.26,
+                        y + pl.getBbHeight() + 0.64 + Math.sin(timeSec * 3.4) * 0.06,
+                        z - Math.cos(headYaw) * 0.36 - Math.sin(headYaw) * 0.26
+                );
+                VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+                VfxMeshBuilder.drawStar3D(poseStack, starPos, 0.12f, timeSec * 2.5f, 1.00f, 0.90f, 0.48f, 0.88f);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 3D. ЛЕДНИКОВЫЙ АРХИМАГ (2/2): резная 6-лучевая 3D-Снежинка + ледяное кольцо у ног + 2 парящих кристалла льда!
+            if (fullGlacial) {
+                float pulse = 0.90f + 0.10f * (float) Math.sin(timeSec * 2.4f + pl.getId());
+                VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+                VfxMeshBuilder.drawFrostSnowflake(poseStack, new Vec3(x, y + 0.05, z), new Vec3(0, 1, 0),
+                        1.10f * pulse, timeSec * 0.65f, 0.46f, 0.92f, 1.00f, 0.42f);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, new Vec3(x, y + 0.07, z), new Vec3(0, 1, 0),
+                        0.82f, -timeSec * 1.25f, 0.78f, 0.96f, 1.00f, 0.34f);
+                VfxMeshBuilder.endAdditive();
+
+                if (!isLocalFirst) {
+                    VfxMeshBuilder.beginTranslucent(ModShaders.FROST_CRYSTAL);
+                    for (int k = 0; k < 2; k++) {
+                        double a = timeSec * 1.40 + k * Math.PI + pl.getId();
+                        Vec3 cp = new Vec3(x + Math.cos(a) * 0.94, y + 1.28 + Math.sin(timeSec * 2.5 + k * 2.2) * 0.20, z + Math.sin(a) * 0.94);
+                        VfxMeshBuilder.drawIceLance(poseStack, cp, new Vec3(0, 1, 0), 0.34f, 0.07f,
+                                timeSec * 3.0f + k, 0.56f, 0.94f, 1.00f, 0.86f);
+                    }
+                    VfxMeshBuilder.endAdditive();
+                }
             }
         }
     }
