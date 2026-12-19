@@ -26,9 +26,12 @@ public class AwakeningAltarRenderer implements BlockEntityRenderer<AwakeningAlta
         boolean hasGrim = !grimoire.isEmpty();
         boolean hasRelic = !relic.isEmpty();
         MagicSchool sch = hasGrim ? GrimoireItem.getData(grimoire).getSchool() : MagicSchool.NONE;
-        boolean goldenReady = hasRelic || sch.isAwakenedForm();
+        boolean isIceMode = (sch == MagicSchool.ICE || sch == MagicSchool.ICE_AWAKENED || relic.is(com.aetherium.arcana.registry.ModItems.FROST_HEART_RELIC.get()));
+        boolean goldenReady = (hasRelic || sch.isAwakenedForm()) && !isIceMode;
         VfxEngine.queueAltarAura(be.getBlockPos(), hasGrim || hasRelic,
-                goldenReady ? 1.00f : 0.68f, goldenReady ? 0.88f : 0.86f, goldenReady ? 0.36f : 1.00f);
+                isIceMode ? 0.42f : (goldenReady ? 1.00f : 0.68f),
+                isIceMode ? 0.94f : (goldenReady ? 0.88f : 0.86f),
+                isIceMode ? 1.00f : (goldenReady ? 0.36f : 1.00f));
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
         float t = gameTime + partialTick;

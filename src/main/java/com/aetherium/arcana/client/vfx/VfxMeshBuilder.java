@@ -3272,4 +3272,295 @@ public final class VfxMeshBuilder {
 
         flush(bb);
     }
+
+    // =========================================================================
+    // AWAKENED ICE SCHOOL 3D GEOMETRY (v0.37.0 — ETERNAL FROST!):
+    // ЛЕДЯНОЕ ДРЕВО ПЕЧАТИ, ЛЕДЯНОЙ ЛЕВИАФАН, КОЛОССАЛЬНЫЙ АЙСБЕРГ, ГИЛЬОТИНА!
+    // =========================================================================
+
+    /**
+     * Скульптурное 3D «Ледяное Древо Печати» (для «Печати Холода» и «Сада Вечного Инея»):
+     * - У корней из земли вырываются 8 острых наклонных пик и копий льда, переплетающихся вокруг жертвы
+     * - Из них вверх вырастает витой 6-гранный гранёный ствол из вечного льда
+     * - На вершине ствол расходится на 5 мощных кристальных ветвей и 10 тонких веточек
+     * - Ветви увенчаны парящими шестиугольными хрустальными «листьями»-пластинами и свисающими сосульками!
+     */
+    public static void drawIceSealTree3D(PoseStack poseStack, Vec3 base, float height, float growFrac,
+                                         float timeSec, float seed, float r, float g, float b, float a) {
+        if (height <= 0.1f || growFrac <= 0.01f || a <= 0.01f) return;
+
+        // Фаза А (0.0..0.38): пики и копья льда стремительно прорываются из земли вокруг пленника!
+        float pikeT = Math.min(1.0f, growFrac / 0.38f);
+        float pikeEase = 1.0f - (1.0f - pikeT) * (1.0f - pikeT);
+
+        // Фаза Б (0.20..0.72): витой ствол и переплетённые ледяные корни вырастают вверх!
+        float trunkT = Math.max(0.0f, Math.min(1.0f, (growFrac - 0.18f) / 0.52f));
+        float trunkEase = 1.0f - (1.0f - trunkT) * (1.0f - trunkT);
+
+        // Фаза В (0.55..1.0): распускаются ветви, хрустальная крона и свисающие сосульки!
+        float crownT = Math.max(0.0f, Math.min(1.0f, (growFrac - 0.52f) / 0.48f));
+        float crownEase = 1.0f - (1.0f - crownT) * (1.0f - crownT) * (1.0f - crownT);
+
+        // 1. 8 острых пик и копий льда, вырывающихся из земли вокруг цели и наклоняющихся внутрь!
+        for (int i = 0; i < 8; i++) {
+            double ang = seed + i * (Math.PI * 0.25);
+            double rad = (i % 2 == 0 ? 1.15 : 1.55) * (height / 6.5f);
+            Vec3 pBase = base.add(Math.cos(ang) * rad, -0.25, Math.sin(ang) * rad);
+            float pLen = (i % 2 == 0 ? 3.2f : 2.3f) * (height / 6.5f) * pikeEase;
+            float pRad = (i % 2 == 0 ? 0.28f : 0.20f) * (height / 6.5f);
+            float lean = (i % 2 == 0) ? -0.26f : 0.22f; // 4 копья сплетаются внутрь в клетку, 4 смотрят наружу!
+            drawCrystalPrism(poseStack, pBase, pRad, pRad * 0.65f, pLen, 5, (float) ang,
+                    (float) (Math.cos(ang) * lean), (float) (Math.sin(ang) * lean),
+                    i % 2 == 0 ? r * 0.90f : 0.92f, i % 2 == 0 ? g * 0.95f : 0.98f, 1.00f, a * 0.94f);
+        }
+
+        if (trunkEase <= 0.02f) return;
+
+        // 2. Витой 6-гранный ствол Ледяного Древа (3 переплетающихся кристальных сегмента-колонны!)
+        float curH = height * 0.72f * trunkEase;
+        Vec3 trunkTop = base;
+        for (int c = 0; c < 3; c++) {
+            double cAng = seed * 1.3 + c * (Math.PI * 2.0 / 3.0);
+            double offR = 0.28 * (height / 6.5f);
+            Vec3 cBase = base.add(Math.cos(cAng) * offR, -0.15, Math.sin(cAng) * offR);
+            float twistX = (float) (-Math.sin(cAng) * 0.14);
+            float twistZ = (float) (Math.cos(cAng) * 0.14);
+            float tRad = 0.42f * (height / 6.5f);
+            drawCrystalPrism(poseStack, cBase, tRad, tRad * 0.72f, curH * (0.94f + c * 0.05f), 6,
+                    (float) cAng + trunkEase * 0.6f, twistX, twistZ,
+                    r * 0.78f, g * 0.88f, b, a * 0.96f);
+        }
+        trunkTop = base.add(0, curH * 0.88f, 0);
+
+        if (crownEase <= 0.02f) return;
+
+        // 3. 5 раскидистых главных ледяных ветвей + 10 вторичных ветвей-копий + хрустальная крона!
+        for (int bIdx = 0; bIdx < 5; bIdx++) {
+            double bAng = seed * 0.7 + bIdx * (Math.PI * 2.0 / 5.0);
+            float bLen = (2.6f + (bIdx % 2) * 0.65f) * (height / 6.5f) * crownEase;
+            float bPitch = 0.56f + (bIdx % 3) * 0.12f;
+            Vec3 bDir = new Vec3(Math.cos(bAng) * Math.cos(bPitch), Math.sin(bPitch), Math.sin(bAng) * Math.cos(bPitch)).normalize();
+            Vec3 bStart = trunkTop.add(0, (bIdx % 2 == 0 ? 0.1 : -0.35) * (height / 6.5f), 0);
+            Vec3 bEnd = bStart.add(bDir.scale(bLen));
+
+            drawBeam(poseStack, bStart, bEnd, 0.20f * (height / 6.5f) * crownEase,
+                    r * 0.86f, g * 0.94f, 1.00f, a * 0.94f);
+
+            // 2 тонкие расходящиеся вторичные ветви на конце каждой главной ветви
+            for (int sgn = -1; sgn <= 1; sgn += 2) {
+                double tAng = bAng + sgn * 0.58;
+                Vec3 tDir = new Vec3(Math.cos(tAng) * 0.78, 0.62, Math.sin(tAng) * 0.78).normalize();
+                float tLen = bLen * 0.62f;
+                Vec3 tEnd = bEnd.add(tDir.scale(tLen));
+                drawIceLance(poseStack, bEnd.lerp(tEnd, 0.5f), tDir, tLen, 0.11f * (height / 6.5f) * crownEase,
+                        (float) tAng, 0.86f, 0.96f, 1.00f, a * 0.90f);
+
+                // Шестиугольный хрустальный «лист» и свисающая сосулька на кончике ветки!
+                float sway = (float) Math.sin(timeSec * 1.8 + bIdx + sgn) * 0.08f;
+                drawHexIceTile(poseStack, tEnd.add(0, sway, 0), 0.78f * (height / 6.5f) * crownEase,
+                        0.12f, timeSec * 0.25f + bIdx + sgn, 0.45f * (height / 6.5f) * crownEase,
+                        0.72f, 0.96f, 1.00f, a * 0.82f);
+            }
+
+            // Крупный хрустальный кластер-цветок инея на развилке главной ветви
+            drawHexIceTile(poseStack, bEnd, 1.05f * (height / 6.5f) * crownEase,
+                    0.16f, -timeSec * 0.2f + bIdx * 1.1f, 0.65f * (height / 6.5f) * crownEase,
+                    0.92f, 0.99f, 1.00f, a * 0.86f);
+        }
+
+        // 4. Центральный устремлённый в небо шпиль-макушка Ледяного Древа + парящий венец инея!
+        float apexH = 2.4f * (height / 6.5f) * crownEase;
+        drawCrystalPrism(poseStack, trunkTop, 0.34f * (height / 6.5f), 0.20f * (height / 6.5f),
+                apexH, 6, seed, 0, 0, 0.94f, 0.99f, 1.00f, a * 0.96f);
+        drawHexIceTile(poseStack, trunkTop.add(0, apexH * 0.62f, 0), 1.35f * (height / 6.5f) * crownEase,
+                0.18f, timeSec * 0.3f, 0.75f * (height / 6.5f) * crownEase, 0.84f, 0.98f, 1.00f, a * 0.85f);
+    }
+
+    /**
+     * Исполинский 3D «Ледяной Левиафан» (для «Ледяного Левиафана» и ульты «Эпоха Вечной Зимы»):
+     * - Обтекаемое 8-гранное тело вдоль spine (spine[0] = хвост, spine[n-1] = острая ледяная голова!)
+     * - Кристальные спинные плавники-гребни вдоль всей спины
+     * - Пара широких крыловидных грудных плавников и мощный раздвоенный хвостовой плавник-флюк!
+     */
+    public static void drawIceLeviathan3D(PoseStack poseStack, List<Vec3> spine, Vec3 camPos,
+                                          float bodyRadius, float timeSec,
+                                          float r, float g, float b, float a) {
+        if (spine.size() < 6 || bodyRadius <= 0.05f || a <= 0.01f) return;
+
+        int n = spine.size();
+        int sides = 8;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        Vec3[] rights = new Vec3[n];
+        Vec3[] ups = new Vec3[n];
+        float[] radii = new float[n];
+
+        for (int i = 0; i < n; i++) {
+            float t = (float) i / (n - 1); // 0 = хвост, 1 = голова
+            Vec3 tan = (i == n - 1) ? spine.get(i).subtract(spine.get(i - 1)) : spine.get(i + 1).subtract(spine.get(i));
+            tan = tan.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : tan.normalize();
+            Vec3 upRef = Math.abs(tan.y) > 0.93 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            Vec3 right = tan.cross(upRef).normalize();
+            Vec3 up = right.cross(tan).normalize();
+            rights[i] = right;
+            ups[i] = up;
+
+            // Мощный профиль гигантского кита-левиафана: тонкий хвост -> массивная грудь -> заострённая голова!
+            float prof = (float) Math.sin(Math.pow(Math.max(0.02, Math.min(0.99, t)), 0.72) * Math.PI);
+            radii[i] = Math.max(0.08f, prof * bodyRadius);
+        }
+
+        // 1. Обтекаемое 8-гранное туловище
+        for (int i = 0; i < n - 1; i++) {
+            float v0 = (float) i / (n - 1);
+            float v1 = (float) (i + 1) / (n - 1);
+            Vec3 c0 = spine.get(i), c1 = spine.get(i + 1);
+            float r0 = radii[i], r1 = radii[i + 1];
+
+            for (int s = 0; s < sides; s++) {
+                float u0 = (float) s / sides, u1 = (float) (s + 1) / sides;
+                double a0 = 2.0 * Math.PI * u0, a1 = 2.0 * Math.PI * u1;
+                float ca0 = (float) Math.cos(a0), sa0 = (float) Math.sin(a0);
+                float ca1 = (float) Math.cos(a1), sa1 = (float) Math.sin(a1);
+
+                Vec3 p00 = c0.add(rights[i].scale(ca0 * r0 * 0.92f)).add(ups[i].scale(sa0 * r0 * 1.10f));
+                Vec3 p10 = c0.add(rights[i].scale(ca1 * r0 * 0.92f)).add(ups[i].scale(sa1 * r0 * 1.10f));
+                Vec3 p11 = c1.add(rights[i + 1].scale(ca1 * r1 * 0.92f)).add(ups[i + 1].scale(sa1 * r1 * 1.10f));
+                Vec3 p01 = c1.add(rights[i + 1].scale(ca0 * r1 * 0.92f)).add(ups[i + 1].scale(sa0 * r1 * 1.10f));
+
+                float shade = 0.76f + 0.26f * sa0;
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(r * shade, g * shade, b, a);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, v0).setColor(r * shade, g * shade, b, a);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(r * shade, g * shade, b, a);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, v1).setColor(r * shade, g * shade, b, a);
+            }
+        }
+
+        // 2. Широкие крыловидные грудные плавники (возле 70% длины, ближе к голове!)
+        int chestIdx = Math.max(2, (int) (n * 0.68f));
+        Vec3 chC = spine.get(chestIdx);
+        Vec3 chBack = spine.get(Math.max(0, chestIdx - 2));
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 rootF = chC.add(rights[chestIdx].scale(sgn * radii[chestIdx] * 0.75f)).subtract(ups[chestIdx].scale(radii[chestIdx] * 0.25f));
+            Vec3 rootB = chBack.add(rights[chestIdx - 2].scale(sgn * radii[chestIdx - 2] * 0.70f)).subtract(ups[chestIdx - 2].scale(radii[chestIdx - 2] * 0.25f));
+            double flap = Math.sin(timeSec * 4.5 + sgn) * 0.35 * bodyRadius;
+            Vec3 tip = rootB.add(rights[chestIdx].scale(sgn * bodyRadius * 2.55f)).subtract(ups[chestIdx].scale(bodyRadius * 0.45f - flap));
+            Vec3 tipF = rootF.lerp(tip, 0.78f).add(chC.subtract(chBack).scale(0.35));
+
+            bb.addVertex(mat, (float) rootF.x, (float) rootF.y, (float) rootF.z).setUv(0f, 0f).setColor(0.90f, 0.98f, 1.00f, a * 0.92f);
+            bb.addVertex(mat, (float) rootB.x, (float) rootB.y, (float) rootB.z).setUv(0f, 1f).setColor(0.84f, 0.96f, 1.00f, a * 0.85f);
+            bb.addVertex(mat, (float) tip.x, (float) tip.y, (float) tip.z).setUv(1f, 1f).setColor(0.72f, 0.96f, 1.00f, a * 0.38f);
+            bb.addVertex(mat, (float) tipF.x, (float) tipF.y, (float) tipF.z).setUv(1f, 0f).setColor(0.95f, 1.00f, 1.00f, a * 0.55f);
+        }
+
+        // 3. Мощный раздвоенный хвостовой плавник-флюк на spine[0]
+        Vec3 t0 = spine.get(0);
+        Vec3 tBackDir = spine.get(0).subtract(spine.get(1));
+        tBackDir = tBackDir.lengthSqr() < 1e-6 ? new Vec3(0, 0, -1) : tBackDir.normalize();
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 tip = t0.add(tBackDir.scale(bodyRadius * 2.2f)).add(rights[0].scale(sgn * bodyRadius * 2.1f));
+            Vec3 fork = t0.add(tBackDir.scale(bodyRadius * 1.15f));
+            Vec3 sideR = t0.add(rights[0].scale(sgn * bodyRadius * 0.35f));
+            bb.addVertex(mat, (float) t0.x, (float) t0.y, (float) t0.z).setUv(0f, 0f).setColor(0.92f, 0.99f, 1.00f, a * 0.92f);
+            bb.addVertex(mat, (float) sideR.x, (float) sideR.y, (float) sideR.z).setUv(0.2f, 0.2f).setColor(0.92f, 0.99f, 1.00f, a * 0.85f);
+            bb.addVertex(mat, (float) tip.x, (float) tip.y, (float) tip.z).setUv(1f, 1f).setColor(0.72f, 0.96f, 1.00f, a * 0.36f);
+            bb.addVertex(mat, (float) fork.x, (float) fork.y, (float) fork.z).setUv(0.6f, 0.5f).setColor(0.86f, 0.98f, 1.00f, a * 0.60f);
+        }
+        flush(bb);
+
+        // 4. Кристальные спинные гребни-шипы вдоль хребта и острая голова-таран!
+        for (int i = 2; i < n - 1; i += 2) {
+            float spikeLen = radii[i] * 1.35f;
+            Vec3 sBase = spine.get(i).add(ups[i].scale(radii[i] * 0.78f));
+            Vec3 sDir = ups[i].add(spine.get(i - 1).subtract(spine.get(i)).normalize().scale(0.55)).normalize();
+            drawIceLance(poseStack, sBase.add(sDir.scale(spikeLen * 0.45f)), sDir, spikeLen, radii[i] * 0.28f,
+                    0f, 0.90f, 0.99f, 1.00f, a * 0.90f);
+        }
+        Vec3 headPos = spine.get(n - 1);
+        Vec3 headFwd = spine.get(n - 1).subtract(spine.get(n - 2)).normalize();
+        drawIceLance(poseStack, headPos.add(headFwd.scale(bodyRadius * 0.65f)), headFwd,
+                bodyRadius * 2.15f, bodyRadius * 0.68f, 0f, 0.96f, 1.00f, 1.00f, a);
+    }
+
+    /**
+     * Колоссальный 3D «Парящий Айсберг» (перевёрнутая гранёная ледяная гора для «Падения Айсберга»!):
+     */
+    public static void drawColossalIceberg3D(PoseStack poseStack, Vec3 center, float radius, float height,
+                                             float yawRad, float seed, float r, float g, float b, float a) {
+        if (radius <= 0.1f || height <= 0.1f || a <= 0.01f) return;
+
+        // 1. Центральный массивный перевёрнутый клин-пик айсберга (смотрит остриём вниз!)
+        drawIceLance(poseStack, center.add(0, -height * 0.18f, 0), new Vec3(0, -1, 0),
+                height * 0.92f, radius * 0.62f, yawRad, r, g, b, a * 0.98f);
+        // 2. Широкая верхняя снежно-ледяная вершина
+        drawCrystalPrism(poseStack, center.add(0, -height * 0.05f, 0), radius * 0.88f, radius * 0.76f,
+                height * 0.46f, 6, yawRad + 0.3f, 0, 0, 0.92f, 0.98f, 1.00f, a * 0.96f);
+
+        // 3. 6 острых боковых хребтов и свисающих вниз сосулек-пик!
+        for (int i = 0; i < 6; i++) {
+            double ang = yawRad + i * (Math.PI / 3.0) + seed * 0.5;
+            double rad = radius * (0.58 + (i % 2) * 0.22);
+            Vec3 fPos = center.add(Math.cos(ang) * rad, (i % 2 == 0 ? 0.15f : -0.10f) * height, Math.sin(ang) * rad);
+            float fH = height * (0.52f + (i % 3) * 0.14f);
+            float fR = radius * (0.28f + (i % 2) * 0.08f);
+            Vec3 downDir = new Vec3(Math.cos(ang) * 0.14, -1.0, Math.sin(ang) * 0.14).normalize();
+            drawIceLance(poseStack, fPos.add(downDir.scale(fH * 0.38f)), downDir, fH, fR,
+                    (float) ang, r * 0.88f, g * 0.95f, 1.00f, a * 0.94f);
+            // Небольшой зубчатый пик вверх на крыше айсберга
+            drawCrystalPrism(poseStack, fPos.add(0, height * 0.12f, 0), fR * 0.82f, fR * 0.52f,
+                    fH * 0.55f, 5, (float) ang, (float) (Math.cos(ang) * 0.18), (float) (Math.sin(ang) * 0.18),
+                    0.95f, 1.00f, 1.00f, a * 0.94f);
+        }
+    }
+
+    /**
+     * Колоссальный вертикальный 3D-серп «Ледяная Гильотина» (опускается с неба вдоль forwardDir!):
+     */
+    public static void drawVerticalGuillotineBlade3D(PoseStack poseStack, Vec3 bottomCenter, Vec3 forwardDir,
+                                                     float bladeLen, float bladeHeight, float r, float g, float b, float a) {
+        if (bladeLen <= 0.1f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(forwardDir.x, 0, forwardDir.z);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : fwd.normalize();
+        Vec3 side = fwd.cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 up = new Vec3(0, 1, 0);
+
+        int segs = 10;
+        float thick = 0.24f;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < segs; i++) {
+            float u0 = (float) i / segs;
+            float u1 = (float) (i + 1) / segs;
+            // Изогнутое полукруглое лезвие-секира, опущенное выпуклой режущей кромкой вниз!
+            float z0 = (u0 - 0.5f) * bladeLen;
+            float z1 = (u1 - 0.5f) * bladeLen;
+            float arch0 = (float) Math.sin(u0 * Math.PI);
+            float arch1 = (float) Math.sin(u1 * Math.PI);
+
+            Vec3 edge0 = bottomCenter.add(fwd.scale(z0)).add(up.scale((1.0f - arch0) * 1.45f));
+            Vec3 edge1 = bottomCenter.add(fwd.scale(z1)).add(up.scale((1.0f - arch1) * 1.45f));
+            Vec3 spine0 = edge0.add(up.scale(bladeHeight * (0.28f + 0.72f * arch0)));
+            Vec3 spine1 = edge1.add(up.scale(bladeHeight * (0.28f + 0.72f * arch1)));
+
+            Vec3 sp0L = spine0.add(side.scale(thick * arch0));
+            Vec3 sp1L = spine1.add(side.scale(thick * arch1));
+            Vec3 sp0R = spine0.subtract(side.scale(thick * arch0));
+            Vec3 sp1R = spine1.subtract(side.scale(thick * arch1));
+
+            // Левая грань лезвия (тёмный сапфировый обух -> ослепительная белая кромка!)
+            bb.addVertex(mat, (float) sp0L.x, (float) sp0L.y, (float) sp0L.z).setUv(0f, u0).setColor(r * 0.45f, g * 0.58f, b * 0.85f, a * 0.90f);
+            bb.addVertex(mat, (float) edge0.x, (float) edge0.y, (float) edge0.z).setUv(1f, u0).setColor(0.96f, 1.00f, 1.00f, a);
+            bb.addVertex(mat, (float) edge1.x, (float) edge1.y, (float) edge1.z).setUv(1f, u1).setColor(0.96f, 1.00f, 1.00f, a);
+            bb.addVertex(mat, (float) sp1L.x, (float) sp1L.y, (float) sp1L.z).setUv(0f, u1).setColor(r * 0.45f, g * 0.58f, b * 0.85f, a * 0.90f);
+
+            // Правая грань лезвия
+            bb.addVertex(mat, (float) sp0R.x, (float) sp0R.y, (float) sp0R.z).setUv(0f, u0).setColor(r * 0.35f, g * 0.48f, b * 0.78f, a * 0.90f);
+            bb.addVertex(mat, (float) sp1R.x, (float) sp1R.y, (float) sp1R.z).setUv(0f, u1).setColor(r * 0.35f, g * 0.48f, b * 0.78f, a * 0.90f);
+            bb.addVertex(mat, (float) edge1.x, (float) edge1.y, (float) edge1.z).setUv(1f, u1).setColor(0.96f, 1.00f, 1.00f, a);
+            bb.addVertex(mat, (float) edge0.x, (float) edge0.y, (float) edge0.z).setUv(1f, u0).setColor(0.96f, 1.00f, 1.00f, a);
+        }
+        flush(bb);
+    }
 }

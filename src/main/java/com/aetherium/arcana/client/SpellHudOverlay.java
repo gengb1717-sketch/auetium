@@ -49,7 +49,7 @@ public class SpellHudOverlay {
         float pulse = 0.5f + 0.5f * (float) Math.sin(timeSec * 3.4f);
 
         MagicSchool school = data.getSchool();
-        boolean isIce = school == MagicSchool.ICE;
+        boolean isIce = school == MagicSchool.ICE || school == MagicSchool.ICE_AWAKENED;
         boolean isSlime = school == MagicSchool.SLIME;
         boolean isGrav = school == MagicSchool.GRAVITY;
         boolean isAsh = school == MagicSchool.ASH;

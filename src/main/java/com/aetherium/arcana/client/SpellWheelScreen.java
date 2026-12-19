@@ -105,7 +105,7 @@ public class SpellWheelScreen extends Screen {
             sectorHoverAnim[i] += (target - sectorHoverAnim[i]) * 0.25f;
         }
 
-        boolean isIce = school == MagicSchool.ICE;
+        boolean isIce = school == MagicSchool.ICE || school == MagicSchool.ICE_AWAKENED;
         boolean isSlime = school == MagicSchool.SLIME;
         boolean isGrav = school == MagicSchool.GRAVITY;
         boolean isAsh = school == MagicSchool.ASH;

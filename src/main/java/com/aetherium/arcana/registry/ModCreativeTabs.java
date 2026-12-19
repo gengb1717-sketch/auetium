@@ -25,6 +25,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.ARCHMAGE_CLOAK.get());
                         output.accept(ModItems.ZEPHYR_BOOTS.get());
                         output.accept(ModItems.SUN_DEITY_AMULET.get());
+                        output.accept(ModItems.FROST_HEART_RELIC.get());
                         output.accept(ModItems.ASTRAL_GREATSWORD.get());
                         output.accept(ModItems.CHRONO_CUBE.get());
                         output.accept(ModItems.RING_OF_AETHER.get());

@@ -81,17 +81,19 @@ public record AwakeningActionPayload(BlockPos pos, int actionType) implements Cu
                 WizardProgressionManager.grantXp(player, 120, false);
                 altar.syncToClient();
 
-                level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.90f, 1.45f);
-                level.playSound(null, msg.pos, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.BLOCKS, 1.35f, 1.15f);
-                level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 1.00f, 1.20f);
+                boolean isIceAw = (awakened == MagicSchool.ICE_AWAKENED);
+                level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.90f, isIceAw ? 1.65f : 1.45f);
+                level.playSound(null, msg.pos, isIceAw ? SoundEvents.GLASS_BREAK : SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.BLOCKS, 1.35f, isIceAw ? 0.72f : 1.15f);
+                level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 1.00f, isIceAw ? 1.40f : 1.20f);
                 level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.10f, 1.25f);
 
                 PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 128.0,
-                        new VfxPayload(VfxPayload.TYPE_AWAKENING_RITUAL, cx, cy, cz, 0, 70, 0, 2.2f));
+                        new VfxPayload(isIceAw ? VfxPayload.TYPE_ICE_AWAKENING_RITUAL : VfxPayload.TYPE_AWAKENING_RITUAL, cx, cy, cz, 0, 72, 0, 2.2f));
 
-                player.sendSystemMessage(Component.literal("☀ ПРОБУЖДЕНИЕ СВЕРШИЛОСЬ! ").withStyle(ChatFormatting.GOLD)
-                        .append(Component.literal("Гримуар возвысился до «" + awakened.getDisplayName() + "»!").withStyle(ChatFormatting.YELLOW))
-                        .append(Component.literal(" Все очки возвращены (+2 бонусных очка, открыт «Град Облачных Ударов»!).").withStyle(ChatFormatting.AQUA)));
+                String starterName = starter != null ? starter.getDisplayName() : "стартовый скилл";
+                player.sendSystemMessage(Component.literal((isIceAw ? "❄" : "☀") + " ПРОБУЖДЕНИЕ СВЕРШИЛОСЬ! ").withStyle(isIceAw ? ChatFormatting.AQUA : ChatFormatting.GOLD)
+                        .append(Component.literal("Гримуар возвысился до «" + awakened.getDisplayName() + "»!").withStyle(isIceAw ? ChatFormatting.WHITE : ChatFormatting.YELLOW))
+                        .append(Component.literal(" Все очки возвращены (+2 бонусных очка, открыт «" + starterName + "»!).").withStyle(ChatFormatting.AQUA)));
             } else if (msg.actionType == ACTION_REVERT) {
                 if (!school.isAwakenedForm()) return;
                 MagicSchool base = school.getBaseSchool();

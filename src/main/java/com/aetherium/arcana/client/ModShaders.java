@@ -39,6 +39,7 @@ public class ModShaders {
     public static ShaderInstance BLOOD_CRIMSON;
     public static ShaderInstance NECRO_SOUL;
     public static ShaderInstance STORM_CLOUD;
+    public static ShaderInstance AURORA_ICE;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -173,6 +174,11 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_storm_cloud"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> STORM_CLOUD = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_aurora_ice"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> AURORA_ICE = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

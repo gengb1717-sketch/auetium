@@ -295,6 +295,21 @@ public record VfxPayload(
     public static final int TYPE_SOLAR_APOCALYPSE_UPDATE = 236;
     public static final int TYPE_CLOUD_FISH_PROJ = 237;
 
+    // Awakened Ice School VFX (v0.37.0 — Eternal Frost!)
+    public static final int TYPE_CAST_SIGIL_ICE_AWAKENED = 238;
+    public static final int TYPE_ALTAR_RITUAL_ICE_AWAKENED = 239;
+    public static final int TYPE_ICE_AWAKENING_RITUAL = 240;
+    public static final int TYPE_FROST_SEAL_SPEAR = 241;
+    public static final int TYPE_FROST_SEAL_TREE = 242;
+    public static final int TYPE_ICE_TREE_SHATTER = 243;
+    public static final int TYPE_GLACIAL_LEVIATHAN = 244;
+    public static final int TYPE_CRYO_PRISM_TRIANGLE = 245;
+    public static final int TYPE_GLACIER_WAVE_DASH = 246;
+    public static final int TYPE_ICEBERG_DROP = 247;
+    public static final int TYPE_FROST_GUILLOTINE = 248;
+    public static final int TYPE_ETERNAL_FROST_GARDEN = 249;
+    public static final int TYPE_AGE_OF_WINTER_ULT = 250;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {
