@@ -3135,4 +3135,141 @@ public final class VfxMeshBuilder {
         drawMirrorGlassPane(poseStack, base.add(0, h * 0.46f, 0), fwd,
                 halfW * 0.78f, h * 0.46f, 0.14f, 0.06f, 0.08f, 0.12f, a * 0.92f);
     }
+
+    /**
+     * Изящная 3D «Облачная Рыба» (небесный карп кои / облачный дух для ульты «Гнев Бога Солнца» v0.36.0):
+     * - Обтекаемое 8-гранное тело из 9 плавных колец, волнообразно изгибающееся при плавании (голова устойчива, хвост плавно виляет!)
+     * - Грациозный раздвоенный развевающийся хвостовой плавник (2 полупрозрачные лопасти)
+     * - Два широких крыловидных грудных плавника с мягким взмахом
+     * - Тонкий спинной гребень вдоль хребта, повторяющий волну тела!
+     */
+    public static void drawCloudFish3D(PoseStack poseStack, Vec3 center, Vec3 forwardDir,
+                                       float length, float swimPhase,
+                                       float r, float g, float b, float a) {
+        if (length <= 0.05f || a <= 0.01f) return;
+
+        Vec3 fwd = forwardDir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : forwardDir.normalize();
+        Vec3 upRef = Math.abs(fwd.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(upRef).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        int rings = 8; // 9 сечений: от носа (i=0) до основания хвоста (i=8)
+        int sides = 8;
+        Vec3[] spinePts = new Vec3[rings + 1];
+        float[] ringRx = new float[rings + 1];
+        float[] ringRy = new float[rings + 1];
+
+        for (int i = 0; i <= rings; i++) {
+            float t = (float) i / rings; // 0 = нос, 1 = основание хвоста
+            double along = (0.48 - t * 0.96) * length;
+            double sway = Math.sin(swimPhase - t * 4.2) * (0.03 + 0.16 * t * t) * length;
+            double bobY = Math.cos(swimPhase * 0.7 - t * 2.2) * 0.025 * length;
+            spinePts[i] = center.add(fwd.scale(along)).add(right.scale(sway)).add(up.scale(bobY));
+
+            // Каплевидный профиль тела небесного карпа кои
+            float profW = (float) Math.sin(Math.pow(Math.max(0.02, Math.min(0.985, t)), 0.56) * Math.PI);
+            float profH = (float) Math.sin(Math.pow(Math.max(0.02, Math.min(0.985, t)), 0.52) * Math.PI);
+            ringRx[i] = Math.max(0.015f, profW * 0.21f * length);
+            ringRy[i] = Math.max(0.018f, profH * 0.28f * length);
+        }
+
+        // 1. Обтекаемое 8-гранное туловище рыбы (мягкая светотень: спина светлее/золотистее, брюшко нежное!)
+        for (int i = 0; i < rings; i++) {
+            float v0 = (float) i / rings;
+            float v1 = (float) (i + 1) / rings;
+            float a0 = a * (0.94f - v0 * 0.22f);
+            float a1 = a * (0.94f - v1 * 0.22f);
+
+            for (int s = 0; s < sides; s++) {
+                float u0 = (float) s / sides;
+                float u1 = (float) (s + 1) / sides;
+                double ang0 = 2.0 * Math.PI * u0;
+                double ang1 = 2.0 * Math.PI * u1;
+
+                float c0 = (float) Math.cos(ang0), s0 = (float) Math.sin(ang0);
+                float c1 = (float) Math.cos(ang1), s1 = (float) Math.sin(ang1);
+
+                Vec3 p00 = spinePts[i].add(right.scale(c0 * ringRx[i])).add(up.scale(s0 * ringRy[i]));
+                Vec3 p10 = spinePts[i].add(right.scale(c1 * ringRx[i])).add(up.scale(s1 * ringRy[i]));
+                Vec3 p11 = spinePts[i + 1].add(right.scale(c1 * ringRx[i + 1])).add(up.scale(s1 * ringRy[i + 1]));
+                Vec3 p01 = spinePts[i + 1].add(right.scale(c0 * ringRx[i + 1])).add(up.scale(s0 * ringRy[i + 1]));
+
+                float topLight = 0.80f + 0.22f * s0;
+                float r0 = Math.min(1f, r * topLight);
+                float g0 = Math.min(1f, g * topLight);
+                float b0 = Math.min(1f, b * (0.86f + 0.16f * s0));
+
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(r0, g0, b0, a0);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, v0).setColor(r0, g0, b0, a0);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(r0, g0, b0, a1);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, v1).setColor(r0, g0, b0, a1);
+            }
+        }
+
+        // 2. Грациозный раздвоенный хвостовой плавник (2 летящие лопасти с запаздывающим изгибом!)
+        Vec3 tailBase = spinePts[rings];
+        double tailSway = Math.sin(swimPhase - 5.4) * 0.30 * length;
+        Vec3 tailMid = tailBase.subtract(fwd.scale(0.28 * length)).add(right.scale(tailSway * 0.55));
+        Vec3 tailTipUp = tailBase.subtract(fwd.scale(0.58 * length)).add(right.scale(tailSway)).add(up.scale(0.34 * length));
+        Vec3 tailTipDn = tailBase.subtract(fwd.scale(0.54 * length)).add(right.scale(tailSway)).subtract(up.scale(0.28 * length));
+        Vec3 tailFork = tailBase.subtract(fwd.scale(0.36 * length)).add(right.scale(tailSway * 0.72));
+
+        float fr = Math.min(1f, r * 1.08f + 0.08f);
+        float fg = Math.min(1f, g * 1.08f + 0.08f);
+        float fb = Math.min(1f, b * 1.06f + 0.08f);
+        float finA0 = a * 0.86f;
+        float finA1 = a * 0.30f;
+
+        // Верхняя лопасть хвоста
+        Vec3 tbU = tailBase.add(up.scale(0.06 * length));
+        Vec3 tbD = tailBase.subtract(up.scale(0.06 * length));
+        bb.addVertex(mat, (float) tbU.x, (float) tbU.y, (float) tbU.z).setUv(0f, 0f).setColor(fr, fg, fb, finA0);
+        bb.addVertex(mat, (float) tailBase.x, (float) tailBase.y, (float) tailBase.z).setUv(0.2f, 0.5f).setColor(fr, fg, fb, finA0);
+        bb.addVertex(mat, (float) tailFork.x, (float) tailFork.y, (float) tailFork.z).setUv(0.7f, 0.5f).setColor(fr, fg, fb, finA1 * 1.3f);
+        bb.addVertex(mat, (float) tailTipUp.x, (float) tailTipUp.y, (float) tailTipUp.z).setUv(1f, 0f).setColor(fr, fg, fb, finA1);
+
+        // Нижняя лопасть хвоста
+        bb.addVertex(mat, (float) tailBase.x, (float) tailBase.y, (float) tailBase.z).setUv(0.2f, 0.5f).setColor(fr, fg, fb, finA0);
+        bb.addVertex(mat, (float) tbD.x, (float) tbD.y, (float) tbD.z).setUv(0f, 1f).setColor(fr, fg, fb, finA0);
+        bb.addVertex(mat, (float) tailTipDn.x, (float) tailTipDn.y, (float) tailTipDn.z).setUv(1f, 1f).setColor(fr, fg, fb, finA1);
+        bb.addVertex(mat, (float) tailFork.x, (float) tailFork.y, (float) tailFork.z).setUv(0.7f, 0.5f).setColor(fr, fg, fb, finA1 * 1.3f);
+
+        // 3. Два широких крыловидных грудных плавника с мягким взмахом!
+        Vec3 shF = spinePts[2];
+        Vec3 shB = spinePts[4];
+        double flap = Math.sin(swimPhase * 0.85) * 0.14 * length;
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 rootF = shF.add(right.scale(sgn * ringRx[2] * 0.85)).subtract(up.scale(ringRy[2] * 0.25));
+            Vec3 rootB = shB.add(right.scale(sgn * ringRx[4] * 0.85)).subtract(up.scale(ringRy[4] * 0.30));
+            Vec3 tipF = rootF.add(right.scale(sgn * 0.42 * length)).subtract(fwd.scale(0.18 * length)).add(up.scale(-0.08 * length + flap));
+            Vec3 tipB = rootB.add(right.scale(sgn * 0.36 * length)).subtract(fwd.scale(0.26 * length)).add(up.scale(-0.14 * length + flap * 1.2));
+
+            bb.addVertex(mat, (float) rootF.x, (float) rootF.y, (float) rootF.z).setUv(0f, 0f).setColor(fr, fg, fb, finA0);
+            bb.addVertex(mat, (float) rootB.x, (float) rootB.y, (float) rootB.z).setUv(0f, 1f).setColor(fr, fg, fb, finA0 * 0.85f);
+            bb.addVertex(mat, (float) tipB.x, (float) tipB.y, (float) tipB.z).setUv(1f, 1f).setColor(fr, fg, fb, finA1);
+            bb.addVertex(mat, (float) tipF.x, (float) tipF.y, (float) tipF.z).setUv(1f, 0f).setColor(fr, fg, fb, finA1 * 1.15f);
+        }
+
+        // 4. Нежный спинной гребень-плавник вдоль хребта (повторяет изгиб тела!)
+        for (int i = 2; i < 6; i++) {
+            float u0 = (float) (i - 2) / 4f;
+            float u1 = (float) (i - 1) / 4f;
+            float h0 = (float) Math.sin(u0 * Math.PI) * 0.24f * length + 0.04f * length;
+            float h1 = (float) Math.sin(u1 * Math.PI) * 0.24f * length + 0.04f * length;
+            Vec3 bPt0 = spinePts[i].add(up.scale(ringRy[i] * 0.88));
+            Vec3 bPt1 = spinePts[i + 1].add(up.scale(ringRy[i + 1] * 0.88));
+            Vec3 tPt0 = bPt0.add(up.scale(h0)).subtract(fwd.scale(0.06 * length));
+            Vec3 tPt1 = bPt1.add(up.scale(h1)).subtract(fwd.scale(0.08 * length));
+
+            bb.addVertex(mat, (float) bPt0.x, (float) bPt0.y, (float) bPt0.z).setUv(u0, 0f).setColor(fr, fg, fb, finA0 * 0.9f);
+            bb.addVertex(mat, (float) bPt1.x, (float) bPt1.y, (float) bPt1.z).setUv(u1, 0f).setColor(fr, fg, fb, finA0 * 0.75f);
+            bb.addVertex(mat, (float) tPt1.x, (float) tPt1.y, (float) tPt1.z).setUv(u1, 1f).setColor(fr, fg, fb, finA1);
+            bb.addVertex(mat, (float) tPt0.x, (float) tPt0.y, (float) tPt0.z).setUv(u0, 1f).setColor(fr, fg, fb, finA1 * 1.1f);
+        }
+
+        flush(bb);
+    }
 }

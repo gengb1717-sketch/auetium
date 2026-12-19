@@ -63,6 +63,7 @@ public class SpellManager {
     private static int nextIllusionVfxId = 1;
     private static int nextVoodooGroupId = 1;
     private static int nextSolarBeamId = 1;
+    private static int nextSolarApocalypseId = 1;
     private static final List<TeslaPylonTask> ACTIVE_PYLONS = new ArrayList<>();
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
@@ -1722,25 +1723,23 @@ public class SpellManager {
                 scheduleTask(new AwakenedTempestFuryTask(level, player.getUUID(), center));
             }
             case AWAKENED_SOLAR_APOCALYPSE -> {
-                // 8. Ульта «Гнев Бога Солнца»: 7.5с небесного домена (13 бл.) + облако-трибуна + 4 солнечных луча + мега-молнии + Сверхновая!
-                Vec3 center = snapToSurface(level, player.position());
-                // Создаём парящее облако-трибуну под магом на 4 блока выше, чтобы править бурей с небес!
-                BlockPos thronePos = BlockPos.containing(player.getX(), Math.floor(center.y + 4.0), player.getZ());
-                CloudManager.grantFallProtection(player, 220);
-                CloudManager.spawnWalkableCloudIsland(level, player.getUUID(), thronePos, 3.6f, 175);
-                player.teleportTo(thronePos.getX() + 0.5, thronePos.getY() + 1.1, thronePos.getZ() + 0.5);
-                player.fallDistance = 0.0f;
-                player.hurtMarked = true;
+                // 8. Ульта «Гнев Бога Солнца» (v0.36.0): 12с исполинского Солнца, медленно плывущего за игроком!
+                //    Вокруг клубятся десятки золотых и грозовых туч и плавает стая 3D облачных рыб, разлетающихся в разные стороны!
+                Vec3 flat = flatDirection(look);
+                Vec3 sunStart = player.position().add(-flat.x * 4.5, 17.5, -flat.z * 4.5);
+                int sunId = nextSolarApocalypseId++;
+                CloudManager.grantFallProtection(player, 280);
 
-                level.playSound(null, center.x, center.y + 6.0, center.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.95f, 1.30f);
-                level.playSound(null, center.x, center.y + 6.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.85f, 0.72f);
-                level.playSound(null, center.x, center.y + 6.0, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.65f, 1.15f);
+                level.playSound(null, sunStart.x, sunStart.y - 6.0, sunStart.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.95f, 1.18f);
+                level.playSound(null, sunStart.x, sunStart.y - 6.0, sunStart.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.75f, 0.68f);
+                level.playSound(null, sunStart.x, sunStart.y - 6.0, sunStart.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.65f, 1.25f);
 
-                scheduleTask(new AwakenedSolarApocalypseTask(level, player.getUUID(), center));
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 170.0,
-                        new VfxPayload(VfxPayload.TYPE_SOLAR_APOCALYPSE, center.x, center.y, center.z, 0, 150, 0, 13.0f));
+                scheduleTask(new AwakenedSolarApocalypseTask(level, player.getUUID(), sunId, sunStart));
+                PacketDistributor.sendToPlayersNear(level, null, sunStart.x, sunStart.y, sunStart.z, 240.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_APOCALYPSE, sunStart.x, sunStart.y, sunStart.z,
+                                sunId, 240, 0, 6.4f));
 
-                player.displayClientMessage(Component.literal("☀ ГНЕВ БОГА СОЛНЦА! Небеса раскололись над ареной 13 бл.!")
+                player.displayClientMessage(Component.literal("☀ ГНЕВ БОГА СОЛНЦА! Исполинское Солнце, тучи и облачные рыбы плывут за вами (12с)!")
                         .withStyle(ChatFormatting.GOLD), true);
             }
         }
@@ -8409,17 +8408,21 @@ public class SpellManager {
         }
     }
 
-    // 8. УЛЬТА «ГНЕВ БОГА СОЛНЦА» (7.5с: 4 вращающихся Солнечных Луча + шквал мега-молний + финальная Сверхновая Зари!)
+    // 8. УЛЬТА «ГНЕВ БОГА СОЛНЦА» (v0.36.0: исполинское Солнце 12с медленно плывёт за игроком + грозовые молнии + стая облачных рыб!)
     private static class AwakenedSolarApocalypseTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 center;
+        private final int sunId;
+        private Vec3 sunPos;
         private int age = 0;
-        private static final int DURATION = 150;
-        private static final double RADIUS = 13.0;
+        private static final int DURATION = 240; // 12 секунд
+        private static final double DOMAIN_RADIUS = 16.5;
 
-        AwakenedSolarApocalypseTask(ServerLevel level, UUID casterId, Vec3 center) {
-            this.level = level; this.casterId = casterId; this.center = center;
+        AwakenedSolarApocalypseTask(ServerLevel level, UUID casterId, int sunId, Vec3 startSunPos) {
+            this.level = level;
+            this.casterId = casterId;
+            this.sunId = sunId;
+            this.sunPos = startSunPos;
         }
 
         @Override
@@ -8428,76 +8431,134 @@ public class SpellManager {
             ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
             float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
 
-            if (caster != null && caster.isAlive() && age % 20 == 1) {
-                caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 36, 1, false, false));
-                caster.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 36, 1, false, false));
-                CloudManager.applySunBlessing(level, caster, 36);
+            // 1. Солнце медленно и величественно плывёт следом за игроком (высоко в небе, чуть позади/над головой)!
+            if (caster != null && caster.isAlive() && !caster.isRemoved() && caster.serverLevel() == level) {
+                Vec3 flatLook = flatDirection(caster.getLookAngle());
+                Vec3 desired = caster.position().add(-flatLook.x * 3.8, 17.5, -flatLook.z * 3.8);
+                Vec3 diff = desired.subtract(sunPos);
+                double dist = diff.length();
+                if (dist > 0.15) {
+                    // Величественное плавное отставание: не быстрее 0.42 бл./тик (если игрок улетел очень далеко — чуть ускоряется)
+                    double maxStep = dist > 32.0 ? 0.95 : 0.42;
+                    double step = Math.min(dist, Math.min(maxStep, dist * 0.048));
+                    sunPos = sunPos.add(diff.scale(step / dist));
+                }
+
+                if (age % 20 == 1) {
+                    caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 38, 1, false, false));
+                    caster.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 38, 1, false, false));
+                    caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 38, 0, false, false));
+                    CloudManager.applySunBlessing(level, caster, 38);
+                }
             }
 
-            // Каждые 16 тиков: 2 мега-молнии бьют по врагам внутри 13-бл. домена!
-            if (age >= 12 && age < DURATION - 12 && age % 16 == 12) {
-                List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(center, center).inflate(RADIUS, 9.0, RADIUS),
-                        e -> e.isAlive() && !e.getUUID().equals(casterId) && e.position().distanceTo(center) <= RADIUS);
+            // Каждые 2 тика шлём плавное обновление позиции Солнца в клиентский эффект (0 рывков и телепортов!)
+            if (age % 2 == 0) {
+                PacketDistributor.sendToPlayersNear(level, null, sunPos.x, sunPos.y, sunPos.z, 240.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_APOCALYPSE_UPDATE,
+                                sunPos.x, sunPos.y, sunPos.z, sunId, 0, 0, 0f));
+            }
 
-                for (int k = 0; k < 2; k++) {
+            double groundApproxY = (caster != null && caster.isAlive()) ? caster.getY() : (sunPos.y - 17.5);
+            Vec3 groundCenter = new Vec3(sunPos.x, groundApproxY, sunPos.z);
+
+            // 2. Грозовые тучи вокруг Солнца каждые 22 тика сбрасывают молнии на врагов (или эффектно бьют вокруг)!
+            if (age >= 20 && age < DURATION - 18 && age % 22 == 20) {
+                List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(groundCenter, groundCenter).inflate(DOMAIN_RADIUS, 16.0, DOMAIN_RADIUS),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId)
+                                && Math.hypot(e.getX() - sunPos.x, e.getZ() - sunPos.z) <= DOMAIN_RADIUS);
+
+                int strikes = enemies.isEmpty() ? 1 : Math.min(2, enemies.size());
+                for (int k = 0; k < strikes; k++) {
                     Vec3 hitP;
                     if (!enemies.isEmpty()) {
                         hitP = enemies.get((age + k) % enemies.size()).position();
                     } else {
                         double a = level.random.nextDouble() * Math.PI * 2.0;
-                        double r = 2.5 + level.random.nextDouble() * (RADIUS - 3.5);
-                        hitP = snapToSurface(level, center.add(Math.cos(a) * r, 0, Math.sin(a) * r));
+                        double r = 6.0 + level.random.nextDouble() * 9.5;
+                        hitP = snapToSurface(level, new Vec3(sunPos.x + Math.cos(a) * r, groundApproxY, sunPos.z + Math.sin(a) * r));
                     }
-                    Vec3 topP = hitP.add((level.random.nextDouble() - 0.5) * 2.5, 11.5, (level.random.nextDouble() - 0.5) * 2.5);
-                    level.playSound(null, hitP.x, hitP.y + 1.0, hitP.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.35f, 0.88f);
-                    PacketDistributor.sendToPlayersNear(level, null, hitP.x, hitP.y + 1.0, hitP.z, 170.0,
+                    double cloudAng = Math.atan2(hitP.z - sunPos.z, hitP.x - sunPos.x);
+                    Vec3 topP = sunPos.add(Math.cos(cloudAng) * 14.5, -2.5, Math.sin(cloudAng) * 14.5);
+                    level.playSound(null, hitP.x, hitP.y + 1.0, hitP.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.35f, 0.85f);
+                    PacketDistributor.sendToPlayersNear(level, null, hitP.x, hitP.y + 4.0, hitP.z, 220.0,
                             new VfxPayload(VfxPayload.TYPE_MEGA_LIGHTNING_STRIKE, topP.x, topP.y, topP.z,
-                                    hitP.x, hitP.y + 0.1, hitP.z, 2.0f));
-                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitP, hitP).inflate(3.5, 4.5, 3.5),
-                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(hitP) <= 3.6)) {
+                                    hitP.x, hitP.y + 0.1, hitP.z, 1.95f));
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitP, hitP).inflate(3.8, 5.0, 3.8),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(hitP) <= 4.0)) {
+                        boolean sleeping = CloudManager.consumeSleepForCombo(level, e);
                         boolean wasAlive = e.isAlive();
-                        e.hurt(level.damageSources().lightningBolt(), 10.5f * mult);
-                        if (caster != null) WizardProgressionManager.grantCombatXp(caster, "awakened_solar_apocalypse", e, wasAlive && !e.isAlive(), 2);
+                        e.hurt(level.damageSources().lightningBolt(), 11.5f * mult * (sleeping ? 1.65f : 1.0f));
+                        if (caster != null) WizardProgressionManager.grantCombatXp(caster, "awakened_solar_apocalypse", e, wasAlive && !e.isAlive(), sleeping ? 4 : 2);
                     }
                 }
             }
 
-            // Каждые 10 тиков: 4 вращающихся Солнечных Луча выжигают врагов по орбите радиуса 6.5 бл.!
-            if (age >= 15 && age < DURATION - 12 && age % 10 == 5) {
-                double baseAng = age * 0.055;
-                for (int b = 0; b < 4; b++) {
-                    double a = baseAng + b * (Math.PI * 0.5);
-                    Vec3 beamPos = center.add(Math.cos(a) * 6.5, 0, Math.sin(a) * 6.5);
-                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(beamPos, beamPos).inflate(2.8, 9.0, 2.8),
-                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && Math.hypot(ent.getX() - beamPos.x, ent.getZ() - beamPos.z) <= 2.9)) {
-                        e.hurt(level.damageSources().magic(), 6.8f * mult);
-                        e.igniteForSeconds(3.0f);
+            // 3. Каждые 18 тиков: 3 облачные рыбы отделяются от Солнца и разлетаются в разные стороны!
+            if (age >= 16 && age < DURATION - 16 && age % 18 == 16) {
+                List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(groundCenter, groundCenter).inflate(DOMAIN_RADIUS + 4.0, 18.0, DOMAIN_RADIUS + 4.0),
+                        e -> e.isAlive() && !e.getUUID().equals(casterId));
+
+                for (int f = 0; f < 3; f++) {
+                    double baseAng = (age * 0.37) + f * (Math.PI * 2.0 / 3.0) + level.random.nextDouble() * 0.45;
+                    Vec3 spawnP = sunPos.add(Math.cos(baseAng) * 9.5, (level.random.nextDouble() - 0.5) * 4.5, Math.sin(baseAng) * 9.5);
+                    Vec3 dir;
+                    if (!enemies.isEmpty() && (f == 0 || (f == 1 && enemies.size() > 1))) {
+                        LivingEntity pick = enemies.get((age + f) % enemies.size());
+                        dir = pick.position().add(0, pick.getBbHeight() * 0.55, 0).subtract(spawnP).normalize();
+                    } else {
+                        // Свободный разлёт облачных рыб в разные стороны по небу!
+                        double pitch = -0.35 + level.random.nextDouble() * 0.65;
+                        dir = new Vec3(Math.cos(baseAng), pitch, Math.sin(baseAng)).normalize();
                     }
+                    Vec3 vel = dir.scale(1.15);
+                    float fishScale = 1.65f + level.random.nextFloat() * 0.85f;
+                    scheduleTask(new CloudFishProjectileTask(level, casterId, spawnP, vel, f == 2, fishScale));
+                    PacketDistributor.sendToPlayersNear(level, null, spawnP.x, spawnP.y, spawnP.z, 220.0,
+                            new VfxPayload(VfxPayload.TYPE_CLOUD_FISH_PROJ, spawnP.x, spawnP.y, spawnP.z,
+                                    vel.x, vel.y, vel.z, fishScale));
                 }
             }
 
-            // ФИНАЛ (тик 142): СВЕРХНОВАЯ ЗАРИ (28 урона по всем 13 бл. + полный хил мага и +50 Маны!)
-            if (age == DURATION - 8) {
-                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.62f);
-                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.0f, 0.70f);
-                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.15f, 1.10f);
+            // 4. ФИНАЛ (тик 228): Сверхновая Зари + грандиозный разлёт 8 облачных рыб во все стороны!
+            if (age == DURATION - 12) {
+                // Сигнал dy = 2: все орбитальные рыбы на клиенте одновременно разлетаются веером в стороны!
+                PacketDistributor.sendToPlayersNear(level, null, sunPos.x, sunPos.y, sunPos.z, 240.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_APOCALYPSE_UPDATE,
+                                sunPos.x, sunPos.y, sunPos.z, sunId, 2, 0, 0f));
 
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 170.0,
-                        new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, center.x, center.y + 1.5, center.z, 1, 1, 0, 5.2f));
+                for (int f = 0; f < 8; f++) {
+                    double a = f * (Math.PI * 0.25) + 0.2;
+                    Vec3 spawnP = sunPos.add(Math.cos(a) * 8.0, 0.0, Math.sin(a) * 8.0);
+                    Vec3 vel = new Vec3(Math.cos(a), -0.32 + (f % 3) * 0.28, Math.sin(a)).normalize().scale(1.45);
+                    scheduleTask(new CloudFishProjectileTask(level, casterId, spawnP, vel, f % 2 == 0, 2.2f));
+                    PacketDistributor.sendToPlayersNear(level, null, spawnP.x, spawnP.y, spawnP.z, 220.0,
+                            new VfxPayload(VfxPayload.TYPE_CLOUD_FISH_PROJ, spawnP.x, spawnP.y, spawnP.z,
+                                    vel.x, vel.y, vel.z, 2.2f));
+                }
+
+                level.playSound(null, groundCenter.x, groundCenter.y + 4.0, groundCenter.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.60f);
+                level.playSound(null, groundCenter.x, groundCenter.y + 4.0, groundCenter.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.0f, 0.68f);
+                level.playSound(null, groundCenter.x, groundCenter.y + 4.0, groundCenter.z, SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.15f, 1.12f);
+
+                PacketDistributor.sendToPlayersNear(level, null, groundCenter.x, groundCenter.y + 1.5, groundCenter.z, 220.0,
+                        new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, groundCenter.x, groundCenter.y + 1.5, groundCenter.z, 1, 1, 0, 6.2f));
 
                 if (caster != null && caster.isAlive()) {
                     caster.setHealth(caster.getMaxHealth());
                     PlayerMagicManager.restoreMana(caster, 50.0f);
                 }
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
-                        new AABB(center, center).inflate(RADIUS, 9.0, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                        new AABB(groundCenter, groundCenter).inflate(DOMAIN_RADIUS, 16.0, DOMAIN_RADIUS),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId)
+                                && Math.hypot(ent.getX() - sunPos.x, ent.getZ() - sunPos.z) <= DOMAIN_RADIUS)) {
                     boolean sleeping = CloudManager.consumeSleepForCombo(level, e);
                     boolean wasAlive = e.isAlive();
                     e.hurt(level.damageSources().magic(), (sleeping ? 38.0f : 28.0f) * mult);
                     e.igniteForSeconds(4.0f);
-                    Vec3 out = e.position().subtract(center);
+                    Vec3 out = e.position().subtract(groundCenter);
                     Vec3 h = new Vec3(out.x, 0, out.z);
                     h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
                     e.setDeltaMovement(h.x * 0.95, 0.72, h.z * 0.95);
@@ -8506,6 +8567,74 @@ public class SpellManager {
                 }
             }
             return age < DURATION;
+        }
+    }
+
+    // Разлетающаяся от Солнца 3D Облачная Рыба (плавно подворачивает к ближайшему врагу, либо парит в небе!)
+    private static class CloudFishProjectileTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos, vel;
+        private final boolean lullabyFish;
+        private final float scale;
+        private int age = 0;
+
+        CloudFishProjectileTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 vel, boolean lullabyFish, float scale) {
+            this.level = level; this.casterId = casterId; this.pos = start;
+            this.vel = vel; this.lullabyFish = lullabyFish; this.scale = scale;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+
+            // Мягкое наведение на ближайшего врага впереди (не ломает красивый свободный разлёт, если врагов нет!)
+            LivingEntity prey = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(6.5),
+                            e -> e.isAlive() && !e.getUUID().equals(casterId))
+                    .stream()
+                    .filter(e -> e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(pos).normalize().dot(dir) >= 0.45)
+                    .min(Comparator.comparingDouble(e -> e.distanceToSqr(pos)))
+                    .orElse(null);
+            if (prey != null) {
+                Vec3 des = prey.position().add(0, prey.getBbHeight() * 0.55, 0).subtract(pos).normalize().scale(vel.length());
+                vel = vel.lerp(des, 0.22);
+            }
+
+            Vec3 next = pos.add(vel);
+            List<LivingEntity> hits = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(1.35),
+                    e -> e.isAlive() && !e.getUUID().equals(casterId));
+            if (!hits.isEmpty()) {
+                LivingEntity victim = hits.get(0);
+                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+                float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
+                boolean sleeping = CloudManager.isSleeping(victim);
+                boolean wasAlive = victim.isAlive();
+                victim.hurt(level.damageSources().magic(), 8.5f * mult * (sleeping ? 1.50f : 1.0f));
+                if (victim.isAlive()) {
+                    if (lullabyFish) CloudManager.putToSleep(level, victim, 50);
+                    else victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, false));
+                }
+                if (caster != null && caster.isAlive()) {
+                    caster.heal(1.0f);
+                    WizardProgressionManager.grantCombatXp(caster, "awakened_solar_apocalypse", victim, wasAlive && !victim.isAlive(), 1);
+                }
+                Vec3 vp = victim.position().add(0, victim.getBbHeight() * 0.55, 0);
+                level.playSound(null, vp.x, vp.y, vp.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85f, 1.50f);
+                PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, vp.x, vp.y, vp.z, lullabyFish ? 0 : 1, 1, 0, Math.min(2.2f, scale * 0.9f)));
+                return false;
+            }
+
+            BlockHitResult bHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (bHit.getType() != HitResult.Type.MISS) {
+                Vec3 loc = bHit.getLocation();
+                PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y, loc.z, 128.0,
+                        new VfxPayload(VfxPayload.TYPE_CLOUD_IMPACT, loc.x, loc.y, loc.z, 0, 1, 0, 1.15f));
+                return false;
+            }
+            pos = next;
+            return age < 30;
         }
     }
 }

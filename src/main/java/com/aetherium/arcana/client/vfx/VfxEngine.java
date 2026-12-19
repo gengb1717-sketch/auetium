@@ -194,7 +194,9 @@ public class VfxEngine {
             case VfxPayload.TYPE_SOLAR_DEITY_BEAM -> EFFECTS.add(new SolarDeityBeamEffect((int) p.dx(), pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_SOLAR_DEITY_BEAM_UPDATE -> updateSolarDeityBeam((int) p.dx(), pos);
             case VfxPayload.TYPE_CLOUD_GATE_FIST -> EFFECTS.add(new CloudGateFistEffect(pos, dir, p.scale()));
-            case VfxPayload.TYPE_SOLAR_APOCALYPSE -> EFFECTS.add(new SolarApocalypseEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_SOLAR_APOCALYPSE -> EFFECTS.add(new SolarApocalypseEffect((int) p.dx(), pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_SOLAR_APOCALYPSE_UPDATE -> updateSolarApocalypse((int) p.dx(), pos, (int) p.dy());
+            case VfxPayload.TYPE_CLOUD_FISH_PROJ -> EFFECTS.add(new CloudFishProjectileEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_DESCENDING_SKY_BOLT -> EFFECTS.add(new DescendingSkyBoltEffect(pos, dir, (int) p.scale()));
             case VfxPayload.TYPE_TITANIC_LIGHTNING -> EFFECTS.add(new TitanicLightningEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_THROWN_GIANT_LIGHTNING -> EFFECTS.add(new ThrownGiantLightningEffect(pos, dir, p.scale()));
@@ -11259,24 +11261,171 @@ public class VfxEngine {
         }
     }
 
-    // 9. УЛЬТА «ГНЕВ БОГА СОЛНЦА» — ПЫЛАЮЩЕЕ 3D-СОЛНЦЕ В КОЛЬЦЕ 10 ГРОЗОВЫХ ТУЧ + 4 ОРБИТАЛЬНЫХ СОЛНЕЧНЫХ ЛУЧА + СВЕРХНОВАЯ!
-    private static class SolarApocalypseEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius; int age = 0;
+    private static void updateSolarApocalypse(int sunId, Vec3 newTarget, int signal) {
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof SolarApocalypseEffect sa && sa.sunId == sunId) {
+                sa.updateTarget(newTarget, signal);
+                return;
+            }
+        }
+    }
 
-        SolarApocalypseEffect(Vec3 center, int duration, float radius) {
-            this.center = center; this.maxAge = Math.max(60, duration); this.radius = radius;
+    // 9. УЛЬТА «ГНЕВ БОГА СОЛНЦА» (v0.36.0):
+    //    - ИСПОЛИНСКОЕ Солнце (диаметр ~13 бл. + корона ~19 бл.), медленно плывущее за игроком
+    //    - 24 объёмных облака (золотисто-белые, мрачные грозовые с молниями и пролетающие мимо!)
+    //    - Стая из 16 живых 3D облачных рыб (небесных карпов), которые плавают вокруг Солнца
+    //      и периодически (а также все разом в финале!) красиво разлетаются в разные стороны!
+    private static class SolarApocalypseEffect implements VfxEffect {
+        final int sunId;
+        final int maxAge;
+        final float sunRadius;
+        Vec3 prevPos, curPos, targetPos;
+        int age = 0;
+        boolean finaleScatterTriggered = false;
+
+        // 24 облака вокруг Солнца: 0..7 внутренние золотые, 8..17 внешние грозовые тучи, 18..23 пролетающие мимо облака!
+        static final int CLOUD_COUNT = 24;
+        final float[] clAngle = new float[CLOUD_COUNT];
+        final float[] clSpeed = new float[CLOUD_COUNT];
+        final float[] clDist  = new float[CLOUD_COUNT];
+        final float[] clY     = new float[CLOUD_COUNT];
+        final float[] clScale = new float[CLOUD_COUNT];
+        final boolean[] clStorm = new boolean[CLOUD_COUNT];
+        final float[] clPassPhase = new float[CLOUD_COUNT];
+
+        // 16 облачных рыб вокруг Солнца (каждая может сорваться с орбиты и улететь вдаль!)
+        static final int FISH_COUNT = 16;
+        final float[] fOrbitAng   = new float[FISH_COUNT];
+        final float[] fOrbitSpd   = new float[FISH_COUNT];
+        final float[] fOrbitRad   = new float[FISH_COUNT];
+        final float[] fOrbitY     = new float[FISH_COUNT];
+        final float[] fSize       = new float[FISH_COUNT];
+        final float[] fPhase      = new float[FISH_COUNT];
+        final int[]   fColorKind  = new int[FISH_COUNT];
+        final boolean[] fScattering = new boolean[FISH_COUNT];
+        final int[]   fScatterAge = new int[FISH_COUNT];
+        final int[]   fScatterMax = new int[FISH_COUNT];
+        final Vec3[]  fScatterOrigin = new Vec3[FISH_COUNT];
+        final Vec3[]  fScatterDir = new Vec3[FISH_COUNT];
+        final int[]   fNextScatterTick = new int[FISH_COUNT];
+
+        SolarApocalypseEffect(int sunId, Vec3 startSunPos, int duration, float sunRadius) {
+            this.sunId = sunId;
+            this.maxAge = Math.max(80, duration);
+            this.sunRadius = Math.max(4.5f, sunRadius);
+            this.prevPos = startSunPos;
+            this.curPos = startSunPos;
+            this.targetPos = startSunPos;
+
+            Random r = new Random(sunId * 9187L + 1337L);
+            for (int i = 0; i < CLOUD_COUNT; i++) {
+                clAngle[i] = r.nextFloat() * (float) (Math.PI * 2.0);
+                clPassPhase[i] = r.nextFloat();
+                if (i < 8) {
+                    // Внутренние пушистые солнечно-белые облака
+                    clStorm[i] = false;
+                    clDist[i] = sunRadius * (1.55f + r.nextFloat() * 0.72f);
+                    clY[i] = (r.nextFloat() - 0.5f) * 8.5f;
+                    clScale[i] = 2.6f + r.nextFloat() * 1.9f;
+                    clSpeed[i] = (0.14f + r.nextFloat() * 0.14f) * (i % 2 == 0 ? 1f : -1f);
+                } else if (i < 18) {
+                    // Внешние тяжёлые грозовые тучи с молниями!
+                    clStorm[i] = true;
+                    clDist[i] = sunRadius * (2.15f + r.nextFloat() * 0.95f);
+                    clY[i] = -6.2f + r.nextFloat() * 8.8f;
+                    clScale[i] = 3.4f + r.nextFloat() * 2.4f;
+                    clSpeed[i] = (0.09f + r.nextFloat() * 0.11f) * (i % 3 == 0 ? -1f : 1f);
+                } else {
+                    // Пролетающие мимо Солнца облака (иногда проплывают сквозь горизонт и тают!)
+                    clStorm[i] = (i % 2 == 0);
+                    clDist[i] = sunRadius * (1.35f + r.nextFloat() * 1.35f);
+                    clY[i] = -5.0f + r.nextFloat() * 10.5f;
+                    clScale[i] = 3.2f + r.nextFloat() * 2.2f;
+                    clSpeed[i] = 0.09f + r.nextFloat() * 0.08f;
+                }
+            }
+
+            for (int i = 0; i < FISH_COUNT; i++) {
+                fOrbitAng[i] = (float) (i * (Math.PI * 2.0 / FISH_COUNT)) + r.nextFloat() * 0.4f;
+                fOrbitSpd[i] = (0.48f + r.nextFloat() * 0.42f) * (i % 3 == 0 ? -1f : 1f);
+                fOrbitRad[i] = sunRadius * (1.42f + r.nextFloat() * 1.25f);
+                fOrbitY[i] = -5.5f + r.nextFloat() * 11.5f;
+                fSize[i] = 1.65f + r.nextFloat() * 1.35f;
+                fPhase[i] = r.nextFloat() * 6.28f;
+                fColorKind[i] = i % 4; // 0=жемчужно-золотая, 1=небесно-голубая, 2=лавандовая, 3=серебристо-белая
+                fScattering[i] = false;
+                fNextScatterTick[i] = 28 + r.nextInt(140);
+                fScatterOrigin[i] = startSunPos;
+                fScatterDir[i] = new Vec3(1, 0, 0);
+            }
+        }
+
+        void updateTarget(Vec3 newTarget, int signal) {
+            this.targetPos = newTarget;
+            if (signal == 2 && !finaleScatterTriggered) {
+                finaleScatterTriggered = true;
+                for (int i = 0; i < FISH_COUNT; i++) {
+                    triggerFishScatter(i, curPos, age * 0.05f, true);
+                }
+            }
+        }
+
+        private Vec3 computeFishOrbitPos(int i, Vec3 sunC, float timeSec, float ease) {
+            double ang = fOrbitAng[i] + timeSec * fOrbitSpd[i];
+            double rad = fOrbitRad[i] * ease * (0.94 + 0.08 * Math.sin(timeSec * 0.9 + fPhase[i]));
+            double yy = fOrbitY[i] * ease + Math.sin(timeSec * 1.65 + fPhase[i]) * 1.45;
+            return sunC.add(Math.cos(ang) * rad, yy, Math.sin(ang) * rad);
+        }
+
+        private void triggerFishScatter(int i, Vec3 sunC, float approxTime, boolean radialBurst) {
+            Vec3 pos = computeFishOrbitPos(i, sunC, approxTime, 1.0f);
+            Vec3 out = pos.subtract(sunC);
+            if (out.lengthSqr() < 1e-4) out = new Vec3(Math.cos(i), 0.1, Math.sin(i));
+            out = out.normalize();
+            double pitchJitter = (RNG.nextDouble() - 0.42) * (radialBurst ? 0.55 : 0.70);
+            double yawJitter = (RNG.nextDouble() - 0.5) * (radialBurst ? 0.45 : 0.95);
+            double ca = Math.cos(yawJitter), sa = Math.sin(yawJitter);
+            Vec3 dir = new Vec3(out.x * ca - out.z * sa, out.y * 0.5 + pitchJitter, out.x * sa + out.z * ca).normalize();
+
+            fScattering[i] = true;
+            fScatterAge[i] = 0;
+            fScatterMax[i] = radialBurst ? 28 : (38 + RNG.nextInt(26));
+            fScatterOrigin[i] = pos.subtract(sunC); // смещение относительно Солнца
+            fScatterDir[i] = dir;
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age < maxAge - 10) {
-                for (int i = 0; i < 6; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                    boolean gold = (i % 2 == 0);
-                    spawnEmber(center.add(Math.cos(a) * r, gold ? 0.3 : 10.5, Math.sin(a) * r),
-                            new Vec3(0, gold ? 0.16 : -0.45, 0), 0.14f, 24,
-                            gold ? 1.00f : 0.50f, gold ? 0.90f : 0.86f, gold ? 0.42f : 1.00f);
+            prevPos = curPos;
+            // Шёлковое плавное следование Солнца за игроком (0 рывков!)
+            curPos = curPos.lerp(targetPos, 0.14);
+
+            float approxTime = age * 0.05f;
+            // Периодически отдельные облачные рыбы срываются с орбиты и разлетаются в разные стороны!
+            for (int i = 0; i < FISH_COUNT; i++) {
+                if (fScattering[i]) {
+                    fScatterAge[i]++;
+                    if (!finaleScatterTriggered && fScatterAge[i] >= fScatterMax[i]) {
+                        fScattering[i] = false;
+                        fNextScatterTick[i] = age + 55 + RNG.nextInt(110);
+                    }
+                } else if (!finaleScatterTriggered && age < maxAge - 34 && age >= fNextScatterTick[i]) {
+                    triggerFishScatter(i, curPos, approxTime, false);
+                }
+            }
+
+            // Мягкие золотые солнечные искры и грозовые брызги вокруг Солнца
+            if (age < maxAge - 12 && age % 2 == 0) {
+                for (int k = 0; k < 5; k++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0;
+                    double r = sunRadius * (0.9 + RNG.nextDouble() * 1.9);
+                    double yy = (RNG.nextDouble() - 0.5) * 10.0;
+                    boolean stormRain = (k == 4);
+                    spawnEmber(curPos.add(Math.cos(a) * r, yy, Math.sin(a) * r),
+                            new Vec3(0, stormRain ? -0.45 : 0.08, 0),
+                            stormRain ? 0.12f : 0.18f, 24,
+                            stormRain ? 0.50f : 1.00f, stormRain ? 0.88f : 0.90f, stormRain ? 1.00f : 0.42f);
                 }
             }
             return age < maxAge;
@@ -11284,56 +11433,205 @@ public class VfxEngine {
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 sunC = prevPos.lerp(curPos, partialTick);
             float cur = age + partialTick;
-            float open = Math.min(1f, cur / 14f);
-            float ease = 1f - (1f - open) * (1f - open);
-            float fade = cur > (maxAge - 14f) ? Math.max(0f, 1f - (cur - (maxAge - 14f)) / 14f) : 1.0f;
+            float open = Math.min(1f, cur / 22.0f);
+            float ease = 1f - (1f - open) * (1f - open) * (1f - open);
+            float fade = cur > (maxAge - 16f) ? Math.max(0f, 1f - (cur - (maxAge - 16f)) / 16.0f) : 1.0f;
             float env = ease * fade;
 
-            Vec3 sunCenter = center.add(0, 12.2, 0);
+            float pulse = 1.0f + 0.03f * (float) Math.sin(timeSec * 3.2f);
+            float novaBoost = cur > (maxAge - 20f) ? (1.0f + ((cur - (maxAge - 20f)) / 20.0f) * 1.25f) : 1.0f;
+            float rSun = sunRadius * env * pulse * novaBoost;
 
-            // 1. ВЕЛИКОЕ ПЫЛАЮЩЕЕ 3D-СОЛНЦЕ В САМОМ ЦЕНТРЕ НЕБЕС (плюс расширение в Сверхновую в финале!)
-            float novaBoost = cur > (maxAge - 18f) ? (1.0f + ((cur - (maxAge - 18f)) / 18f) * 1.4f) : 1.0f;
-            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
-            VfxMeshBuilder.drawPlasmaSphere(poseStack, sunCenter, 2.35f * env * novaBoost, 12, 18, timeSec * 2.4f,
-                    1.00f, 0.88f, 0.36f, 0.95f * fade);
-            VfxMeshBuilder.drawPlasmaSphere(poseStack, sunCenter, 1.55f * env * novaBoost, 10, 14, -timeSec * 3.2f,
-                    1.00f, 0.99f, 0.90f, fade);
-            VfxMeshBuilder.drawArmillarySphere(poseStack, sunCenter, 3.65f * env, timeSec * 1.15f,
-                    1.00f, 0.90f, 0.46f, 0.86f * fade);
+            // 1. ИСПОЛИНСКОЕ СОЛНЦЕ (чёткое раскалённое ядро + кипящая фотосфера + широчайшая корона!)
+            // Плотная золотисто-оранжевая фотосфера (beginTranslucent -> читается ярко и мощно даже днём!)
+            VfxMeshBuilder.beginTranslucent(ModShaders.FIRE_PLASMA);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, sunC, rSun * 0.92f, 16, 24, timeSec * 1.4f,
+                    1.00f, 0.76f, 0.20f, 0.94f * fade);
             VfxMeshBuilder.endAdditive();
 
-            // 2. КОЛЬЦО ИЗ 10 МОГУЧИХ ГРОЗОВЫХ ТУЧ ВОКРУГ СОЛНЦА (ModShaders.STORM_CLOUD!)
+            // Ослепительное бело-золотое внутреннее ядро + многослойная солнечная корона + 2 кольца-астролябии!
+            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, sunC, rSun * 0.70f, 12, 18, -timeSec * 2.2f,
+                    1.00f, 0.99f, 0.88f, 0.96f * fade);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, sunC, rSun * 1.18f, 14, 20, timeSec * 1.8f,
+                    1.00f, 0.86f, 0.32f, 0.62f * fade);
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, sunC, rSun * 1.48f, 12, 18, -timeSec * 1.1f,
+                    1.00f, 0.72f, 0.22f, 0.28f * fade);
+            VfxMeshBuilder.drawArmillarySphere(poseStack, sunC, sunRadius * 1.38f * env, timeSec * 0.55f,
+                    1.00f, 0.90f, 0.44f, 0.52f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. ОБЛАКА ВОКРУГ СОЛНЦА (10 грозовых туч + 8 золотых пушистых + 6 пролетающих мимо!)
+            // 2a. Золотисто-белые освещённые Солнцем облака (ModShaders.CLOUD_FLUFF)
+            VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
+            for (int i = 0; i < CLOUD_COUNT; i++) {
+                if (clStorm[i]) continue;
+                renderSingleCloud(poseStack, i, sunC, ease, fade, timeSec, false);
+            }
+            VfxMeshBuilder.endAdditive();
+
+            // 2b. Тяжёлые тёмные грозовые тучи со вспышками молний внутри (ModShaders.STORM_CLOUD)
             VfxMeshBuilder.beginTranslucent(ModShaders.STORM_CLOUD);
-            for (int k = 0; k < 10; k++) {
-                double a = timeSec * 0.24 + k * (Math.PI * 2.0 / 10.0);
-                Vec3 cp = center.add(Math.cos(a) * (radius * 0.82) * ease, 11.2 + Math.sin(timeSec * 1.2 + k) * 0.45, Math.sin(a) * (radius * 0.82) * ease);
-                VfxMeshBuilder.drawCloudCluster(poseStack, cp, 3.2f * env, 1.75f * env, 3.2f * env,
-                        5, timeSec * 0.9f, k * 3.1f, 0.90f, 0.94f, 1.00f, 0.92f * fade);
+            for (int i = 0; i < CLOUD_COUNT; i++) {
+                if (!clStorm[i]) continue;
+                renderSingleCloud(poseStack, i, sunC, ease, fade, timeSec, true);
             }
             VfxMeshBuilder.endAdditive();
 
-            // 3. 4 ОРБИТАЛЬНЫХ СОЛНЕЧНЫХ ЛУЧА, СМЕТАЮЩИХ ПОЛЕ БОЯ ПО КРУГУ!
-            double baseAng = cur * 0.055;
-            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
-            for (int b = 0; b < 4; b++) {
-                double a = baseAng + b * (Math.PI * 0.5);
-                Vec3 bGround = center.add(Math.cos(a) * 6.5 * ease, 0.0, Math.sin(a) * 6.5 * ease);
-                Vec3 bTop = bGround.add(0, 12.2, 0);
-                VfxMeshBuilder.drawSunbeamCone(poseStack, bTop, bGround,
-                        0.75f * env, 2.05f * env, timeSec * 2.2f + b, 1.00f, 0.88f, 0.36f, 0.72f * fade);
-                VfxMeshBuilder.drawSunbeamCone(poseStack, bTop, bGround,
-                        0.32f * env, 0.85f * env, -timeSec * 3.0f + b, 1.00f, 0.99f, 0.88f, 0.85f * fade);
+            // 2c. Вспыхивающие зарницы между грозовыми тучами в кольце Солнца!
+            if (((int) (timeSec * 5.5f)) % 2 == 0) {
+                VfxMeshBuilder.beginAdditive(ModShaders.LIGHTNING_ARC);
+                long seed = (long) (timeSec * 12.0f) + sunId * 17L;
+                int sIdx = 8 + (int) (Math.abs(seed) % 9);
+                int sNxt = (sIdx == 17) ? 8 : (sIdx + 1);
+                Vec3 p1 = getOrbitCloudPos(sIdx, sunC, ease, timeSec);
+                Vec3 p2 = getOrbitCloudPos(sNxt, sunC, ease, timeSec);
+                VfxMeshBuilder.drawLightningBolt(poseStack, p1, p2, camPos, 0.28f * env, 9, seed,
+                        0.52f, 0.94f, 1.00f, 0.86f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 3. СТАЯ ИЗ 16 ГРАЦИОЗНЫХ 3D ОБЛАЧНЫХ РЫБ (кружатся вокруг Солнца и разлетаются в стороны!)
+            VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
+            for (int i = 0; i < FISH_COUNT; i++) {
+                Vec3 fPos;
+                Vec3 fDir;
+                float fAlpha = 0.94f * fade;
+                float swimRate = fScattering[i] ? 10.5f : 5.8f;
+
+                if (fScattering[i]) {
+                    float sp = Math.min(1f, (fScatterAge[i] + partialTick) / Math.max(1f, (float) fScatterMax[i]));
+                    float travel = sp * (finaleScatterTriggered ? 34.0f : 26.0f);
+                    // Лёгкая плавная дуга в полёте
+                    Vec3 side = fScatterDir[i].cross(new Vec3(0, 1, 0));
+                    if (side.lengthSqr() < 1e-4) side = new Vec3(1, 0, 0);
+                    else side = side.normalize();
+                    double curve = Math.sin(sp * Math.PI * 2.0) * 1.45;
+                    fPos = sunC.add(fScatterOrigin[i]).add(fScatterDir[i].scale(travel)).add(side.scale(curve));
+                    fDir = fScatterDir[i];
+                    fAlpha *= (sp > 0.65f ? Math.max(0f, 1f - (sp - 0.65f) / 0.35f) : 1.0f);
+                } else {
+                    fPos = computeFishOrbitPos(i, sunC, timeSec, ease);
+                    Vec3 ahead = computeFishOrbitPos(i, sunC, timeSec + 0.08f, ease);
+                    fDir = ahead.subtract(fPos);
+                    // Плавное появление рыбы обратно на орбите после разлёта
+                    if (age > 30 && fNextScatterTick[i] - age > 40) {
+                        fAlpha *= Math.min(1f, ease);
+                    }
+                }
+
+                float fr, fg, fb;
+                switch (fColorKind[i]) {
+                    case 0 -> { fr = 1.00f; fg = 0.94f; fb = 0.72f; } // жемчужно-золотая
+                    case 1 -> { fr = 0.76f; fg = 0.94f; fb = 1.00f; } // небесно-голубая
+                    case 2 -> { fr = 0.90f; fg = 0.84f; fb = 1.00f; } // нежно-лавандовая
+                    default -> { fr = 0.98f; fg = 0.98f; fb = 1.00f; } // чисто-облачная белая
+                }
+
+                VfxMeshBuilder.drawCloudFish3D(poseStack, fPos, fDir, fSize[i] * env,
+                        timeSec * swimRate + fPhase[i], fr, fg, fb, fAlpha);
             }
             VfxMeshBuilder.endAdditive();
 
-            // 4. Небесные рунические круги домена на земле
+            // 4. Мягкий широкий золотистый ореол Солнца далеко внизу под ним (лёгкий акцент без спама!)
             VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * ease, timeSec * 0.40f, 1.00f, 0.88f, 0.40f, 0.88f * fade);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.14, 0), new Vec3(0, 1, 0),
-                    radius * 0.52f * ease, -timeSec * 0.90f, 0.48f, 0.92f, 1.00f, 0.82f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, sunC.add(0, -sunRadius * 0.15, 0), new Vec3(0, 1, 0),
+                    sunRadius * 1.85f * env, timeSec * 0.25f, 1.00f, 0.88f, 0.42f, 0.34f * fade);
             VfxMeshBuilder.endAdditive();
+        }
+
+        private Vec3 getOrbitCloudPos(int i, Vec3 sunC, float ease, float timeSec) {
+            double ang = clAngle[i] + timeSec * clSpeed[i];
+            double dist = clDist[i] * ease;
+            double yy = clY[i] * ease + Math.sin(timeSec * 0.9 + i * 1.7) * 0.65;
+            return sunC.add(Math.cos(ang) * dist, yy, Math.sin(ang) * dist);
+        }
+
+        private void renderSingleCloud(PoseStack poseStack, int i, Vec3 sunC, float ease, float fade, float timeSec, boolean storm) {
+            Vec3 cp;
+            float localFade = fade;
+            if (i < 18) {
+                cp = getOrbitCloudPos(i, sunC, ease, timeSec);
+            } else {
+                // Пролетающие мимо Солнца облака (цикл 0..1 -> плавно выплывают, проходят рядом и исчезают!)
+                float cycle = (clPassPhase[i] + timeSec * clSpeed[i]) % 1.0f;
+                float passFade = (float) Math.sin(cycle * Math.PI);
+                localFade *= passFade;
+                double windAng = clAngle[i];
+                Vec3 windDir = new Vec3(Math.cos(windAng), 0, Math.sin(windAng));
+                Vec3 windSide = new Vec3(-Math.sin(windAng), 0, Math.cos(windAng));
+                double along = (cycle - 0.5) * (sunRadius * 7.2);
+                double lateral = ((i % 2 == 0) ? 1.0 : -1.0) * clDist[i] * 0.72;
+                cp = sunC.add(windDir.scale(along)).add(windSide.scale(lateral)).add(0, clY[i] * ease, 0);
+            }
+
+            float sc = clScale[i] * ease * fade;
+            if (sc <= 0.1f || localFade <= 0.02f) return;
+
+            if (storm) {
+                VfxMeshBuilder.drawCloudCluster(poseStack, cp, sc, sc * 0.52f, sc,
+                        4, timeSec * 0.85f, i * 3.1f + sunId, 0.84f, 0.88f, 1.00f, 0.92f * localFade);
+            } else {
+                VfxMeshBuilder.drawCloudCluster(poseStack, cp, sc, sc * 0.48f, sc,
+                        4, timeSec * 0.65f, i * 2.3f + sunId, 1.00f, 0.95f, 0.84f, 0.88f * localFade);
+            }
+        }
+    }
+
+    // 9B. СЕРВЕРНАЯ РАЗЛЕТАЮЩАЯСЯ 3D ОБЛАЧНАЯ РЫБА (летит от Солнца в разные стороны со шлейфом сияющего тумана!)
+    private static class CloudFishProjectileEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel, dir;
+        final float scale;
+        final float phase;
+        final List<Vec3> trail = new ArrayList<>();
+        int age = 0;
+
+        CloudFishProjectileEffect(Vec3 start, Vec3 vel, float scale) {
+            this.pos = start; this.prevPos = start; this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : vel.normalize();
+            this.scale = scale;
+            this.phase = RNG.nextFloat() * 6.28f;
+            trail.add(start);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            pos = pos.add(vel);
+            trail.add(pos);
+            if (trail.size() > 11) trail.remove(0);
+            if (age % 2 == 0) {
+                boolean gold = (age % 4 == 0);
+                spawnEmber(pos.add((RNG.nextDouble() - 0.5) * 0.45, (RNG.nextDouble() - 0.5) * 0.45, (RNG.nextDouble() - 0.5) * 0.45),
+                        vel.scale(-0.06).add(0, 0.02, 0), 0.12f, 14,
+                        gold ? 1.00f : 0.72f, gold ? 0.94f : 0.94f, gold ? 0.56f : 1.00f);
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && !mc.level.getBlockState(BlockPos.containing(pos)).isAir()) return false;
+            return age < 30;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float t = (age + partialTick) / 30.0f;
+            float fade = t > 0.70f ? Math.max(0f, 1f - (t - 0.70f) / 0.30f) : 1.0f;
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
+            VfxMeshBuilder.drawCloudFish3D(poseStack, cur, dir, scale * 1.15f,
+                    timeSec * 12.0f + phase, 1.00f, 0.95f, 0.78f, 0.95f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.26f * scale * fade,
+                        0.84f, 0.94f, 1.00f, 0.72f * fade);
+                VfxMeshBuilder.endAdditive();
+            }
         }
     }
 
