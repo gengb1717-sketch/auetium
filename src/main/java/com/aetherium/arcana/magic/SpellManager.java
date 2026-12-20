@@ -1896,24 +1896,19 @@ public class SpellManager {
 
             // ==================== AWAKENED FIRE SCHOOL (v0.45.0 — PRIMORDIAL FLAME!) ====================
             case AWAKENED_PHOENIX_WINGS -> {
-                // 1. «Крылья Феникса»: 2 огромных огненных крыла + 2 скрещивающиеся волны пламени (24 бл.) + 6 самонаводящихся перьев!
+                // 1. «Росчерк Феникса» (v0.46.0): 3 широких объёмных 3D огненных полумесяца (горизонтальный + X-удар!)
                 Vec3 flat = flatDirection(look);
-                level.playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.45f, 0.88f);
-                level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.45f, 0.72f);
-                scheduleTask(new PhoenixWingsSlashTask(level, player.getUUID(), castOrigin, look.normalize()));
-                PacketDistributor.sendToPlayersNear(level, null, castOrigin.x, castOrigin.y, castOrigin.z, 190.0,
-                        new VfxPayload(VfxPayload.TYPE_PHOENIX_WINGS_SLASH, castOrigin.x, castOrigin.y, castOrigin.z,
-                                flat.x, player.getId(), flat.z, 1.25f));
+                level.playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.45f, 0.85f);
+                scheduleTask(new PhoenixTripleSlashTask(level, player.getUUID(), flat));
             }
             case AWAKENED_FOX_TAILS -> {
-                // 2. «Девять Хвостов Лисы»: 9 шёлковых пылающих хвостов хлещут веером (18 бл.) + 5 самонаводящихся лисьих огоньков!
-                Vec3 flat = flatDirection(look);
+                // 2. «Огни Кицунэ» (v0.46.0): 9 пышных 3D-хвостов пламени + 9 парящих лисьих огоньков (4.5с)!
                 level.playSound(null, player.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.45f, 1.05f);
                 level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.15f, 1.45f);
-                scheduleTask(new FoxNineTailsTask(level, player.getUUID()));
-                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.2, player.getZ(), 190.0,
+                scheduleTask(new KitsuneWispsTask(level, player.getUUID()));
+                PacketDistributor.sendToPlayersNear(level, null, player.getX(), player.getY() + 1.2, player.getZ(), 200.0,
                         new VfxPayload(VfxPayload.TYPE_FOX_NINE_TAILS, player.getX(), player.getY(), player.getZ(),
-                                player.getId(), 36, Math.atan2(-flat.x, flat.z), 1.0f));
+                                player.getId(), 90, 0, 1.0f));
             }
             case AWAKENED_EARTH_ERUPTION -> {
                 // 3. «Извержение Земли»: 6 магмовых разломов (10 бл.) -> спустя 0.6с взмывают 7 18-м гейзеров лавы + кипящая корка 3.5с!
@@ -1926,10 +1921,15 @@ public class SpellManager {
                                 level.random.nextFloat() * 6.28318f, 96, 0, 10.0f));
             }
             case AWAKENED_FOX_DASH -> {
-                // 4. «Пляска Огненной Лисы»: дух Кицунэ с 5 хвостами-лентами зигзагом пронзает до 6 врагов в 16 бл.!
-                Vec3 flat = flatDirection(look);
-                level.playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.35f, 1.35f);
-                scheduleTask(new FireFoxDashTask(level, player.getUUID(), player.position().add(0, 1.1, 0), flat));
+                // 4. «Печать Огненной Лисы» (v0.46.0): 5-конечная магмовая звезда + 5 объёмных духов Кицунэ сходятся в центр!
+                Vec3 center = snapToSurface(level, raycastGround(level, player, 24.0));
+                float yaw = level.random.nextFloat() * 6.28318f;
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.55f, 1.15f);
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.45f, 1.05f);
+                scheduleTask(new KitsuneSealTask(level, player.getUUID(), center));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 2.0, center.z, 210.0,
+                        new VfxPayload(VfxPayload.TYPE_FIRE_FOX_DASH_CHAIN, center.x, center.y, center.z,
+                                yaw, 56, 0, 8.5f));
             }
             case AWAKENED_PHOENIX_REBIRTH -> {
                 // 5. «Возрождение Феникса»: взлёт на 12-бл. крыльях феникса (3с), +10 HP, очищение дебаффов, дождь перьев и взрыв!
@@ -1974,25 +1974,26 @@ public class SpellManager {
                                 player.getId(), 64, 0, 6.2f));
             }
             case AWAKENED_SOLAR_FLARES -> {
-                // 6. «Алые Протуберанцы»: 6 исполинских 9-м дуг солнечной плазмы (11 бл., 3.5с) -> взрывной дождь искр!
+                // 6. «Врата Пекла» (v0.46.0): 6 исполинских 11-м обсидианово-огненных клинков + живая стена пламени (4.5с) -> обрушение внутрь!
                 Vec3 center = snapToSurface(level, raycastGround(level, player, 24.0));
+                float yaw = level.random.nextFloat() * 6.28318f;
+                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.85f, 0.45f);
                 level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.75f, 0.65f);
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.15f, 0.92f);
-                scheduleTask(new SolarFlaresTask(level, player.getUUID(), center));
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 3.0, center.z, 210.0,
+                scheduleTask(new InfernoGatesTask(level, player.getUUID(), center));
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 3.0, center.z, 220.0,
                         new VfxPayload(VfxPayload.TYPE_SOLAR_FLARES, center.x, center.y, center.z,
-                                level.random.nextFloat() * 6.28318f, 76, 0, 11.0f));
+                                yaw, 98, 0, 10.0f));
             }
             case AWAKENED_PHOENIX_DESCENT -> {
-                // 7. «Пикирование Феникса»: 18-бл. пылающий Феникс рождается в небе (+26 бл.), делает круг и пикирует в цель (28 бл.)!
+                // 7. «Пикирование Феникса» (v0.46.0): низкий круг с поджогом стены огня (1.5с) -> свеча на +28 бл. (0.8с) -> зависание (0.5с) -> пикирование в центр!
                 Vec3 target = snapToSurface(level, raycastGround(level, player, 28.0));
                 Vec3 flat = flatDirection(look);
-                level.playSound(null, target.x, target.y + 16.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.45f, 1.48f);
-                level.playSound(null, target.x, target.y + 16.0, target.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.55f, 1.35f);
-                scheduleTask(new PhoenixDescentTask(level, player.getUUID(), target));
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y + 12.0, target.z, 240.0,
+                level.playSound(null, target.x, target.y + 6.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.45f, 1.55f);
+                level.playSound(null, target.x, target.y + 6.0, target.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.75f, 0.78f);
+                scheduleTask(new PhoenixDescentTask(level, player.getUUID(), target, flat));
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y + 10.0, target.z, 250.0,
                         new VfxPayload(VfxPayload.TYPE_PHOENIX_DESCENT, target.x, target.y, target.z,
-                                flat.x, 48, flat.z, 9.0f));
+                                flat.x, 100, flat.z, 11.5f));
             }
             case AWAKENED_FALLING_SUN -> {
                 // 8. Ульта «Падение Солнца»: 2.6с разгорается 17-бл. Солнце (+28 бл.) -> 1.6с медленно падает -> катаклизм 24 бл. + 10с лавы!
@@ -9728,56 +9729,88 @@ public class SpellManager {
     // AWAKENED FIRE SCHOOL TASKS (v0.45.0 — PRIMORDIAL FLAME!)
     // =========================================================================
 
-    // 1. КРЫЛЬЯ ФЕНИКСА — 2 скрещивающиеся волны (24 бл.) + 6 самонаводящихся золотых перьев!
-    private static class PhoenixWingsSlashTask implements ActiveSpellInstance {
+    // 1. РОСЧЕРК ФЕНИКСА (v0.46.0: 3 широких объёмных 3D огненных полумесяца — горизонтальный + X-удар!)
+    private static class PhoenixTripleSlashTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private Vec3 pos;
-        private final Vec3 dir, right;
-        private final Set<UUID> waveHit = new HashSet<>();
+        private final Vec3 initFlat;
         private int age = 0;
 
-        PhoenixWingsSlashTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 dir) {
-            this.level = level; this.casterId = casterId; this.pos = start;
-            this.dir = dir.normalize();
-            Vec3 f = flatDirection(this.dir);
-            this.right = f.cross(new Vec3(0, 1, 0)).normalize();
+        PhoenixTripleSlashTask(ServerLevel level, UUID casterId, Vec3 initFlat) {
+            this.level = level; this.casterId = casterId; this.initFlat = initFlat.normalize();
         }
 
         @Override
         public boolean tick() {
             age++;
-            Vec3 next = pos.add(dir.scale(1.85));
-            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(2.4, 2.2, 2.4),
-                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                if (waveHit.add(e.getUUID())) {
-                    float dmg = e.isOnFire() ? 12.8f : 9.5f;
-                    dealFireMagicDamage(level, casterId, e, dmg, 5.0f, "awakened_phoenix_wings", 1);
-                }
-            }
-            pos = next;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            if (caster == null || !caster.isAlive() || caster.isRemoved() || caster.serverLevel() != level) return false;
 
-            // Тик 5: выпускаем 6 самонаводящихся огненных перьев веером из крыльев!
-            if (age == 5) {
-                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-                if (caster != null && caster.isAlive() && caster.serverLevel() == level) {
-                    Vec3 eye = caster.getEyePosition();
-                    for (int i = 0; i < 6; i++) {
-                        double sideOff = (i - 2.5) * 0.95;
-                        Vec3 sp = eye.add(right.scale(sideOff)).add(0, 0.55 + Math.abs(i - 2.5) * 0.25, 0).subtract(dir.scale(0.6));
-                        Vec3 fDir = dir.add(right.scale(sideOff * 0.14)).add(0, 0.12, 0).normalize();
-                        scheduleTask(new HomingFlameProjTask(level, casterId, sp, fDir.scale(1.45), 3.8f, 1.35f, false, "awakened_phoenix_wings"));
-                        PacketDistributor.sendToPlayersNear(level, null, sp.x, sp.y, sp.z, 170.0,
-                                new VfxPayload(VfxPayload.TYPE_PHOENIX_FEATHER_HOMING, sp.x, sp.y, sp.z,
-                                        fDir.x * 1.45, fDir.y * 1.45, fDir.z * 1.45, 1.0f));
+            if (age == 1 || age == 5 || age == 10) {
+                int idx = (age == 1) ? 0 : ((age == 5) ? 1 : 2);
+                Vec3 dir = caster.getLookAngle().normalize();
+                Vec3 start = caster.getEyePosition().add(dir.scale(1.2)).add(0.0, -0.25, 0.0);
+                float roll = (idx == 0) ? 0.0f : ((idx == 1) ? 0.68f : -0.68f);
+                boolean third = (idx == 2);
+
+                level.playSound(null, start.x, start.y, start.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS,
+                        third ? 1.65f : 1.25f, third ? 0.65f : (0.95f + idx * 0.12f));
+                scheduleTask(new FlameSlashProjTask(level, casterId, start, dir, third));
+                PacketDistributor.sendToPlayersNear(level, null, start.x, start.y, start.z, 190.0,
+                        new VfxPayload(VfxPayload.TYPE_PHOENIX_WINGS_SLASH, start.x, start.y, start.z,
+                                dir.x, dir.y, dir.z, roll));
+            }
+            return age < 12;
+        }
+    }
+
+    private static class FlameSlashProjTask implements ActiveSpellInstance {
+        private final ServerLevel level;
+        private final UUID casterId;
+        private Vec3 pos;
+        private final Vec3 dir;
+        private final boolean isFinisher;
+        private final Set<UUID> hit = new HashSet<>();
+        private int age = 0;
+
+        FlameSlashProjTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 dir, boolean isFinisher) {
+            this.level = level; this.casterId = casterId; this.pos = start;
+            this.dir = dir.normalize(); this.isFinisher = isFinisher;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            Vec3 next = pos.add(dir.scale(1.95));
+            double rad = isFinisher ? 3.2 : 2.7;
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(rad, 2.2, rad),
+                    ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                if (hit.add(e.getUUID())) {
+                    float base = isFinisher ? 13.5f : 8.0f;
+                    dealFireMagicDamage(level, casterId, e, e.isOnFire() ? base * 1.35f : base, 5.0f, "awakened_phoenix_wings", isFinisher ? 2 : 1);
+                    if (isFinisher) {
+                        Vec3 vp = e.position().add(0.0, 0.4, 0.0);
+                        level.playSound(null, vp.x, vp.y + 1.0, vp.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.95f, 1.05f);
+                        PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 160.0,
+                                new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, vp.x, vp.y, vp.z, 0, 1, 0, 2.0f));
                     }
                 }
             }
+            BlockHitResult bHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (bHit.getType() != HitResult.Type.MISS) {
+                if (isFinisher) {
+                    Vec3 loc = bHit.getLocation();
+                    PacketDistributor.sendToPlayersNear(level, null, loc.x, loc.y, loc.z, 160.0,
+                            new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, loc.x, loc.y, loc.z, 0, 1, 0, 1.85f));
+                }
+                return false;
+            }
+            pos = next;
             return age < 14;
         }
     }
 
-    // Универсальный самонаводящийся снаряд (золотое перо феникса или лисий огонёк Кицунэ-би!)
+    // Универсальный самонаводящийся снаряд (перо для Возрождения Феникса или лисий огонёк Кицунэ!)
     private static class HomingFlameProjTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
@@ -9785,55 +9818,75 @@ public class SpellManager {
         private final float baseDmg, burnMult;
         private final boolean isFoxfire;
         private final String spellId;
+        private final Map<UUID, Integer> wispStacks;
         private int age = 0;
 
         HomingFlameProjTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 vel,
                             float baseDmg, float burnMult, boolean isFoxfire, String spellId) {
+            this(level, casterId, start, vel, baseDmg, burnMult, isFoxfire, spellId, null);
+        }
+
+        HomingFlameProjTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 vel,
+                            float baseDmg, float burnMult, boolean isFoxfire, String spellId, Map<UUID, Integer> wispStacks) {
             this.level = level; this.casterId = casterId; this.pos = start; this.vel = vel;
-            this.baseDmg = baseDmg; this.burnMult = burnMult; this.isFoxfire = isFoxfire; this.spellId = spellId;
+            this.baseDmg = baseDmg; this.burnMult = burnMult; this.isFoxfire = isFoxfire;
+            this.spellId = spellId; this.wispStacks = wispStacks;
         }
 
         @Override
         public boolean tick() {
             age++;
-            LivingEntity prey = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(14.0),
+            LivingEntity prey = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(16.0),
                             e -> e.isAlive() && !e.getUUID().equals(casterId))
                     .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(pos) * (e.isOnFire() ? 0.5 : 1.0))).orElse(null);
             if (prey != null) {
-                Vec3 des = prey.position().add(0, prey.getBbHeight() * 0.55, 0).subtract(pos).normalize().scale(vel.length());
-                vel = vel.lerp(des, isFoxfire ? 0.24 : 0.28);
+                Vec3 des = prey.position().add(0.0, prey.getBbHeight() * 0.55, 0.0).subtract(pos).normalize().scale(vel.length());
+                vel = vel.lerp(des, isFoxfire ? 0.28 : 0.26);
             }
             Vec3 next = pos.add(vel);
-            List<LivingEntity> hits = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(1.25),
+            List<LivingEntity> hits = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, next).inflate(1.35),
                     e -> e.isAlive() && !e.getUUID().equals(casterId));
             if (!hits.isEmpty()) {
                 LivingEntity victim = hits.get(0);
-                float dmg = victim.isOnFire() ? (baseDmg * burnMult) : baseDmg;
-                dealFireMagicDamage(level, casterId, victim, dmg, 4.0f, spellId, 1);
-                if (isFoxfire && victim.isAlive()) {
-                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, false));
+                Vec3 vp = victim.position().add(0.0, victim.getBbHeight() * 0.55, 0.0);
+                if (isFoxfire) {
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(vp, vp).inflate(2.8),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                        float dmg = e == victim ? baseDmg : baseDmg * 0.65f;
+                        if (wispStacks != null && e == victim) {
+                            int st = wispStacks.merge(e.getUUID(), 1, Integer::sum);
+                            if (st >= 3) {
+                                wispStacks.put(e.getUUID(), 0);
+                                dmg += 9.0f;
+                                level.playSound(null, vp.x, vp.y, vp.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.85f, 1.35f);
+                            }
+                        }
+                        dealFireMagicDamage(level, casterId, e, e.isOnFire() ? dmg * burnMult : dmg, 4.5f, spellId, 1);
+                    }
+                } else {
+                    float dmg = victim.isOnFire() ? (baseDmg * burnMult) : baseDmg;
+                    dealFireMagicDamage(level, casterId, victim, dmg, 4.0f, spellId, 1);
                 }
-                Vec3 vp = victim.position().add(0, victim.getBbHeight() * 0.55, 0);
-                PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 140.0,
-                        new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, vp.x, vp.y, vp.z, 0, 1, 0, isFoxfire ? 0.95f : 0.72f));
+                PacketDistributor.sendToPlayersNear(level, null, vp.x, vp.y, vp.z, 150.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, vp.x, vp.y, vp.z, 0, 1, 0, isFoxfire ? 1.25f : 0.72f));
                 return false;
             }
             BlockHitResult bHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
-            if (bHit.getType() != HitResult.Type.MISS) {
-                return false;
-            }
+            if (bHit.getType() != HitResult.Type.MISS) return false;
             pos = next;
-            return age < (isFoxfire ? 34 : 24);
+            return age < (isFoxfire ? 28 : 24);
         }
     }
 
-    // 2. ДЕВЯТЬ ХВОСТОВ ЛИСЫ — 3 волны веерных ударов (18 бл.) + 5 парящих лисьих огоньков Кицунэ-би!
-    private static class FoxNineTailsTask implements ActiveSpellInstance {
+    // 2. ОГНИ КИЦУНЭ (v0.46.0: 9 пышных 3D-хвостов + 9 поочерёдных самонаводящихся лисьих огоньков!)
+    private static class KitsuneWispsTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
+        private final Map<UUID, Integer> stacks = new HashMap<>();
         private int age = 0;
+        private int launched = 0;
 
-        FoxNineTailsTask(ServerLevel level, UUID casterId) {
+        KitsuneWispsTask(ServerLevel level, UUID casterId) {
             this.level = level; this.casterId = casterId;
         }
 
@@ -9843,36 +9896,25 @@ public class SpellManager {
             ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
             if (caster == null || !caster.isAlive() || caster.isRemoved() || caster.serverLevel() != level) return false;
 
-            // 3 стремительных веерных взмаха (тики 6, 14, 22)
-            if (age == 6 || age == 14 || age == 22) {
-                Vec3 origin = caster.position();
-                Vec3 flat = flatDirection(caster.getLookAngle());
-                double cosHalf = Math.cos(Math.toRadians(48.0));
-                level.playSound(null, origin.x, origin.y + 1.2, origin.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.35f, 0.92f + (age * 0.015f));
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(origin, origin).inflate(18.0, 4.5, 18.0),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
-                    Vec3 to = new Vec3(e.getX() - origin.x, 0, e.getZ() - origin.z);
-                    double d = to.length();
-                    if (d >= 0.4 && d <= 18.0 && to.scale(1.0 / d).dot(flat) >= cosHalf) {
-                        dealFireMagicDamage(level, casterId, e, 6.5f, 4.0f, "awakened_fox_tails", 1);
-                    }
-                }
-            }
-
-            // Тик 24: выпускаем 5 самонаводящихся лисьих огоньков Кицунэ-би!
-            if (age == 24) {
+            // Каждые 6 тиков (тики 12, 18, 24, ..., 60) вылетает 1 из 9 лисьих огоньков!
+            if (launched < 9 && age >= 12 && (age - 12) % 6 == 0) {
+                int idx = launched++;
                 Vec3 flat = flatDirection(caster.getLookAngle());
                 Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
-                for (int i = 0; i < 5; i++) {
-                    double off = (i - 2) * 1.15;
-                    Vec3 sp = caster.position().add(0, 1.9 + (i % 2) * 0.5, 0).add(right.scale(off)).subtract(flat.scale(0.8));
-                    Vec3 vel = flat.add(right.scale(off * 0.22)).add(0, 0.16, 0).normalize().scale(1.05);
-                    scheduleTask(new HomingFlameProjTask(level, casterId, sp, vel, 6.0f, 1.30f, true, "awakened_fox_tails"));
-                    PacketDistributor.sendToPlayersNear(level, null, sp.x, sp.y, sp.z, 160.0,
-                            new VfxPayload(VfxPayload.TYPE_FOXFIRE_ORB, sp.x, sp.y, sp.z, vel.x, vel.y, vel.z, 1.0f));
-                }
+                double ang = (idx - 4.0) * 0.34;
+                Vec3 spawnP = caster.position().add(0.0, 2.2 + Math.abs(idx - 4) * 0.14, 0.0)
+                        .add(right.scale(Math.sin(ang) * 2.2)).subtract(flat.scale(Math.cos(ang) * 0.8));
+                Vec3 aim = raycastGround(level, caster, 24.0).add(0.0, 0.7, 0.0);
+                Vec3 vel = aim.subtract(spawnP);
+                vel = vel.lengthSqr() < 1e-4 ? caster.getLookAngle().normalize() : vel.normalize();
+                vel = vel.scale(1.45);
+
+                level.playSound(null, spawnP.x, spawnP.y, spawnP.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.80f, 1.18f + (idx % 3) * 0.10f);
+                scheduleTask(new HomingFlameProjTask(level, casterId, spawnP, vel, 6.5f, 1.25f, true, "awakened_fox_tails", stacks));
+                PacketDistributor.sendToPlayersNear(level, null, spawnP.x, spawnP.y, spawnP.z, 180.0,
+                        new VfxPayload(VfxPayload.TYPE_FOXFIRE_ORB, spawnP.x, spawnP.y, spawnP.z, vel.x, vel.y, vel.z, 1.25f));
             }
-            return age < 28;
+            return age < 90;
         }
     }
 
@@ -9918,62 +9960,49 @@ public class SpellManager {
         }
     }
 
-    // 4. ПЛЯСКА ОГНЕННОЙ ЛИСЫ — дух Кицунэ с 5 хвостами зигзагом пронзает до 6 врагов в 16 бл.!
-    private static class FireFoxDashTask implements ActiveSpellInstance {
+    // 4. ПЕЧАТЬ ОГНЕННОЙ ЛИСЫ (v0.46.0: 5 объёмных духов Кицунэ сходятся в центр на тике 14 -> взрыв короны пламени на тике 28!)
+    private static class KitsuneSealTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private Vec3 curPos;
-        private final Vec3 initDir;
-        private final Set<UUID> visited = new HashSet<>();
+        private final Vec3 center;
         private int age = 0;
-        private int hop = 0;
-        private static final int MAX_HOPS = 6;
 
-        FireFoxDashTask(ServerLevel level, UUID casterId, Vec3 start, Vec3 flatDir) {
-            this.level = level; this.casterId = casterId; this.curPos = start; this.initDir = flatDir.normalize();
+        KitsuneSealTask(ServerLevel level, UUID casterId, Vec3 center) {
+            this.level = level; this.casterId = casterId; this.center = center;
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (hop < MAX_HOPS && age % 4 == 1) {
-                hop++;
-                LivingEntity next = level.getEntitiesOfClass(LivingEntity.class, new AABB(curPos, curPos).inflate(16.0, 8.0, 16.0),
-                                e -> e.isAlive() && !e.getUUID().equals(casterId) && !visited.contains(e.getUUID()))
-                        .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(curPos))).orElse(null);
-
-                Vec3 nextPos;
-                boolean isFinale = (hop == MAX_HOPS);
-                if (next != null) {
-                    visited.add(next.getUUID());
-                    nextPos = next.position().add(0, next.getBbHeight() * 0.55, 0);
-                    dealFireMagicDamage(level, casterId, next, isFinale ? 20.0f : 13.5f, 5.0f, "awakened_fox_dash", isFinale ? 4 : 2);
-                } else {
-                    // Грациозный свободный S-зигзаг лисы вперёд, если рядом нет врагов!
-                    Vec3 right = initDir.cross(new Vec3(0, 1, 0)).normalize();
-                    double side = ((hop % 2 == 0) ? 1.0 : -1.0) * 3.2;
-                    nextPos = snapToSurface(level, curPos.add(initDir.scale(4.2)).add(right.scale(side))).add(0, 1.35, 0);
-                }
-
-                level.playSound(null, nextPos.x, nextPos.y, nextPos.z,
-                        isFinale ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.FIRECHARGE_USE,
-                        SoundSource.PLAYERS, isFinale ? 1.25f : 0.95f, isFinale ? 1.05f : (1.15f + hop * 0.08f));
-
-                PacketDistributor.sendToPlayersNear(level, null, nextPos.x, nextPos.y, nextPos.z, 190.0,
-                        new VfxPayload(VfxPayload.TYPE_FIRE_FOX_DASH_CHAIN, curPos.x, curPos.y, curPos.z,
-                                nextPos.x, nextPos.y, nextPos.z, isFinale ? 1.65f : 1.05f));
-
-                if (isFinale) {
-                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(nextPos, nextPos).inflate(5.2, 4.0, 5.2),
-                            ent -> ent.isAlive() && ent != next && !ent.getUUID().equals(casterId))) {
-                        dealFireMagicDamage(level, casterId, e, 14.0f, 5.0f, "awakened_fox_dash", 2);
+            // Тик 14: все 5 огненных лис сходятся в центр 5-конечной печати -> 18.5 урона + стяжка!
+            if (age == 14) {
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.45f, 0.92f);
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.55f, 0.85f);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(8.5, 5.0, 8.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= 8.7)) {
+                    dealFireMagicDamage(level, casterId, e, e.isOnFire() ? 25.9f : 18.5f, 5.5f, "awakened_fox_dash", 3);
+                    if (e.isAlive() && !(e instanceof IceHourglassEntity)) {
+                        Vec3 in = center.subtract(e.position());
+                        double d = Math.hypot(in.x, in.z);
+                        if (d > 0.8) {
+                            e.setDeltaMovement((in.x / d) * Math.min(1.05, d * 0.25), 0.28, (in.z / d) * Math.min(1.05, d * 0.25));
+                            e.hurtMarked = true;
+                        }
                     }
-                    PacketDistributor.sendToPlayersNear(level, null, nextPos.x, nextPos.y, nextPos.z, 190.0,
-                            new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, nextPos.x, nextPos.y, nextPos.z, 0, 1, 0, 2.4f));
                 }
-                curPos = nextPos;
             }
-            return hop < MAX_HOPS;
+            // Тик 28: вся 5-конечная звезда взрывается вверх короной пламени (12 урона, 7 бл.)!
+            if (age == 28) {
+                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.65f, 0.72f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.0, center.z, 200.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, center.x, center.y + 1.0, center.z, 0, 1, 0, 3.4f));
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(7.0, 6.0, 7.0),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= 7.2)) {
+                    dealFireMagicDamage(level, casterId, e, 12.0f, 5.0f, "awakened_fox_dash", 2);
+                }
+                return false;
+            }
+            return age < 32;
         }
     }
 
@@ -10019,81 +10048,145 @@ public class SpellManager {
         }
     }
 
-    // 6. АЛЫЕ ПРОТУБЕРАНЦЫ — 6 исполинских дуг солнечной плазмы (11 бл., 3.5с) -> финальный взрыв!
-    private static class SolarFlaresTask implements ActiveSpellInstance {
+    // 6. ВРАТА ПЕКЛА (v0.46.0: 6 обсидианово-огненных клинков + стена пламени 10 бл., 4.5с -> обрушение внутрь на тике 82!)
+    private static class InfernoGatesTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final Vec3 center;
         private int age = 0;
-        private static final int DURATION = 76;
-        private static final double RADIUS = 11.0;
+        private static final int DURATION = 98;
+        private static final int CRASH_TICK = 82;
+        private static final double RADIUS = 10.0;
 
-        SolarFlaresTask(ServerLevel level, UUID casterId, Vec3 center) {
+        InfernoGatesTask(ServerLevel level, UUID casterId, Vec3 center) {
             this.level = level; this.casterId = casterId; this.center = center;
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age >= 12 && age <= 58 && age % 12 == 0) {
-                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 1.35f, 0.85f);
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 9.0, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
-                    dealFireMagicDamage(level, casterId, e, 8.0f, 4.0f, "awakened_solar_flares", 1);
+            // Сдерживаем врагов внутри горящей стены (тики 10..80)
+            if (age >= 10 && age < CRASH_TICK) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS + 1.0, 7.0, RADIUS + 1.0),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && !(ent instanceof IceHourglassEntity))) {
+                    double dx = e.getX() - center.x, dz = e.getZ() - center.z;
+                    double d = Math.hypot(dx, dz);
+                    if (d > RADIUS - 1.2 && d <= RADIUS + 1.0) {
+                        double inv = 1.0 / Math.max(0.1, d);
+                        e.setDeltaMovement(-dx * inv * 0.45, Math.max(0.08, e.getDeltaMovement().y), -dz * inv * 0.45);
+                        e.hurtMarked = true;
+                        e.igniteForSeconds(3.0f);
+                    }
+                }
+                if (age % 10 == 0) {
+                    level.playSound(null, center.x, center.y + 2.5, center.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 1.25f, 0.82f);
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 7.0, RADIUS),
+                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS)) {
+                        dealFireMagicDamage(level, casterId, e, 6.5f, 4.0f, "awakened_solar_flares", 1);
+                    }
                 }
             }
-            if (age == 66) {
-                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.85f, 0.65f);
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 210.0,
-                        new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, center.x, center.y + 1.5, center.z, 0, 1, 0, 4.2f));
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 10.0, RADIUS),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS + 0.4)) {
-                    dealFireMagicDamage(level, casterId, e, e.isOnFire() ? 24.0f : 19.0f, 6.0f, "awakened_solar_flares", 4);
+
+            if (age == CRASH_TICK - 8) {
+                level.playSound(null, center.x, center.y + 4.0, center.z, SoundEvents.DEEPSLATE_BREAK, SoundSource.PLAYERS, 1.85f, 0.52f);
+            }
+
+            // Тик 82: все 6 исполинских 11-м клинков обрушиваются внутрь!
+            if (age == CRASH_TICK) {
+                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.2f, 0.50f);
+                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.55f, 0.55f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 220.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, center.x, center.y + 1.5, center.z, 0, 1, 0, 4.8f));
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS + 0.5, 9.0, RADIUS + 0.5),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS + 0.6)) {
+                    dealFireMagicDamage(level, casterId, e, e.isOnFire() ? 36.0f : 26.0f, 7.0f, "awakened_solar_flares", 5);
                 }
+                return false;
             }
             return age < DURATION;
         }
     }
 
-    // 7. ПИКИРОВАНИЕ ФЕНИКСА — круг в небе -> пикирование и взрыв 12 бл. на тике 28!
+    // 7. ПИКИРОВАНИЕ ФЕНИКСА (v0.46.0: круг с поджогом 1..30 -> свеча в небо 30..46 -> зависание и стяжка 46..56 -> пикирование 56..66 -> ВЗРЫВ!)
     private static class PhoenixDescentTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
         private final Vec3 target;
+        private final double startAng;
+        private final Set<UUID> ringHit = new HashSet<>();
         private int age = 0;
+        private static final double RADIUS = 11.5;
 
-        PhoenixDescentTask(ServerLevel level, UUID casterId, Vec3 target) {
+        PhoenixDescentTask(ServerLevel level, UUID casterId, Vec3 target, Vec3 flatDir) {
             this.level = level; this.casterId = casterId; this.target = target;
+            this.startAng = Math.atan2(-flatDir.z, -flatDir.x);
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age == 18) {
-                level.playSound(null, target.x, target.y + 12.0, target.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 2.0f, 0.55f);
+            // Фаза 1 (1..30): Феникс низко летит по кругу радиусом 11.5 бл. и поджигает землю за собой!
+            if (age <= 30) {
+                double frac = age / 30.0;
+                double ang = startAng + frac * Math.PI * 2.0;
+                Vec3 fx = target.add(Math.cos(ang) * RADIUS, 2.0, Math.sin(ang) * RADIUS);
+                if (age % 6 == 2) {
+                    level.playSound(null, fx.x, fx.y, fx.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 1.35f, 0.90f);
+                }
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(fx, fx).inflate(4.2, 4.5, 4.2),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
+                    if (ringHit.add(e.getUUID())) {
+                        dealFireMagicDamage(level, casterId, e, 10.0f, 5.0f, "awakened_phoenix_descent", 1);
+                    }
+                }
             }
-            if (age == 28) {
-                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.2f, 0.52f);
-                level.playSound(null, target.x, target.y + 2.0, target.z, SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.15f, 1.15f);
-                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y + 1.5, target.z, 240.0,
-                        new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, target.x, target.y + 1.5, target.z, 0, 1, 0, 5.4f));
+            // Фаза 2 (тик 30): свеча в небо на +28 бл.!
+            if (age == 30) {
+                level.playSound(null, target.x, target.y + 8.0, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.65f, 1.65f);
+                level.playSound(null, target.x, target.y + 8.0, target.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.85f, 0.95f);
+            }
+            // Фаза 3 (46..56): зависание в небе + огненное кольцо стягивает врагов в центр круга!
+            if (age >= 46 && age <= 56) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(RADIUS + 1.0, 8.0, RADIUS + 1.0),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && !(ent instanceof IceHourglassEntity)
+                                && ent.position().distanceTo(target) <= RADIUS + 1.0)) {
+                    Vec3 in = new Vec3(target.x - e.getX(), 0, target.z - e.getZ());
+                    double d = in.length();
+                    if (d > 1.2) {
+                        e.setDeltaMovement(e.getDeltaMovement().x * 0.55 + (in.x / d) * 0.42, 0.14, e.getDeltaMovement().z * 0.55 + (in.z / d) * 0.42);
+                        e.hurtMarked = true;
+                    }
+                }
+            }
+            // Фаза 4 (тик 56): стремительное пикирование вниз!
+            if (age == 56) {
+                level.playSound(null, target.x, target.y + 16.0, target.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 2.2f, 0.50f);
+                level.playSound(null, target.x, target.y + 16.0, target.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 2.0f, 0.45f);
+            }
+            // Фаза 5 (тик 66): УДАР В ЦЕНТР ПОДОЖЖЁННОГО КРУГА — ВЗРЫВ ВОЗРОЖДЕНИЯ!
+            if (age == 66) {
+                level.playSound(null, target.x, target.y + 3.0, target.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.6f, 0.46f);
+                level.playSound(null, target.x, target.y + 3.0, target.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.85f, 0.65f);
+                level.playSound(null, target.x, target.y + 3.0, target.z, SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.20f, 1.15f);
+                PacketDistributor.sendToPlayersNear(level, null, target.x, target.y + 1.5, target.z, 250.0,
+                        new VfxPayload(VfxPayload.TYPE_SOLAR_IMPACT, target.x, target.y + 1.5, target.z, 0, 1, 0, 6.2f));
 
                 ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-                if (caster != null && caster.isAlive()) caster.heal(8.0f);
+                if (caster != null && caster.isAlive()) caster.heal(10.0f);
 
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(12.0, 9.0, 12.0),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(target) <= 12.3)) {
-                    dealFireMagicDamage(level, casterId, e, e.isOnFire() ? 38.0f : 28.0f, 7.0f, "awakened_phoenix_descent", 6);
-                    if (e.isAlive()) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(RADIUS + 1.0, 11.0, RADIUS + 1.0),
+                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(target) <= RADIUS + 1.2)) {
+                    dealFireMagicDamage(level, casterId, e, e.isOnFire() ? 44.0f : 32.0f, 8.0f, "awakened_phoenix_descent", 7);
+                    if (e.isAlive() && !(e instanceof IceHourglassEntity)) {
                         Vec3 out = new Vec3(e.getX() - target.x, 0, e.getZ() - target.z);
                         out = out.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : out.normalize();
-                        e.setDeltaMovement(out.x * 1.05, 0.78, out.z * 1.05);
+                        e.setDeltaMovement(out.x * 1.18, 0.92, out.z * 1.18);
                         e.hurtMarked = true;
                     }
                 }
                 return false;
             }
-            return age < 32;
+            return age < 70;
         }
     }
 
