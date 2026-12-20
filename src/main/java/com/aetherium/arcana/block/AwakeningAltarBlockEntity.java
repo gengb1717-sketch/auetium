@@ -42,8 +42,8 @@ public class AwakeningAltarBlockEntity extends BlockEntity implements MenuProvid
     };
 
     public AwakeningAltarBlockEntity(BlockPos pos, BlockState blockState) { super(ModBlockEntities.AWAKENING_ALTAR.get(), pos, blockState); }
-    public static boolean isAwakeningRelic(ItemStack stack) { return stack.is(ModItems.SUN_DEITY_AMULET.get()) || stack.is(ModItems.FROST_HEART_RELIC.get()); }
-    @Nullable public static Item getRequiredRelicFor(MagicSchool school) { return school == MagicSchool.CLOUD ? ModItems.SUN_DEITY_AMULET.get() : (school == MagicSchool.ICE ? ModItems.FROST_HEART_RELIC.get() : null); }
+    public static boolean isAwakeningRelic(ItemStack stack) { return stack.is(ModItems.SUN_DEITY_AMULET.get()) || stack.is(ModItems.FROST_HEART_RELIC.get()) || stack.is(ModItems.PHOENIX_FEATHER_RELIC.get()); }
+    @Nullable public static Item getRequiredRelicFor(MagicSchool school) { return school == MagicSchool.CLOUD ? ModItems.SUN_DEITY_AMULET.get() : (school == MagicSchool.ICE ? ModItems.FROST_HEART_RELIC.get() : (school == MagicSchool.FIRE ? ModItems.PHOENIX_FEATHER_RELIC.get() : null)); }
     public ItemStackHandler getInventory() { return inventory; }
     public ItemStack getGrimoire() { return inventory.getStackInSlot(SLOT_GRIMOIRE); }
     public ItemStack getRelic() { return inventory.getStackInSlot(SLOT_RELIC); }

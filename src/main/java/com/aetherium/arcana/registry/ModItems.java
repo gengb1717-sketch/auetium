@@ -15,6 +15,7 @@ import com.aetherium.arcana.item.RingOfAetherItem;
 import com.aetherium.arcana.item.SealingDiamondItem;
 import com.aetherium.arcana.item.SoulLanternItem;
 import com.aetherium.arcana.item.FrostHeartRelicItem;
+import com.aetherium.arcana.item.PhoenixFeatherRelicItem;
 import com.aetherium.arcana.item.SunDeityAmuletItem;
 import com.aetherium.arcana.item.WizardHatItem;
 import com.aetherium.arcana.item.ZephyrBootsItem;
@@ -51,6 +52,9 @@ public class ModItems {
 
     public static final DeferredItem<FrostHeartRelicItem> FROST_HEART_RELIC = ITEMS.register("frost_heart_relic",
             () -> new FrostHeartRelicItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final DeferredItem<PhoenixFeatherRelicItem> PHOENIX_FEATHER_RELIC = ITEMS.register("phoenix_feather_relic",
+            () -> new PhoenixFeatherRelicItem(new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.EPIC)));
 
     // ==================== 8 FORGEABLE 3D MAGICAL ARTIFACTS ====================
     public static final DeferredItem<AstralGreatswordItem> ASTRAL_GREATSWORD = ITEMS.register("astral_greatsword",

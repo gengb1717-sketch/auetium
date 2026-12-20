@@ -51,6 +51,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
         return switch (school) {
             case ICE -> VfxPayload.TYPE_ALTAR_RITUAL_ICE;
             case ICE_AWAKENED -> VfxPayload.TYPE_ALTAR_RITUAL_ICE_AWAKENED;
+            case FIRE_AWAKENED -> VfxPayload.TYPE_ALTAR_RITUAL_FIRE_AWAKENED;
             case SLIME -> VfxPayload.TYPE_ALTAR_RITUAL_SLIME;
             case GRAVITY -> VfxPayload.TYPE_ALTAR_RITUAL_GRAVITY;
             case ASH -> VfxPayload.TYPE_ALTAR_RITUAL_ASH;
@@ -71,6 +72,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
     private static ChatFormatting chatColorFor(MagicSchool school) {
         return switch (school) {
             case ICE, ICE_AWAKENED -> ChatFormatting.AQUA;
+            case FIRE_AWAKENED -> ChatFormatting.GOLD;
             case SLIME -> ChatFormatting.GREEN;
             case GRAVITY -> ChatFormatting.LIGHT_PURPLE;
             case ASH -> ChatFormatting.GOLD;
@@ -255,6 +257,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
 
                     int vfxType = switch (oldSchool) {
                         case ICE, ICE_AWAKENED -> VfxPayload.TYPE_FROST_SHATTER;
+            case FIRE_AWAKENED -> VfxPayload.TYPE_SOLAR_IMPACT;
                         case SLIME -> VfxPayload.TYPE_SLIME_SPLASH;
                         case GRAVITY -> VfxPayload.TYPE_GRAV_SHOCKWAVE;
                         case ASH -> VfxPayload.TYPE_ASH_BURST;

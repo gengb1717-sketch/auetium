@@ -41,6 +41,8 @@ public class ModShaders {
     public static ShaderInstance STORM_CLOUD;
     public static ShaderInstance AURORA_ICE;
     public static ShaderInstance AURORA_SKY;
+    public static ShaderInstance PHOENIX_FLAME;
+    public static ShaderInstance MOLTEN_CRUST;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -185,6 +187,16 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_aurora_sky"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> AURORA_SKY = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_phoenix_flame"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> PHOENIX_FLAME = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_molten_crust"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> MOLTEN_CRUST = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

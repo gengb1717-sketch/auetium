@@ -4067,4 +4067,181 @@ public final class VfxMeshBuilder {
                     0.10f, 0.26f * scale, 1.0f, 1.0f, 1.0f, a);
         }
     }
+
+    // =========================================================================
+    // AWAKENED FIRE SCHOOL 3D GEOMETRY (v0.45.0 — PRIMORDIAL FLAME!)
+    // ПЕРЬЯ И КРЫЛЬЯ ФЕНИКСА, ДУХ КИЦУНЭ, МАГМОВЫЕ КАЛЬДЕРЫ, ПРОТУБЕРАНЦЫ!
+    // =========================================================================
+
+    /**
+     * Плоский радиально-маскируемый круг (UV строго [0..1]) для шейдера ModShaders.MOLTEN_CRUST
+     * (растрескавшаяся обсидиановая корка с пульсирующими жилами лавы без квадратных краёв!).
+     */
+    public static void drawMoltenDisc3D(PoseStack poseStack, Vec3 center, float radius, float yawRad,
+                                        float r, float g, float b, float a) {
+        if (radius <= 0.05f || a <= 0.01f) return;
+        double c = Math.cos(yawRad);
+        double s = Math.sin(yawRad);
+        Vec3 right = new Vec3(c * radius, 0.0, s * radius);
+        Vec3 fwd = new Vec3(-s * radius, 0.0, c * radius);
+
+        Vec3 p0 = center.subtract(right).subtract(fwd);
+        Vec3 p1 = center.add(right).subtract(fwd);
+        Vec3 p2 = center.add(right).add(fwd);
+        Vec3 p3 = center.subtract(right).add(fwd);
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(0.0f, 0.0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(1.0f, 0.0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setUv(1.0f, 1.0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setUv(0.0f, 1.0f).setColor(r, g, b, a);
+        flush(bb);
+    }
+
+    /**
+     * Изящное изогнутое 3D огненное перо феникса (плавный S-изгиб, заострённый кончик, 2 скрещённые плоскости
+     * для объёма с любого ракурса!).
+     */
+    public static void drawFlameFeather3D(PoseStack poseStack, Vec3 rootPos, Vec3 dir, Vec3 curveNormal,
+                                          float length, float maxWidth, float curveAmp,
+                                          float r, float g, float b, float a) {
+        if (length <= 0.04f || maxWidth <= 0.01f || a <= 0.01f) return;
+        Vec3 fwd = dir.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : dir.normalize();
+        Vec3 up = curveNormal.lengthSqr() < 1e-6 ? new Vec3(0.0, 1.0, 0.0) : curveNormal.normalize();
+        Vec3 side = fwd.cross(up);
+        if (side.lengthSqr() < 1e-4) {
+            Vec3 ref = Math.abs(fwd.y) > 0.94 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
+            side = fwd.cross(ref).normalize();
+        } else {
+            side = side.normalize();
+        }
+        up = side.cross(fwd).normalize();
+
+        int segs = 5;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        Vec3 prevL = null, prevR = null;
+        float prevT = 0.0f;
+        for (int i = 0; i <= segs; i++) {
+            float t = (float) i / (float) segs;
+            double along = length * t;
+            double bend = Math.sin(t * Math.PI * 1.15 - 0.15) * curveAmp * t;
+            float hw = maxWidth * 0.5f * (float) Math.sin(Math.pow(Math.max(0.02, Math.min(0.99, t)), 0.65) * Math.PI);
+            if (i == segs) hw = 0.015f;
+
+            Vec3 c = rootPos.add(fwd.scale(along)).add(up.scale(bend));
+            Vec3 pL = c.add(side.scale(-hw));
+            Vec3 pR = c.add(side.scale(hw));
+
+            if (prevL != null) {
+                bb.addVertex(mat, (float) prevL.x, (float) prevL.y, (float) prevL.z).setUv(0.0f, prevT).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) prevR.x, (float) prevR.y, (float) prevR.z).setUv(1.0f, prevT).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) pR.x, (float) pR.y, (float) pR.z).setUv(1.0f, t).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) pL.x, (float) pL.y, (float) pL.z).setUv(0.0f, t).setColor(r, g, b, a);
+            }
+            prevL = pL;
+            prevR = pR;
+            prevT = t;
+        }
+        flush(bb);
+    }
+
+    /**
+     * Величественные 2-ярусные распахнутые 3D «Крылья Феникса» из 28 сияющих изогнутых перьев-пламени!
+     * Идеально смотрятся в полёте, за спиной мага и при пикировании (никаких жёстких кубиков!).
+     */
+    public static void drawPhoenixWings3D(PoseStack poseStack, Vec3 anchor, Vec3 forwardDir, Vec3 upDir,
+                                          float halfSpan, float openFrac, float flapPhase,
+                                          float r, float g, float b, float a) {
+        if (halfSpan <= 0.1f || openFrac <= 0.02f || a <= 0.01f) return;
+        Vec3 fwd = forwardDir.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : forwardDir.normalize();
+        Vec3 upRef = upDir.lengthSqr() < 1e-6 ? new Vec3(0.0, 1.0, 0.0) : upDir.normalize();
+        Vec3 right = fwd.cross(upRef);
+        right = right.lengthSqr() < 1e-4 ? new Vec3(1.0, 0.0, 0.0) : right.normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        float span = halfSpan * openFrac;
+        float flapInner = (float) Math.sin(flapPhase) * 0.28f;
+        float flapOuter = (float) Math.sin(flapPhase - 0.75f) * 0.48f;
+
+        for (float sgn = -1.0f; sgn <= 1.0f; sgn += 2.0f) {
+            Vec3 sh = anchor.add(right.scale(sgn * span * 0.08f));
+            // 2 яруса: 7 длинных маховых перьев (tier=0) + 7 пышных золотых покровных перьев (tier=1)
+            for (int tier = 0; tier < 2; tier++) {
+                int count = 7;
+                for (int i = 0; i < count; i++) {
+                    float f = (float) i / (float) (count - 1); // 0 = от плеча, 1 = кончик крыла
+                    float localFlap = flapInner + (flapOuter - flapInner) * f;
+                    // Изящная изогнутая дуга крыла, слегка отведённая назад и вверх
+                    Vec3 root = sh.add(right.scale(sgn * span * (0.04f + f * 0.42f)))
+                            .add(up.scale(span * (0.14f + (float) Math.sin(f * Math.PI * 0.85) * 0.18f + localFlap * 0.35f) - tier * span * 0.05f))
+                            .add(fwd.scale(-span * (0.08f + f * 0.14f)));
+
+                    // Направление каждого пера веером: внутренние вниз-назад, крайние широко вбок и назад!
+                    double outComp = 0.38 + f * 0.72;
+                    double upComp = (0.34 - (1.0 - f) * 0.52) + localFlap * 0.95 - tier * 0.10;
+                    double backComp = -(0.52 + (1.0 - f) * 0.42);
+                    Vec3 fDir = right.scale(sgn * outComp).add(up.scale(upComp)).add(fwd.scale(backComp)).normalize();
+
+                    float fLen = span * (tier == 0 ? (0.48f + f * 0.46f) : (0.32f + f * 0.28f));
+                    float fWid = span * (tier == 0 ? (0.16f + (1.0f - f) * 0.06f) : 0.13f);
+                    float curve = -fLen * (0.18f + f * 0.14f);
+
+                    float tr = tier == 1 ? 1.00f : r;
+                    float tg = tier == 1 ? Math.min(1.0f, g + 0.32f) : (g + f * 0.18f);
+                    float tb = tier == 1 ? Math.min(1.0f, b + 0.35f) : (b + f * 0.12f);
+                    drawFlameFeather3D(poseStack, root, fDir, up, fLen, fWid, curve,
+                            tr, Math.min(1.0f, tg), Math.min(1.0f, tb), a * (tier == 0 ? 0.96f : 0.88f));
+                }
+            }
+        }
+    }
+
+    /**
+     * Стильный эфирный 3D-силуэт головы «Огненной Лисы» (Кицунэ):
+     * изящная заострённая маска-морда + два высоких острых пламенных уха, загнутых назад!
+     */
+    public static void drawKitsuneSpiritHead3D(PoseStack poseStack, Vec3 center, Vec3 forwardDir,
+                                               float scale, float r, float g, float b, float a) {
+        if (scale <= 0.05f || a <= 0.01f) return;
+        Vec3 fwd = forwardDir.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : forwardDir.normalize();
+        Vec3 upRef = Math.abs(fwd.y) > 0.94 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
+        Vec3 right = fwd.cross(upRef).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        // Острая утончённая мордочка-клин (2 скрещённых пера-лепестка)
+        Vec3 snoutRoot = center.subtract(fwd.scale(0.65f * scale));
+        drawFlameFeather3D(poseStack, snoutRoot, fwd, up, 2.05f * scale, 0.88f * scale, -0.10f * scale, 1.00f, 0.94f, 0.78f, a);
+        drawFlameFeather3D(poseStack, snoutRoot, fwd, right, 1.95f * scale, 0.72f * scale, 0.0f, r, g, b, a * 0.92f);
+
+        // Два высоких острых лисьих уха, устремлённых вверх и чуть назад!
+        for (float sgn = -1.0f; sgn <= 1.0f; sgn += 2.0f) {
+            Vec3 earBase = center.subtract(fwd.scale(0.20f * scale)).add(right.scale(sgn * 0.28f * scale)).add(up.scale(0.18f * scale));
+            Vec3 earDir = up.scale(0.82f).add(fwd.scale(-0.56f)).add(right.scale(sgn * 0.28f)).normalize();
+            drawFlameFeather3D(poseStack, earBase, earDir, fwd, 1.25f * scale, 0.42f * scale, -0.16f * scale, r, g, b, a);
+        }
+    }
+
+    /**
+     * Гигантская дуга солнечного протуберанца (арка-труба из плазмы между pStart и pEnd!).
+     */
+    public static void drawSolarProminenceArch3D(PoseStack poseStack, Vec3 pStart, Vec3 pEnd,
+                                                 float archHeight, float swayOffset, float maxRadius,
+                                                 Vec3 camPos, float timeSec, float r, float g, float b, float a) {
+        if (archHeight <= 0.1f || a <= 0.01f) return;
+        Vec3 span = pEnd.subtract(pStart);
+        Vec3 side = new Vec3(span.x, 0.0, span.z).cross(new Vec3(0.0, 1.0, 0.0));
+        side = side.lengthSqr() < 1e-4 ? new Vec3(1.0, 0.0, 0.0) : side.normalize();
+
+        List<Vec3> pts = new ArrayList<>(19);
+        for (int i = 0; i <= 18; i++) {
+            float t = (float) i / 18.0f;
+            double lift = Math.sin(t * Math.PI) * archHeight;
+            double sway = Math.sin(t * Math.PI * 2.0 - timeSec * 2.4) * swayOffset * Math.sin(t * Math.PI);
+            pts.add(pStart.lerp(pEnd, t).add(0.0, lift, 0.0).add(side.scale(sway)));
+        }
+        drawRibbon(poseStack, pts, camPos, maxRadius, r, g, b, a);
+    }
 }

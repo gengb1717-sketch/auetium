@@ -315,6 +315,21 @@ public record VfxPayload(
     public static final int TYPE_FROST_LOTUS = 254;
     public static final int TYPE_FROST_LOTUS_SNAP = 255;
 
+    // Awakened Fire School VFX (v0.45.0 — Primordial Flame!)
+    public static final int TYPE_CAST_SIGIL_FIRE_AWAKENED = 256;
+    public static final int TYPE_ALTAR_RITUAL_FIRE_AWAKENED = 257;
+    public static final int TYPE_FIRE_AWAKENING_RITUAL = 258;
+    public static final int TYPE_PHOENIX_WINGS_SLASH = 259;
+    public static final int TYPE_PHOENIX_FEATHER_HOMING = 260;
+    public static final int TYPE_FOX_NINE_TAILS = 261;
+    public static final int TYPE_FOXFIRE_ORB = 262;
+    public static final int TYPE_EARTH_ERUPTION = 263;
+    public static final int TYPE_FIRE_FOX_DASH_CHAIN = 264;
+    public static final int TYPE_PHOENIX_REBIRTH = 265;
+    public static final int TYPE_SOLAR_FLARES = 266;
+    public static final int TYPE_PHOENIX_DESCENT = 267;
+    public static final int TYPE_FALLING_SUN_ULT = 268;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {
