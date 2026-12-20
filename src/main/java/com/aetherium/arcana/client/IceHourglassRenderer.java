@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 public class IceHourglassRenderer extends EntityRenderer<IceHourglassEntity> {
 
-    private static final ResourceLocation DUMMY_TEX = AetheriumMod.id("textures/entity/frost_dragon.png");
+    private static final ResourceLocation DUMMY_TEX = AetheriumMod.id("textures/item/frost_heart_relic.png");
 
     public IceHourglassRenderer(EntityRendererProvider.Context context) {
         super(context);

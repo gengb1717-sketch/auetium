@@ -44,8 +44,6 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
@@ -57,22 +55,7 @@ public class VfxEngine {
     private static final List<Ember> EMBERS = new ArrayList<>();
     private static final List<AltarAuraEntry> ALTAR_AURAS = new ArrayList<>();
     private record IceHourglassRenderEntry(Vec3 base, float hpFrac, float timeFrac, float shake, float radius, float height) {}
-    private record FrostDragonBreathEntry(Vec3 mouth, Vec3 target, float fade) {}
-    private record FrostDragonRenderEntry(
-            int entityId, Vec3 pos, float yaw, float pitch, float yawDelta,
-            float age, float env, float fade, float speed, int breathTicks, Vec3 breathTarget
-    ) {}
-    private static class DragonTrailState {
-        final List<Vec3> tipL = new ArrayList<>(18);
-        final List<Vec3> tipR = new ArrayList<>(18);
-        final List<Vec3> tail = new ArrayList<>(20);
-        long lastSampleTick = -1L;
-        long lastSeenTick = 0L;
-    }
     private static final List<IceHourglassRenderEntry> ICE_HOURGLASSES = new ArrayList<>();
-    private static final List<FrostDragonBreathEntry> DRAGON_BREATHS = new ArrayList<>();
-    private static final List<FrostDragonRenderEntry> FROST_DRAGONS = new ArrayList<>();
-    private static final Map<Integer, DragonTrailState> DRAGON_TRAILS = new HashMap<>();
     private static final Random RNG = new Random();
     private static long clientTickCounter = 0;
     private static Quaternionf activeCamRot = new Quaternionf();
@@ -83,17 +66,6 @@ public class VfxEngine {
 
     public static void queueIceHourglass(Vec3 base, float hpFrac, float timeFrac, float shake, float radius, float height) {
         ICE_HOURGLASSES.add(new IceHourglassRenderEntry(base, hpFrac, timeFrac, shake, radius, height));
-    }
-
-    public static void queueFrostDragonBreath(Vec3 mouth, Vec3 target, float fade) {
-        DRAGON_BREATHS.add(new FrostDragonBreathEntry(mouth, target, fade));
-    }
-
-    public static void queueFrostDragon(int entityId, Vec3 pos, float yaw, float pitch, float yawDelta,
-                                        float age, float env, float fade, float speed,
-                                        int breathTicks, Vec3 breathTarget) {
-        FROST_DRAGONS.add(new FrostDragonRenderEntry(entityId, pos, yaw, pitch, yawDelta,
-                age, env, fade, speed, breathTicks, breathTarget));
     }
 
     public static void spawnEmber(Vec3 pos, Vec3 vel, float size, int maxAge, float r, float g, float b) {
@@ -244,6 +216,8 @@ public class VfxEngine {
             case VfxPayload.TYPE_CRYO_PRISM_TRIANGLE -> EFFECTS.add(new ConeOfColdEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_GLACIER_WAVE_DASH -> EFFECTS.add(new BlizzardTornadoEffect((int) p.dx(), pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_ICE_CHUNKS_UPDATE -> updateBlizzardTornado((int) p.dx(), pos);
+            case VfxPayload.TYPE_FROST_LOTUS -> EFFECTS.add(new FrostLotusEffect((int) p.dx(), pos, (int) p.dy(), (float) p.dz(), p.scale()));
+            case VfxPayload.TYPE_FROST_LOTUS_SNAP -> snapFrostLotus((int) p.dx());
             case VfxPayload.TYPE_FROST_FOOT_LOCK -> EFFECTS.add(new FrostFootLockEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_ETERNAL_FROST_GARDEN -> EFFECTS.add(new ImperialIceBarrageEffect((int) p.dx(), (int) p.dy()));
             case VfxPayload.TYPE_AGE_OF_WINTER_ULT -> EFFECTS.add(new AuroraBorealisUltEffect(pos, (int) p.dy(), p.scale()));
@@ -384,8 +358,7 @@ public class VfxEngine {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) { DRAGON_TRAILS.clear(); return; }
-        if (mc.isPaused()) return;
+        if (mc.isPaused() || mc.level == null) return;
         clientTickCounter++;
 
         Iterator<VfxEffect> eit = EFFECTS.iterator();
@@ -393,10 +366,6 @@ public class VfxEngine {
             if (!eit.next().tick()) {
                 eit.remove();
             }
-        }
-
-        if (!DRAGON_TRAILS.isEmpty()) {
-            DRAGON_TRAILS.entrySet().removeIf(en -> (clientTickCounter - en.getValue().lastSeenTick) > 12L);
         }
 
         Iterator<Ember> pit = EMBERS.iterator();
@@ -590,8 +559,6 @@ public class VfxEngine {
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             ICE_HOURGLASSES.clear();
-            DRAGON_BREATHS.clear();
-            FROST_DRAGONS.clear();
             return;
         }
 
@@ -627,7 +594,7 @@ public class VfxEngine {
             VfxMeshBuilder.endAdditive();
             ALTAR_AURAS.clear();
         }
-        renderQueuedHourglassesAndDragonBreath(poseStack, camPos, timeSec);
+        renderQueuedHourglasses(poseStack, camPos, timeSec);
 
         // 2. 3D хрустальные ледяные глыбы вокруг замороженных существ
         renderFrozenCages(poseStack, partialTick, timeSec);
@@ -12471,548 +12438,212 @@ public class VfxEngine {
         }
     }
 
-    // 8-9. ПЕР-КАДРОВЫЙ РЕНДЕР 3D «ПЕСОЧНЫХ ЧАСОВ ХОЛОДА» (200 ХП) И МОРОЗНОГО ДЫХАНИЯ «ЛЕДЯНОГО ДРАКОНА»!
-    private static void renderQueuedHourglassesAndDragonBreath(PoseStack poseStack, Vec3 camPos, float timeSec) {
-        if (!FROST_DRAGONS.isEmpty()) {
-            for (FrostDragonRenderEntry d : FROST_DRAGONS) {
-                renderShaderFrostDragon(poseStack, camPos, timeSec, d);
+    private static void snapFrostLotus(int vfxId) {
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof FrostLotusEffect fl && fl.vfxId == vfxId) {
+                fl.triggerEarlySnap();
+                return;
             }
-            FROST_DRAGONS.clear();
-        }
-        if (!ICE_HOURGLASSES.isEmpty()) {
-            for (IceHourglassRenderEntry hg : ICE_HOURGLASSES) {
-                Vec3 drawBase = hg.base;
-                if (hg.shake > 0.02f) {
-                    float s = hg.shake * 0.16f;
-                    drawBase = drawBase.add(Math.sin(timeSec * 65.0) * s, 0, Math.cos(timeSec * 58.0) * s);
-                }
-                float midY = hg.height * 0.50f;
-                float capH = 0.28f;
-                float dmgGlow = 1.0f - hg.hpFrac;
-
-                // 1. Светящийся пересыпающийся ледяной песок времени (внутри колб!)
-                VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-                // Верхний песок (уменьшается с течением 12с!)
-                if (hg.timeFrac > 0.03f) {
-                    float topH = (midY - capH - 0.18f) * hg.timeFrac;
-                    float topR = hg.radius * 0.72f * (float) Math.sqrt(hg.timeFrac);
-                    VfxMeshBuilder.drawSunbeamCone(poseStack,
-                            drawBase.add(0, midY + 0.08 + topH, 0),
-                            drawBase.add(0, midY + 0.06, 0),
-                            topR, hg.radius * 0.18f, timeSec * 1.2f, 0.78f, 0.98f, 1.00f, 0.85f);
-                }
-                // Тонкая сияющая струйка падающего песка в перешейке часов!
-                if (hg.timeFrac > 0.02f) {
-                    VfxMeshBuilder.drawBeam(poseStack,
-                            drawBase.add(0, midY + 0.15, 0),
-                            drawBase.add(0, capH + 0.1, 0),
-                            0.08f, 0.94f, 1.00f, 1.00f, 0.95f);
-                }
-                // Нижняя горка песка (растёт по мере истечения 12с!)
-                float botFrac = 1.0f - hg.timeFrac;
-                if (botFrac > 0.03f) {
-                    float botH = (midY - capH - 0.25f) * botFrac * 0.65f;
-                    float botR = hg.radius * 0.78f * (float) Math.sqrt(botFrac);
-                    VfxMeshBuilder.drawSunbeamCone(poseStack,
-                            drawBase.add(0, capH + 0.05 + botH, 0),
-                            drawBase.add(0, capH + 0.05, 0),
-                            0.14f, botR, -timeSec * 0.8f, 0.72f, 0.96f, 1.00f, 0.82f);
-                }
-                VfxMeshBuilder.drawFrostSnowflake(poseStack, drawBase.add(0, 0.06, 0), new Vec3(0, 1, 0),
-                        hg.radius * 1.55f, timeSec * 0.45f, 0.80f + dmgGlow * 0.2f, 0.98f, 1.00f, 0.72f + dmgGlow * 0.25f);
-                VfxMeshBuilder.endAdditive();
-
-                // 2. Прозрачный Френель-корпус и стеклянные колбы Ледяных Песочных Часов!
-                VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-                VfxMeshBuilder.drawIceHourglassFrameAndGlass3D(poseStack, drawBase, hg.radius, hg.height,
-                        hg.hpFrac, timeSec, 1.00f);
-                VfxMeshBuilder.endAdditive();
-            }
-            ICE_HOURGLASSES.clear();
-        }
-
-        if (!DRAGON_BREATHS.isEmpty()) {
-            for (FrostDragonBreathEntry db : DRAGON_BREATHS) {
-                Vec3 dir = db.target.subtract(db.mouth);
-                double len = Math.max(4.0, Math.min(28.0, dir.length()));
-                dir = dir.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : dir.normalize();
-                Vec3 end = db.mouth.add(dir.scale(len));
-
-                // 1. Рёв и двойной ледяной поток из пасти дракона (26 бл.!)
-                VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-                VfxMeshBuilder.drawSunbeamCone(poseStack, db.mouth, end,
-                        0.48f, (float) (len * 0.24), timeSec * 5.5f, 0.68f, 0.96f, 1.00f, 0.78f * db.fade);
-                VfxMeshBuilder.drawSunbeamCone(poseStack, db.mouth, end,
-                        0.22f, (float) (len * 0.11), -timeSec * 7.8f, 0.96f, 1.00f, 1.00f, 0.94f * db.fade);
-                VfxMeshBuilder.endAdditive();
-
-                // 2. Клубящиеся морозные облака вдоль потока дыхания
-                VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
-                for (int k = 1; k <= 6; k++) {
-                    float f = (k / 6.0f + (timeSec * 1.4f) % 0.16f);
-                    if (f > 1.0f) continue;
-                    Vec3 cp = db.mouth.lerp(end, f);
-                    float cr = 0.75f + f * 3.1f;
-                    VfxMeshBuilder.drawCloudPuff(poseStack, cp, cr, cr * 0.78f, cr, timeSec * 2.2f, k * 1.7f,
-                            0.88f, 0.98f, 1.00f, (0.68f - f * 0.25f) * db.fade);
-                }
-                VfxMeshBuilder.endAdditive();
-
-                // 3. Мелькающие острые осколки льда, вылетающие из пасти дракона!
-                VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-                for (int k = 0; k < 4; k++) {
-                    float f = ((timeSec * 2.6f + k * 0.25f) % 1.0f);
-                    Vec3 sp = db.mouth.lerp(end, f);
-                    VfxMeshBuilder.drawClearIcePike3D(poseStack, sp, dir, 2.2f, 0.16f, 0.20f, 5,
-                            timeSec * 12f + k, 0.96f, 1.00f, 1.00f, 0.92f * db.fade * (1f - f * 0.6f));
-                }
-                VfxMeshBuilder.endAdditive();
-
-                // Вспышка инея в пасти дракона
-                VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
-                VfxMeshBuilder.drawPlasmaSphere(poseStack, db.mouth, 0.68f * db.fade, 7, 10, timeSec * 5f,
-                        0.82f, 0.98f, 1.00f, 0.92f * db.fade);
-                VfxMeshBuilder.endAdditive();
-            }
-            DRAGON_BREATHS.clear();
         }
     }
 
-    private static float sampleDragonProfile(float s, float[] keys, float[] vals) {
-        if (s <= keys[0]) return vals[0];
-        for (int i = 0; i < keys.length - 1; i++) {
-            if (s <= keys[i + 1]) {
-                float t = (s - keys[i]) / Math.max(0.0001f, keys[i + 1] - keys[i]);
-                float sm = t * t * (3.0f - 2.0f * t);
-                return vals[i] + (vals[i + 1] - vals[i]) * sm;
+    // 8. ПЕР-КАДРОВЫЙ РЕНДЕР 3D «ПЕСОЧНЫХ ЧАСОВ ХОЛОДА» (200 ХП)!
+    private static void renderQueuedHourglasses(PoseStack poseStack, Vec3 camPos, float timeSec) {
+        if (ICE_HOURGLASSES.isEmpty()) return;
+        for (IceHourglassRenderEntry hg : ICE_HOURGLASSES) {
+            Vec3 drawBase = hg.base;
+            if (hg.shake > 0.02f) {
+                float s = hg.shake * 0.16f;
+                drawBase = drawBase.add(Math.sin(timeSec * 65.0) * s, 0, Math.cos(timeSec * 58.0) * s);
             }
-        }
-        return vals[vals.length - 1];
-    }
-
-    private static void pushTrailPoint(List<Vec3> list, Vec3 pt, int maxLen) {
-        if (!list.isEmpty() && list.get(list.size() - 1).distanceToSqr(pt) > 100.0) {
-            list.clear();
-        }
-        list.add(pt);
-        while (list.size() > maxLen) {
-            list.remove(0);
-        }
-    }
-
-    private static Vec3 rotateAroundAxis(Vec3 v, Vec3 axis, float angleRad) {
-        double c = Math.cos(angleRad);
-        double s = Math.sin(angleRad);
-        double dot = v.dot(axis);
-        return v.scale(c).add(axis.cross(v).scale(s)).add(axis.scale(dot * (1.0 - c)));
-    }
-
-    /**
-     * Полностью процедурный шейдерный 3D «Ледяной Дракон» (v0.43.0 — НОЛЬ кубических ModelPart!):
-     * - 28-сегментное гладкое гранёное тело (хвост -> талия -> грудь -> S-образная шея -> скульптурная голова)
-     * - Двухслойный объём: глубинный сапфирово-жемчужный силуэт внутри + хрустальная Френель-оболочка AURORA_ICE
-     * - Светящийся ледяной позвоночник, пульсирующее сердце мороза и парящее седло-снежинка
-     * - 20-блоковые изогнутые крылья с 5 дугообразными вырезами, надуванием ветром и мерцанием авроры
-     * - 2 длинных 3-сегментных рога, ушные плавники, 18 спинных кристаллов, 3-лопастной хвостовой веер и 4 лапы
-     * - Живые шёлковые шлейфы-ленты за кончиками крыльев и хвостом + идеальный выход дыхания прямо из пасти!
-     */
-    private static void renderShaderFrostDragon(PoseStack poseStack, Vec3 camPos, float timeSec, FrostDragonRenderEntry d) {
-        if (d.env <= 0.02f || d.fade <= 0.02f) return;
-
-        Minecraft mc = Minecraft.getInstance();
-        boolean isLocalRidingFirst = false;
-        if (mc.player != null && mc.options.getCameraType().isFirstPerson()
-                && mc.player.getVehicle() != null && mc.player.getVehicle().getId() == d.entityId) {
-            isLocalRidingFirst = true;
-        }
-
-        float sc = 0.28f + 0.72f * d.env;
-        float fade = d.fade;
-        float breathFrac = d.breathTicks > 0 ? Math.min(1.0f, d.breathTicks / 6.0f) : 0.0f;
-        float yawRad = (float) Math.toRadians(d.yaw);
-        float pitchRad = (float) Math.toRadians(Math.max(-32.0f, Math.min(32.0f, d.pitch)) * 0.45f);
-        float bankRad = Math.max(-0.42f, Math.min(0.42f, -d.yawDelta * 0.045f));
-
-        // Локальный ортонормированный базис дракона (+fwd вперёд, +right вправо, +up вверх)
-        Vec3 fwd = new Vec3(-Math.sin(yawRad) * Math.cos(pitchRad), -Math.sin(pitchRad), Math.cos(yawRad) * Math.cos(pitchRad)).normalize();
-        Vec3 worldUp = new Vec3(0.0, 1.0, 0.0);
-        Vec3 rightFlat = fwd.cross(worldUp);
-        rightFlat = rightFlat.lengthSqr() < 1e-4 ? new Vec3(-1.0, 0.0, 0.0) : rightFlat.normalize();
-        Vec3 upFlat = rightFlat.cross(fwd).normalize();
-        Vec3 right = rotateAroundAxis(rightFlat, fwd, bankRad).normalize();
-        Vec3 up = right.cross(fwd).normalize();
-
-        float flapRate = 0.19f + Math.min(0.07f, d.speed * 0.12f);
-        float flapT = d.age * flapRate;
-        float flap1 = (float) Math.sin(flapT);
-        float flap2 = (float) Math.sin(flapT - 0.65f);
-        float flap3 = (float) Math.sin(flapT - 1.25f);
-        float bob = (float) Math.sin(flapT - 0.45f) * 0.28f * sc;
-
-        Vec3 base = d.pos.add(0.0, 1.38 + bob, 0.0);
-
-        // 1. Строим 28-сегментный плавный S-образный хребет (0 = кончик хвоста, 27 = основание головы)
-        int n = 28;
-        Vec3[] spine = new Vec3[n];
-        Vec3[] rights = new Vec3[n];
-        Vec3[] ups = new Vec3[n];
-        float[] rx = new float[n];
-        float[] ry = new float[n];
-        float[] rxCore = new float[n];
-        float[] ryCore = new float[n];
-
-        float[] pKeys = {0.00f, 0.16f, 0.34f, 0.43f, 0.50f, 0.59f, 0.69f, 0.76f, 0.88f, 1.00f};
-        float[] pRx   = {0.06f, 0.22f, 0.44f, 0.66f, 0.54f, 1.12f, 0.78f, 0.52f, 0.40f, 0.44f};
-        float[] pRy   = {0.06f, 0.25f, 0.48f, 0.72f, 0.60f, 1.16f, 0.82f, 0.56f, 0.44f, 0.46f};
-
-        for (int i = 0; i < n; i++) {
-            float s = (float) i / (float) (n - 1);
-            float zLoc = (-9.2f + s * 14.0f) * sc;
-            float xLoc = 0.0f;
-            float yLoc = 0.0f;
-
-            if (s < 0.44f) {
-                float tf = 1.0f - (s / 0.44f);
-                float tf2 = tf * tf;
-                xLoc = ((float) Math.sin(flapT * 0.72f - tf * 4.8f) * 1.45f * tf2 - bankRad * 2.2f * tf2) * sc;
-                yLoc = (-0.12f + (float) Math.sin(flapT * 0.88f - tf * 4.2f) * 0.92f * tf2) * sc;
-            } else if (s <= 0.70f) {
-                float bf = (s - 0.44f) / 0.26f;
-                yLoc = (-0.12f + bf * 0.46f + (float) Math.sin(bf * Math.PI) * 0.10f) * sc;
-                xLoc = (float) Math.sin(flapT * 0.72f) * 0.04f * sc;
-            } else {
-                float nt = (s - 0.70f) / 0.30f;
-                float archY = isLocalRidingFirst ? 0.14f : 0.36f;
-                float riseY = (isLocalRidingFirst ? 0.62f : 1.08f) * (1.0f - breathFrac * 0.28f);
-                yLoc = (0.34f + nt * riseY + (float) Math.sin(nt * Math.PI) * archY) * sc;
-                xLoc = ((float) Math.sin(flapT * 0.72f + nt * 1.5f) * 0.14f * nt + bankRad * 0.55f * nt) * sc;
-            }
-
-            spine[i] = base.add(fwd.scale(zLoc)).add(right.scale(xLoc)).add(up.scale(yLoc));
-            float rBaseX = sampleDragonProfile(s, pKeys, pRx) * sc;
-            float rBaseY = sampleDragonProfile(s, pKeys, pRy) * sc;
-            rx[i] = rBaseX;
-            ry[i] = rBaseY;
-            rxCore[i] = rBaseX * 0.36f;
-            ryCore[i] = rBaseY * 0.36f;
-        }
-
-        for (int i = 0; i < n; i++) {
-            Vec3 tan = (i == n - 1) ? spine[i].subtract(spine[i - 1])
-                    : (i == 0 ? spine[1].subtract(spine[0]) : spine[i + 1].subtract(spine[i - 1]));
-            tan = tan.lengthSqr() < 1e-6 ? fwd : tan.normalize();
-            Vec3 ri = tan.cross(up);
-            if (ri.lengthSqr() < 1e-4) ri = right;
-            else ri = ri.normalize();
-            Vec3 ui = ri.cross(tan).normalize();
-            rights[i] = ri;
-            ups[i] = ui;
-        }
-
-        // Вычисляем опорные точки головы и пасти
-        Vec3 headBase = spine[n - 1];
-        Vec3 headFwd = spine[n - 1].subtract(spine[n - 3]).normalize();
-        headFwd = headFwd.add(up.scale(-0.08f + breathFrac * 0.10f)).normalize();
-        Vec3 headRight = headFwd.cross(up).normalize();
-        Vec3 headUp = headRight.cross(headFwd).normalize();
-        Vec3 mouthPos = headBase.add(headFwd.scale(1.45f * sc)).add(headUp.scale(-0.12f * sc));
-
-        // Предрасчитываем точки огромных изогнутых 20-блоковых крыльев (sgn = -1 левое, +1 правое)
-        Vec3 tipL = base;
-        Vec3 tipR = base;
-        Vec3[][] wingPts = new Vec3[2][9]; // 0:sh, 1:el, 2:wr, 3:tip, 4:f1, 5:f2, 6:f3, 7:elBack, 8:hip
-        float billow = -(float) Math.cos(flapT - 0.45f) * 0.52f * sc;
-
-        for (int sideIdx = 0; sideIdx < 2; sideIdx++) {
-            float sgn = (sideIdx == 0) ? -1.0f : 1.0f;
-            Vec3 sh = spine[16].add(right.scale(sgn * 0.88f * sc)).add(up.scale(0.32f * sc));
-            Vec3 el = sh.add(right.scale(sgn * 3.05f * sc)).add(fwd.scale(-0.85f * sc))
-                    .add(up.scale((0.42f + flap1 * 1.65f) * sc));
-            Vec3 wr = el.add(right.scale(sgn * 3.25f * sc)).add(fwd.scale(1.10f * sc))
-                    .add(up.scale((0.55f + flap2 * 2.35f) * sc));
-            Vec3 tip = wr.add(right.scale(sgn * 4.10f * sc)).add(fwd.scale(-2.05f * sc))
-                    .add(up.scale((0.20f + flap3 * 2.75f) * sc));
-
-            Vec3 f1 = wr.add(right.scale(sgn * 2.45f * sc)).add(fwd.scale(-4.55f * sc))
-                    .add(up.scale((-0.38f + flap3 * 1.75f) * sc));
-            Vec3 f2 = wr.add(right.scale(sgn * 0.42f * sc)).add(fwd.scale(-5.45f * sc))
-                    .add(up.scale((-0.58f + flap2 * 1.40f) * sc));
-            Vec3 f3 = wr.add(right.scale(-sgn * 1.75f * sc)).add(fwd.scale(-4.80f * sc))
-                    .add(up.scale((-0.46f + flap2 * 0.98f) * sc));
-            Vec3 elBack = el.add(right.scale(-sgn * 0.25f * sc)).add(fwd.scale(-3.55f * sc))
-                    .add(up.scale((-0.32f + flap1 * 0.58f) * sc));
-            Vec3 hip = spine[11].add(right.scale(sgn * 0.52f * sc)).add(up.scale(-0.08f * sc));
-
-            wingPts[sideIdx][0] = sh;
-            wingPts[sideIdx][1] = el;
-            wingPts[sideIdx][2] = wr;
-            wingPts[sideIdx][3] = tip;
-            wingPts[sideIdx][4] = f1;
-            wingPts[sideIdx][5] = f2;
-            wingPts[sideIdx][6] = f3;
-            wingPts[sideIdx][7] = elBack;
-            wingPts[sideIdx][8] = hip;
-            if (sideIdx == 0) tipL = tip;
-            else tipR = tip;
-        }
-
-        // Обновляем плавные шлейфы за кончиками крыльев и хвостом (1 раз за тик)
-        DragonTrailState trail = DRAGON_TRAILS.computeIfAbsent(d.entityId, k -> new DragonTrailState());
-        trail.lastSeenTick = clientTickCounter;
-        if (trail.lastSampleTick != clientTickCounter && d.env > 0.45f) {
-            trail.lastSampleTick = clientTickCounter;
-            pushTrailPoint(trail.tipL, tipL, 16);
-            pushTrailPoint(trail.tipR, tipR, 16);
-            pushTrailPoint(trail.tail, spine[0], 18);
-            if (clientTickCounter % 3L == 0L) {
-                Vec3 wp = (clientTickCounter % 6L == 0L) ? tipL : tipR;
-                spawnEmber(wp, new Vec3(0.0, -0.04, 0.0), 0.14f * sc, 20, 0.88f, 0.98f, 1.00f);
-            }
-        }
-
-        // =====================================================================
-        // СЛОЙ 1: Глубинный полупрозрачный силуэт внутри тела (контраст на ярком небе!)
-        // =====================================================================
-        VfxMeshBuilder.drawDragonSilhouetteCore3D(poseStack, spine, rx, ry, rights, ups, 0.78f, 0.46f * fade);
-
-        // =====================================================================
-        // СЛОЙ 2: ХРУСТАЛЬНАЯ ФРЕНЕЛЬ-ОБОЛОЧКА (ModShaders.AURORA_ICE)
-        // =====================================================================
-        VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-
-        // 2a. Гладкое 10-гранное обтекаемое тело и шея
-        VfxMeshBuilder.drawDragonSculptedTube3D(poseStack, spine, rx, ry, rights, ups, 10, true,
-                0.78f, 0.96f, 1.00f, 0.96f * fade);
-
-        // 2b. Скульптурная гранёная голова дракона (без единого куба!)
-        Vec3 skullStart = headBase.add(headFwd.scale(-0.35f * sc)).add(headUp.scale(0.08f * sc));
-        // Верхний череп и широкие скулы
-        VfxMeshBuilder.drawClearIcePike3D(poseStack, skullStart, headFwd.add(headUp.scale(-0.08f)).normalize(),
-                2.05f * sc, 0.56f * sc, 0.46f * sc, 6, 0.0f, 0.88f, 0.98f, 1.00f, 0.98f * fade);
-        // Длинная бритвенная верхняя морда
-        Vec3 snoutStart = headBase.add(headFwd.scale(0.65f * sc)).add(headUp.scale(0.06f * sc));
-        VfxMeshBuilder.drawClearIcePike3D(poseStack, snoutStart, headFwd.add(headUp.scale(-0.04f)).normalize(),
-                1.95f * sc, 0.34f * sc, 0.22f * sc, 6, 0.2f, 0.94f, 0.99f, 1.00f, fade);
-        // Небольшой загнутый кристальный носовой рог
-        Vec3 noseBase = headBase.add(headFwd.scale(1.95f * sc)).add(headUp.scale(0.14f * sc));
-        VfxMeshBuilder.drawClearIcePike3D(poseStack, noseBase, headUp.scale(0.75f).add(headFwd.scale(-0.45f)).normalize(),
-                0.55f * sc, 0.11f * sc, 0.06f * sc, 5, 0.0f, 1.00f, 1.00f, 1.00f, fade);
-        // Подвижная нижняя челюсть (широко распахивается при морозном дыхании!)
-        float jawAngle = 0.10f + breathFrac * (0.62f + (float) Math.sin(timeSec * 16.0f) * 0.08f);
-        Vec3 jawDir = rotateAroundAxis(headFwd, headRight, jawAngle).normalize();
-        Vec3 jawBase = headBase.add(headFwd.scale(0.25f * sc)).add(headUp.scale(-0.22f * sc));
-        VfxMeshBuilder.drawClearIcePike3D(poseStack, jawBase, jawDir,
-                1.95f * sc, 0.28f * sc, 0.16f * sc, 5, 0.5f, 0.90f, 0.98f, 1.00f, 0.96f * fade);
-
-        // 2 длинных 3-сегментных изогнутых рога-короны + надбровья + ушные плавники!
-        for (float sgn = -1.0f; sgn <= 1.0f; sgn += 2.0f) {
-            Vec3 browBase = headBase.add(headFwd.scale(0.20f * sc)).add(headRight.scale(sgn * 0.38f * sc)).add(headUp.scale(0.28f * sc));
-            Vec3 browDir = headFwd.scale(-0.82f).add(headRight.scale(sgn * 0.42f)).add(headUp.scale(0.38f)).normalize();
-            VfxMeshBuilder.drawClearIcePike3D(poseStack, browBase, browDir, 0.95f * sc, 0.14f * sc, 0.08f * sc, 5, sgn, 0.96f, 1.00f, 1.00f, fade);
-
-            Vec3 h0 = headBase.add(headFwd.scale(-0.05f * sc)).add(headRight.scale(sgn * 0.34f * sc)).add(headUp.scale(0.38f * sc));
-            Vec3 h1 = h0.add(headFwd.scale(-0.98f * sc)).add(headRight.scale(sgn * 0.46f * sc)).add(headUp.scale(0.58f * sc));
-            Vec3 h2 = h1.add(headFwd.scale(-1.05f * sc)).add(headRight.scale(sgn * 0.52f * sc)).add(headUp.scale(0.34f * sc));
-            Vec3 h3 = h2.add(headFwd.scale(-0.92f * sc)).add(headRight.scale(sgn * 0.30f * sc)).add(headUp.scale(0.46f * sc));
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, h0, h1, 0.18f * sc, 0.13f * sc, sgn, 0.90f, 0.98f, 1.00f, fade);
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, h1, h2, 0.13f * sc, 0.08f * sc, sgn, 0.95f, 0.99f, 1.00f, fade);
-            VfxMeshBuilder.drawClearIcePike3D(poseStack, h2, h3.subtract(h2).normalize(), 1.05f * sc, 0.08f * sc, 0.04f * sc, 5, sgn, 1.00f, 1.00f, 1.00f, fade);
-
-            // Скуловой кристальный шип + ушной перепончатый плавник
-            Vec3 chBase = headBase.add(headFwd.scale(0.05f * sc)).add(headRight.scale(sgn * 0.44f * sc)).add(headUp.scale(-0.06f * sc));
-            Vec3 chTip = chBase.add(headFwd.scale(-1.25f * sc)).add(headRight.scale(sgn * 0.72f * sc)).add(headUp.scale(-0.18f * sc));
-            VfxMeshBuilder.drawClearIcePike3D(poseStack, chBase, chTip.subtract(chBase).normalize(), 1.35f * sc, 0.11f * sc, 0.06f * sc, 5, sgn, 0.96f, 1.00f, 1.00f, fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, h0, h1, chBase, chTip, headRight.scale(sgn),
-                    0.22f, 0.08f * sc, 3, 2, 0.88f, 0.98f, 1.00f, 0.84f * fade);
-        }
-
-        // 2c. 18 спинных кристальных шипов-гребней (с аккуратным просветом на седле i=15..16!)
-        for (int i = 3; i <= 25; i++) {
-            if (i == 15 || i == 16) continue;
-            float s = (float) i / (float) (n - 1);
-            Vec3 tan = spine[i + 1].subtract(spine[i - 1]).normalize();
-            Vec3 spBase = spine[i].add(ups[i].scale(ry[i] * 0.88f));
-            Vec3 spDir = ups[i].scale(0.72f).add(tan.scale(-0.68f)).normalize();
-            float spLen = (s > 0.68f ? (0.85f - (s - 0.68f) * 1.1f) : (s > 0.45f ? 1.35f : (0.35f + s * 1.9f))) * sc;
-            float spRad = Math.max(0.06f, rx[i] * 0.24f);
-            VfxMeshBuilder.drawClearIcePike3D(poseStack, spBase, spDir, spLen, spRad, spRad * 0.55f,
-                    5, i * 0.4f, 0.94f, 0.99f, 1.00f, 0.94f * fade);
-        }
-
-        // 2d. Грациозный 3-лопастной кристальный веер на кончике хвоста!
-        Vec3 tTip = spine[0];
-        Vec3 tBack = spine[0].subtract(spine[2]).normalize();
-        VfxMeshBuilder.drawClearIcePike3D(poseStack, tTip, tBack, 2.25f * sc, 0.16f * sc, 0.10f * sc, 5, 0.0f, 0.96f, 1.00f, 1.00f, fade);
-        for (float sgn = -1.0f; sgn <= 1.0f; sgn += 2.0f) {
-            Vec3 finRoot = spine[2];
-            Vec3 finMid = spine[0].add(tBack.scale(0.65f * sc)).add(rights[0].scale(sgn * 1.45f * sc));
-            Vec3 finEnd = spine[0].add(tBack.scale(1.95f * sc)).add(rights[0].scale(sgn * 0.55f * sc));
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, finRoot, tTip.add(tBack.scale(1.8f * sc)),
-                    finMid, finEnd, ups[0], 0.20f, 0.06f * sc, 4, 2, 0.88f, 0.98f, 1.00f, 0.90f * fade);
-        }
-
-        // 2e. 4 изящные поджатые в полёте кристальные лапы с когтями
-        for (int pair = 0; pair < 2; pair++) {
-            int si = (pair == 0) ? 17 : 11;
-            float rOff = (pair == 0) ? 0.78f : 0.48f;
-            float l1 = (pair == 0) ? 1.15f : 1.25f;
-            float l2 = (pair == 0) ? 1.10f : 1.20f;
-            float legSw = (pair == 0 ? flap1 : -flap1) * 0.14f;
-            for (float sgn = -1.0f; sgn <= 1.0f; sgn += 2.0f) {
-                Vec3 hipP = spine[si].add(right.scale(sgn * rOff * sc)).add(up.scale(-0.55f * sc));
-                Vec3 kneeP = hipP.add(fwd.scale((-0.65f + legSw) * l1 * sc)).add(up.scale(-0.78f * l1 * sc)).add(right.scale(sgn * 0.22f * sc));
-                Vec3 pawP = kneeP.add(fwd.scale((-0.82f + legSw) * l2 * sc)).add(up.scale(-0.48f * l2 * sc));
-                VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, hipP, kneeP, 0.24f * sc, 0.16f * sc, sgn, 0.86f, 0.97f, 1.00f, 0.94f * fade);
-                VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, kneeP, pawP, 0.16f * sc, 0.11f * sc, sgn, 0.92f, 0.99f, 1.00f, 0.94f * fade);
-                for (int c = -1; c <= 1; c++) {
-                    Vec3 cDir = fwd.scale(-0.72f).add(up.scale(-0.62f)).add(right.scale(c * 0.28f)).normalize();
-                    VfxMeshBuilder.drawClearIcePike3D(poseStack, pawP, cDir, 0.48f * sc, 0.055f * sc, 0.03f * sc, 4, c, 1.00f, 1.00f, 1.00f, fade);
-                }
-            }
-        }
-
-        // 2f. КОЛОССАЛЬНЫЕ КРЫЛЬЯ: кости-лучи, когти-шпоры и 10 гладких изогнутых перепонок!
-        for (int sideIdx = 0; sideIdx < 2; sideIdx++) {
-            float sgn = (sideIdx == 0) ? -1.0f : 1.0f;
-            Vec3 sh = wingPts[sideIdx][0], el = wingPts[sideIdx][1], wr = wingPts[sideIdx][2], tip = wingPts[sideIdx][3];
-            Vec3 f1 = wingPts[sideIdx][4], f2 = wingPts[sideIdx][5], f3 = wingPts[sideIdx][6];
-            Vec3 elBack = wingPts[sideIdx][7], hip = wingPts[sideIdx][8];
-
-            // Главные кристальные кости-лонжероны крыла
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, sh, el, 0.26f * sc, 0.20f * sc, sgn, 0.92f, 0.99f, 1.00f, fade);
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, el, wr, 0.20f * sc, 0.16f * sc, sgn, 0.94f, 0.99f, 1.00f, fade);
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, wr, tip, 0.16f * sc, 0.04f * sc, sgn, 0.98f, 1.00f, 1.00f, fade);
-            // Коготь-шпора на запястье крыла
-            Vec3 clawDir = fwd.scale(0.75f).add(up.scale(0.45f)).add(right.scale(sgn * 0.45f)).normalize();
-            VfxMeshBuilder.drawClearIcePike3D(poseStack, wr, clawDir, 0.95f * sc, 0.12f * sc, 0.06f * sc, 5, sgn, 1.00f, 1.00f, 1.00f, fade);
-            // 4 расходящихся кристальных пальца крыла
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, wr, f1, 0.11f * sc, 0.03f * sc, sgn, 0.95f, 0.99f, 1.00f, 0.96f * fade);
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, wr, f2, 0.10f * sc, 0.03f * sc, sgn, 0.95f, 0.99f, 1.00f, 0.94f * fade);
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, wr, f3, 0.10f * sc, 0.03f * sc, sgn, 0.95f, 0.99f, 1.00f, 0.94f * fade);
-            VfxMeshBuilder.drawDragonTaperedBone3D(poseStack, el, elBack, 0.09f * sc, 0.03f * sc, sgn, 0.95f, 0.99f, 1.00f, 0.90f * fade);
-
-            // 5 гладких вырезанных хрустальных перепонок на каждом крыле!
-            Vec3 bDir = up;
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, wr, wr.lerp(tip, 0.55f), f1, tip, bDir, 0.20f, billow, 5, 3, 0.80f, 0.96f, 1.00f, 0.92f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, wr, wr, f2, f1, bDir, 0.24f, billow * 1.15f, 5, 3, 0.78f, 0.96f, 1.00f, 0.90f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, wr, wr, f3, f2, bDir, 0.24f, billow * 1.15f, 5, 3, 0.78f, 0.96f, 1.00f, 0.90f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, el, wr, elBack, f3, bDir, 0.20f, billow, 5, 3, 0.80f, 0.96f, 1.00f, 0.90f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, sh, el, hip, elBack, bDir, 0.16f, billow * 0.75f, 5, 3, 0.82f, 0.97f, 1.00f, 0.88f * fade);
-        }
-        VfxMeshBuilder.endAdditive();
-
-        // =====================================================================
-        // СЛОЙ 3: ЭФИРНОЕ СВЕЧЕНИЕ (позвоночник, переливы крыльев, шлейфы-ленты!)
-        // =====================================================================
-        VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-        // Светящийся ледяной стержень-позвоночник, видимый сквозь прозрачное тело!
-        VfxMeshBuilder.drawDragonSculptedTube3D(poseStack, spine, rxCore, ryCore, rights, ups, 6, false,
-                0.56f, 0.96f, 1.00f, 0.72f * fade);
-
-        // Деликатное светящееся напыление на перепонках крыльев
-        for (int sideIdx = 0; sideIdx < 2; sideIdx++) {
-            Vec3 sh = wingPts[sideIdx][0], el = wingPts[sideIdx][1], wr = wingPts[sideIdx][2], tip = wingPts[sideIdx][3];
-            Vec3 f1 = wingPts[sideIdx][4], f2 = wingPts[sideIdx][5], f3 = wingPts[sideIdx][6];
-            Vec3 elBack = wingPts[sideIdx][7], hip = wingPts[sideIdx][8];
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, wr, wr.lerp(tip, 0.55f), f1, tip, up, 0.20f, billow, 4, 2, 0.52f, 0.95f, 1.00f, 0.24f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, wr, wr, f2, f1, up, 0.24f, billow * 1.15f, 4, 2, 0.52f, 0.95f, 1.00f, 0.22f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, wr, wr, f3, f2, up, 0.24f, billow * 1.15f, 4, 2, 0.52f, 0.95f, 1.00f, 0.22f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, el, wr, elBack, f3, up, 0.20f, billow, 4, 2, 0.56f, 0.96f, 1.00f, 0.20f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, sh, el, hip, elBack, up, 0.16f, billow * 0.75f, 4, 2, 0.56f, 0.96f, 1.00f, 0.18f * fade);
-        }
-
-        // Парящее руническое седло-снежинка на спине дракона (ориентир для посадки ПКМ!)
-        if (!isLocalRidingFirst) {
-            VfxMeshBuilder.drawFrostSnowflake(poseStack, spine[16].add(up.scale(ry[16] * 0.92f)), up,
-                    1.05f * sc, timeSec * 0.85f, 0.84f, 0.99f, 1.00f, 0.68f * fade);
-        }
-
-        // Шёлковые потоковые шлейфы за кончиками обоих крыльев и хвостом!
-        if (trail.tipL.size() >= 2) {
-            VfxMeshBuilder.drawRibbon(poseStack, trail.tipL, camPos, 0.28f * sc * fade, 0.72f, 0.97f, 1.00f, 0.62f * fade);
-        }
-        if (trail.tipR.size() >= 2) {
-            VfxMeshBuilder.drawRibbon(poseStack, trail.tipR, camPos, 0.28f * sc * fade, 0.72f, 0.97f, 1.00f, 0.62f * fade);
-        }
-        if (trail.tail.size() >= 2) {
-            VfxMeshBuilder.drawRibbon(poseStack, trail.tail, camPos, 0.22f * sc * fade, 0.86f, 0.99f, 1.00f, 0.56f * fade);
-        }
-        VfxMeshBuilder.endAdditive();
-
-        // Тонкий шёлковый перелив северного сияния на самых внешних крыльевых полотнах!
-        VfxMeshBuilder.beginAdditive(ModShaders.AURORA_SKY);
-        for (int sideIdx = 0; sideIdx < 2; sideIdx++) {
-            Vec3 wr = wingPts[sideIdx][2], tip = wingPts[sideIdx][3], f1 = wingPts[sideIdx][4], f2 = wingPts[sideIdx][5];
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, wr, wr.lerp(tip, 0.55f), f1, tip, up, 0.20f, billow, 4, 2, 0.62f, 0.96f, 1.00f, 0.28f * fade);
-            VfxMeshBuilder.drawDragonWingPanel3D(poseStack, wr, wr, f2, f1, up, 0.24f, billow * 1.15f, 4, 2, 0.62f, 0.96f, 1.00f, 0.24f * fade);
-        }
-        VfxMeshBuilder.endAdditive();
-
-        // =====================================================================
-        // СЛОЙ 4: ПУЛЬСИРУЮЩЕЕ СЕРДЦЕ МОРОЗА И ПЫЛАЮЩИЕ ГЛАЗА (STAR_LIGHT / SUN_RAYS)
-        // =====================================================================
-        VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
-        float heartPulse = 0.90f + 0.16f * (float) Math.sin(timeSec * 4.2f);
-        VfxMeshBuilder.drawPlasmaSphere(poseStack, spine[16].add(fwd.scale(0.18f * sc)),
-                0.48f * sc * heartPulse, 8, 12, timeSec * 2.4f, 0.58f, 0.96f, 1.00f, 0.88f * fade);
-        VfxMeshBuilder.drawStar3D(poseStack, spine[16].add(fwd.scale(0.18f * sc)),
-                0.76f * sc * heartPulse, timeSec * 2.0f, 0.92f, 0.99f, 1.00f, 0.85f * fade);
-
-        // Два ярких пылающих глаза под надбровными дугами!
-        for (float sgn = -1.0f; sgn <= 1.0f; sgn += 2.0f) {
-            Vec3 eyeP = headBase.add(headFwd.scale(0.42f * sc)).add(headRight.scale(sgn * 0.38f * sc)).add(headUp.scale(0.12f * sc));
-            VfxMeshBuilder.drawStar3D(poseStack, eyeP, 0.26f * sc, timeSec * 4.5f + sgn, 0.88f, 0.99f, 1.00f, fade);
-            VfxMeshBuilder.drawPlasmaSphere(poseStack, eyeP, 0.11f * sc, 6, 8, timeSec * 3.0f, 0.42f, 0.96f, 1.00f, fade);
-        }
-        VfxMeshBuilder.endAdditive();
-
-        // =====================================================================
-        // СЛОЙ 5: МЯГКИЙ МОРОЗНЫЙ ТУМАН ПОД ГРУДЬЮ И ДЫХАНИЕ ИЗ ТОЧНОЙ ПОЗИЦИИ ПАСТИ!
-        // =====================================================================
-        if (!isLocalRidingFirst) {
-            VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
-            VfxMeshBuilder.drawCloudPuff(poseStack, spine[16].add(up.scale(-0.65f * sc)),
-                    1.65f * sc, 0.72f * sc, 1.95f * sc, timeSec * 0.9f, (float) (d.entityId % 11),
-                    0.88f, 0.98f, 1.00f, 0.34f * fade);
-            VfxMeshBuilder.endAdditive();
-        }
-
-        if (breathFrac > 0.01f) {
-            Vec3 dir = d.breathTarget.subtract(mouthPos);
-            double len = Math.max(4.0, Math.min(28.0, dir.length()));
-            dir = dir.lengthSqr() < 1e-4 ? headFwd : dir.normalize();
-            Vec3 end = mouthPos.add(dir.scale(len));
+            float midY = hg.height * 0.50f;
+            float capH = 0.28f;
+            float dmgGlow = 1.0f - hg.hpFrac;
 
             VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-            VfxMeshBuilder.drawSunbeamCone(poseStack, mouthPos, end,
-                    0.46f * sc, (float) (len * 0.24), timeSec * 5.5f, 0.68f, 0.96f, 1.00f, 0.80f * breathFrac);
-            VfxMeshBuilder.drawSunbeamCone(poseStack, mouthPos, end,
-                    0.20f * sc, (float) (len * 0.11), -timeSec * 7.8f, 0.96f, 1.00f, 1.00f, 0.96f * breathFrac);
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
-            for (int k = 1; k <= 6; k++) {
-                float f = (float) k / 6.0f + (timeSec * 1.4f) % 0.16f;
-                if (f > 1.0f) continue;
-                Vec3 cp = mouthPos.lerp(end, f);
-                float cr = 0.75f + f * 3.1f;
-                VfxMeshBuilder.drawCloudPuff(poseStack, cp, cr, cr * 0.78f, cr, timeSec * 2.2f, (float) k * 1.7f,
-                        0.88f, 0.98f, 1.00f, (0.68f - f * 0.25f) * breathFrac);
+            if (hg.timeFrac > 0.03f) {
+                float topH = (midY - capH - 0.18f) * hg.timeFrac;
+                float topR = hg.radius * 0.72f * (float) Math.sqrt(hg.timeFrac);
+                VfxMeshBuilder.drawSunbeamCone(poseStack,
+                        drawBase.add(0, midY + 0.08 + topH, 0),
+                        drawBase.add(0, midY + 0.06, 0),
+                        topR, hg.radius * 0.18f, timeSec * 1.2f, 0.78f, 0.98f, 1.00f, 0.85f);
             }
+            if (hg.timeFrac > 0.02f) {
+                VfxMeshBuilder.drawBeam(poseStack,
+                        drawBase.add(0, midY + 0.15, 0),
+                        drawBase.add(0, capH + 0.1, 0),
+                        0.08f, 0.94f, 1.00f, 1.00f, 0.95f);
+            }
+            float botFrac = 1.0f - hg.timeFrac;
+            if (botFrac > 0.03f) {
+                float botH = (midY - capH - 0.25f) * botFrac * 0.65f;
+                float botR = hg.radius * 0.78f * (float) Math.sqrt(botFrac);
+                VfxMeshBuilder.drawSunbeamCone(poseStack,
+                        drawBase.add(0, capH + 0.05 + botH, 0),
+                        drawBase.add(0, capH + 0.05, 0),
+                        0.14f, botR, -timeSec * 0.8f, 0.72f, 0.96f, 1.00f, 0.82f);
+            }
+            VfxMeshBuilder.drawFrostSnowflake(poseStack, drawBase.add(0, 0.06, 0), new Vec3(0, 1, 0),
+                    hg.radius * 1.55f, timeSec * 0.45f, 0.80f + dmgGlow * 0.2f, 0.98f, 1.00f, 0.72f + dmgGlow * 0.25f);
             VfxMeshBuilder.endAdditive();
 
             VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-            for (int k = 0; k < 4; k++) {
-                float f = (timeSec * 2.6f + (float) k * 0.25f) % 1.0f;
-                Vec3 sp = mouthPos.lerp(end, f);
-                VfxMeshBuilder.drawClearIcePike3D(poseStack, sp, dir, 2.2f, 0.16f, 0.20f, 5,
-                        timeSec * 12.0f + (float) k, 0.96f, 1.00f, 1.00f, 0.92f * breathFrac * (1.0f - f * 0.6f));
+            VfxMeshBuilder.drawIceHourglassFrameAndGlass3D(poseStack, drawBase, hg.radius, hg.height,
+                    hg.hpFrac, timeSec, 1.00f);
+            VfxMeshBuilder.endAdditive();
+        }
+        ICE_HOURGLASSES.clear();
+    }
+
+    // 9. «ЛЕДЯНОЙ ЛОТОС» (v0.44.0): 24 гранёных изогнутых лепестка (3 яруса, 13 бл.) —
+    //    завязь -> плавный расцвет -> сияние с лентами -> резкое смыкание и раскол на осколки!
+    private static class FrostLotusEffect implements VfxEffect {
+        final int vfxId;
+        final Vec3 center;
+        final float baseYaw;
+        final float radius;
+        int age = 0;
+        int snapStartTick = 64;
+        boolean snappedEarly = false;
+
+        FrostLotusEffect(int vfxId, Vec3 center, int duration, float baseYaw, float radius) {
+            this.vfxId = vfxId;
+            this.center = center;
+            this.baseYaw = baseYaw;
+            this.radius = Math.max(4.5f, radius);
+            this.snapStartTick = Math.max(24, duration - 14);
+
+            for (int i = 0; i < 32; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                double r = 0.4 + RNG.nextDouble() * 2.4;
+                spawnEmber(center.add(Math.cos(a) * r, 0.2, Math.sin(a) * r),
+                        new Vec3(Math.cos(a) * 0.09, 0.22 + RNG.nextDouble() * 0.20, Math.sin(a) * 0.09),
+                        0.14f, 22, 0.92f, 0.99f, 1.00f);
+            }
+        }
+
+        void triggerEarlySnap() {
+            if (!snappedEarly && age < snapStartTick) {
+                snappedEarly = true;
+                snapStartTick = Math.max(age, 12);
+            }
+        }
+
+        private static float smoothstep(float x) {
+            float c = Math.max(0.0f, Math.min(1.0f, x));
+            return c * c * (3.0f - 2.0f * c);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            int endTick = snapStartTick + 12;
+            if (age < snapStartTick && age % 2 == 0) {
+                for (int i = 0; i < 4; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0;
+                    double r = 0.8 + Math.sqrt(RNG.nextDouble()) * (radius * 0.92);
+                    boolean white = (i % 2 == 0);
+                    spawnEmber(center.add(Math.cos(a) * r, 0.4 + RNG.nextDouble() * 2.2, Math.sin(a) * r),
+                            new Vec3(-Math.cos(a) * 0.03, 0.09 + RNG.nextDouble() * 0.08, -Math.sin(a) * 0.03),
+                            0.13f, 22, white ? 0.95f : 0.62f, 0.99f, 1.00f);
+                }
+            }
+            return age < endTick;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float rise = smoothstep(cur / 9.0f);
+            float scale = (radius / 6.5f) * (0.20f + 0.80f * rise);
+
+            float bloomOut = smoothstep((cur - 6.0f) / 16.0f);
+            float bloomMid = smoothstep((cur - 10.0f) / 16.0f);
+            float bloomIn  = smoothstep((cur - 14.0f) / 16.0f);
+
+            float breathe = (float) Math.sin(timeSec * 3.4f) * 0.04f;
+            float snapGlow = 0.0f;
+            float alpha = 1.0f;
+            Vec3 drawCenter = center;
+
+            if (cur >= (float) snapStartTick) {
+                float sp = (cur - (float) snapStartTick) / 10.0f;
+                float close = Math.min(1.0f, sp / 0.65f);
+                float closeEase = close * close * close;
+                bloomOut *= (1.0f - closeEase);
+                bloomMid *= (1.0f - closeEase);
+                bloomIn  *= (1.0f - closeEase);
+                breathe = 0.0f;
+                snapGlow = Math.min(1.0f, sp * 1.35f);
+                if (sp > 0.55f) {
+                    float shake = (sp - 0.55f) * 0.24f;
+                    drawCenter = center.add(Math.sin(timeSec * 68.0) * shake, 0.0, Math.cos(timeSec * 62.0) * shake);
+                }
+                if (sp > 0.90f) {
+                    alpha = Math.max(0.0f, 1.0f - (sp - 0.90f) / 0.30f);
+                }
+            }
+
+            float rotYaw = baseYaw + timeSec * (0.18f + snapGlow * 0.9f);
+            float lr = 0.78f + snapGlow * 0.22f;
+            float lg = 0.96f + snapGlow * 0.04f;
+
+            // 1. Основной 24-лепестковый прозрачный хрустальный лотос (ModShaders.AURORA_ICE)!
+            VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
+            VfxMeshBuilder.drawFrostLotus3D(poseStack, drawCenter, rotYaw, scale,
+                    Math.max(0.0f, bloomOut + breathe),
+                    Math.max(0.0f, bloomMid + breathe),
+                    Math.max(0.0f, bloomIn + breathe * 0.7f),
+                    lr, lg, 1.00f, 0.98f * alpha);
+
+            Vec3 corePos = drawCenter.add(0.0, (2.15f + bloomIn * 0.85f + (float) Math.sin(timeSec * 3.0f) * 0.18f) * scale, 0.0);
+            float coreSc = scale * (0.75f + 0.35f * bloomIn + snapGlow * 0.45f);
+            VfxMeshBuilder.drawClearIcePike3D(poseStack, corePos, new Vec3(0.0, 1.0, 0.0),
+                    1.65f * coreSc, 0.42f * coreSc, 0.24f * coreSc, 6, timeSec * 2.2f, 0.96f, 1.00f, 1.00f, 0.98f * alpha);
+            VfxMeshBuilder.drawClearIcePike3D(poseStack, corePos, new Vec3(0.0, -1.0, 0.0),
+                    1.25f * coreSc, 0.40f * coreSc, 0.20f * coreSc, 6, timeSec * 2.2f, 0.92f, 0.99f, 1.00f, 0.96f * alpha);
+            VfxMeshBuilder.endAdditive();
+
+            // 2. Тонкое сияние на лепестках, спиральные ленты и приземная печать-снежинка!
+            VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+            VfxMeshBuilder.drawFrostLotus3D(poseStack, drawCenter, rotYaw, scale * 1.01f,
+                    Math.max(0.0f, bloomOut + breathe),
+                    Math.max(0.0f, bloomMid + breathe),
+                    Math.max(0.0f, bloomIn + breathe * 0.7f),
+                    0.56f + snapGlow * 0.44f, 0.96f, 1.00f, (0.20f + snapGlow * 0.55f) * alpha);
+
+            VfxMeshBuilder.drawFrostSnowflake(poseStack, center.add(0.0, 0.07, 0.0), new Vec3(0.0, 1.0, 0.0),
+                    radius * (0.45f + 0.65f * bloomOut), rotYaw * 0.8f, 0.72f + snapGlow * 0.28f, 0.98f, 1.00f, (0.68f + snapGlow * 0.25f) * alpha);
+
+            if (bloomMid > 0.15f && snapGlow < 0.85f) {
+                float ribA = bloomMid * (1.0f - snapGlow * 0.8f) * 0.58f * alpha;
+                for (int s = 0; s < 4; s++) {
+                    List<Vec3> rib = new ArrayList<>(18);
+                    double baseA = timeSec * 1.45 + s * (Math.PI * 0.5);
+                    for (int i = 0; i <= 16; i++) {
+                        float f = (float) i / 16.0f;
+                        double a = baseA + f * Math.PI * 2.4;
+                        double rad = radius * (0.85 - f * 0.48) * bloomOut;
+                        rib.add(drawCenter.add(Math.cos(a) * rad, 0.6 + f * 5.8 * scale, Math.sin(a) * rad));
+                    }
+                    VfxMeshBuilder.drawRibbon(poseStack, rib, camPos, 0.24f * scale * bloomMid, 0.74f, 0.98f, 1.00f, ribA);
+                }
             }
             VfxMeshBuilder.endAdditive();
 
-            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
-            VfxMeshBuilder.drawPlasmaSphere(poseStack, mouthPos, 0.72f * sc * breathFrac, 7, 10, timeSec * 5.0f,
-                    0.82f, 0.98f, 1.00f, 0.94f * breathFrac);
+            // 3. Внешнее руническое кольцо у основания + сияющая звезда-сердце!
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0.0, 0.11, 0.0), new Vec3(0.0, 1.0, 0.0),
+                    radius * (0.55f + 0.50f * bloomOut), -timeSec * 0.9f, 0.80f, 0.98f, 1.00f, 0.72f * alpha);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            float pulse = 0.88f + 0.16f * (float) Math.sin(timeSec * 5.0f) + snapGlow * 0.85f;
+            VfxMeshBuilder.drawPlasmaSphere(poseStack, corePos, 0.46f * scale * pulse, 8, 12, timeSec * 2.8f,
+                    0.68f + snapGlow * 0.32f, 0.97f, 1.00f, 0.92f * alpha);
+            VfxMeshBuilder.drawStar3D(poseStack, corePos, 0.88f * scale * pulse, timeSec * 2.5f,
+                    0.94f, 0.99f, 1.00f, 0.94f * alpha);
             VfxMeshBuilder.endAdditive();
         }
     }

@@ -1,7 +1,6 @@
 package com.aetherium.arcana.magic;
 
 import com.aetherium.arcana.AetheriumMod;
-import com.aetherium.arcana.entity.FrostDragonEntity;
 import com.aetherium.arcana.entity.IceHourglassEntity;
 import com.aetherium.arcana.entity.UndeadServantEntity;
 import com.aetherium.arcana.registry.ModAwakenedEntities;
@@ -68,6 +67,7 @@ public class SpellManager {
     private static int nextSolarBeamId = 1;
     private static int nextSolarApocalypseId = 1;
     private static final List<TeslaPylonTask> ACTIVE_PYLONS = new ArrayList<>();
+    private static final Map<UUID, FrostLotusTask> ACTIVE_FROST_LOTUSES = new HashMap<>();
 
     public static void castSpell(ServerLevel level, ServerPlayer player, Spell spell) {
         Vec3 look = player.getLookAngle().normalize();
@@ -1799,32 +1799,28 @@ public class SpellManager {
                                 .withStyle(ChatFormatting.AQUA), true);
             }
             case AWAKENED_ICEBERG_DROP -> {
-                // 5. «Ледяной Дракон» (v0.40.0): призывает огромного живого ездового 3D-дракона на 45с!
-                FrostDragonEntity existing = FrostDragonEntity.findOwnedDragon(level, player.getUUID());
-                if (existing != null) {
-                    Vec3 aim = raycastGround(level, player, 26.0);
-                    existing.triggerFrostBreath(level, aim);
-                } else {
-                    Vec3 flat = flatDirection(look);
-                    Vec3 spawnPos = player.position().add(flat.scale(-3.5)).add(0, 3.8, 0);
-                    FrostDragonEntity dragon = ModAwakenedEntities.FROST_DRAGON.get().create(level);
-                    if (dragon != null) {
-                        dragon.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, player.getYRot(), 0.0f);
-                        dragon.yBodyRot = player.getYRot();
-                        dragon.yHeadRot = player.getYRot();
-                        dragon.setOwner(player.getUUID());
-                        dragon.setLifeTicks(FrostDragonEntity.DEFAULT_LIFE);
-                        level.addFreshEntity(dragon);
-
-                        level.playSound(null, spawnPos.x, spawnPos.y + 2.0, spawnPos.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.65f, 1.05f);
-                        level.playSound(null, spawnPos.x, spawnPos.y + 2.0, spawnPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.45f, 1.35f);
-                        PacketDistributor.sendToPlayersNear(level, null, spawnPos.x, spawnPos.y + 2.0, spawnPos.z, 200.0,
-                                new VfxPayload(VfxPayload.TYPE_ICE_TREE_SHATTER, spawnPos.x, spawnPos.y + 1.5, spawnPos.z, 1, 1, 0, 3.6f));
-                        player.displayClientMessage(
-                                Component.literal("❄ ЛЕДЯНОЙ ДРАКОН ПРИЗВАН (45с)! [ПКМ по дракону] — оседлать • Повторный каст — морозное дыхание!")
-                                        .withStyle(ChatFormatting.AQUA), true);
-                    }
+                // 5. «Ледяной Лотос» (v0.44.0): исполинский 13-бл. 3D хрустальный лотос (24 лепестка, 3.8с) -> захлопывание и раскол!
+                FrostLotusTask prev = ACTIVE_FROST_LOTUSES.get(player.getUUID());
+                if (prev != null && prev.requestEarlySnap()) {
+                    break;
                 }
+                Vec3 center = snapToSurface(level, raycastGround(level, player, 26.0));
+                int vfxId = nextIceVfxId++;
+                float yaw = level.random.nextFloat() * 6.28318f;
+
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.65f, 1.35f);
+                level.playSound(null, center.x, center.y + 1.5, center.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.55f, 0.78f);
+
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 2.0, center.z, 210.0,
+                        new VfxPayload(VfxPayload.TYPE_FROST_LOTUS, center.x, center.y, center.z,
+                                vfxId, 78, yaw, 6.5f));
+                FrostLotusTask task = new FrostLotusTask(level, player.getUUID(), vfxId, center);
+                ACTIVE_FROST_LOTUSES.put(player.getUUID(), task);
+                scheduleTask(task);
+
+                player.displayClientMessage(
+                        Component.literal("❄ ЛЕДЯНОЙ ЛОТОС расцветает! Повторный [ПКМ] (0 MP) — захлопнуть досрочно!")
+                                .withStyle(ChatFormatting.AQUA), true);
             }
             case AWAKENED_FROST_GUILLOTINE -> {
                 // 6. «Песочные Часы Холода» (v0.40.0): 12с заморозки в прозрачных 3D Ледяных Песочных Часах (200 ХП -> сломать = МГНОВЕННАЯ СМЕРТЬ!)
@@ -1832,7 +1828,7 @@ public class SpellManager {
                 // Ищем ближайшую живую цель вдоль взгляда или рядом с точкой прицела (до 5.5 бл.)
                 LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, new AABB(aim, aim).inflate(5.5, 4.5, 5.5),
                                 e -> e.isAlive() && !e.getUUID().equals(player.getUUID())
-                                        && !(e instanceof FrostDragonEntity) && !(e instanceof IceHourglassEntity))
+                                        && !(e instanceof IceHourglassEntity))
                         .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(aim))).orElse(null);
 
                 if (target == null) {
@@ -1841,7 +1837,7 @@ public class SpellManager {
                     Vec3 dir = look.normalize();
                     target = level.getEntitiesOfClass(LivingEntity.class, new AABB(eye, eye.add(dir.scale(28.0))).inflate(3.5),
                                     e -> e.isAlive() && !e.getUUID().equals(player.getUUID())
-                                            && !(e instanceof FrostDragonEntity) && !(e instanceof IceHourglassEntity))
+                                            && !(e instanceof IceHourglassEntity))
                             .stream()
                             .filter(e -> e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye).normalize().dot(dir) >= 0.90)
                             .min(Comparator.comparingDouble(e -> e.distanceToSqr(eye))).orElse(null);
@@ -9131,7 +9127,7 @@ public class SpellManager {
                 AABB box = new AABB(pos.x - PULL_RADIUS, pos.y - 2.0, pos.z - PULL_RADIUS,
                         pos.x + PULL_RADIUS, pos.y + 24.0, pos.z + PULL_RADIUS);
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
-                    if (e.getUUID().equals(casterId) || e instanceof FrostDragonEntity) continue;
+                    if (e.getUUID().equals(casterId)) continue;
                     double ex = e.getX() - pos.x;
                     double ez = e.getZ() - pos.z;
                     double dist = Math.hypot(ex, ez);
@@ -9190,7 +9186,7 @@ public class SpellManager {
                 AABB box = new AABB(pos.x - PULL_RADIUS, pos.y - 2.0, pos.z - PULL_RADIUS,
                         pos.x + PULL_RADIUS, pos.y + 24.0, pos.z + PULL_RADIUS);
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
-                    if (e.getUUID().equals(casterId) || e instanceof FrostDragonEntity) continue;
+                    if (e.getUUID().equals(casterId)) continue;
                     if (Math.hypot(e.getX() - pos.x, e.getZ() - pos.z) > PULL_RADIUS + 0.5) continue;
                     boolean frozen = FreezeManager.isFrozen(e);
                     if (frozen) FreezeManager.unfreezeEntity(e, false);
@@ -9213,27 +9209,151 @@ public class SpellManager {
     }
 
     /**
-     * Вызывается из GrimoireItem при повторном ПКМ с выбранным «Ледяным Драконом» (сидя на нём ИЛИ рядом!).
-     * Возвращает: 0 — дракона нет (обычный каст призыва), 1 — дыхание успешно запущено, -1 — дракон есть, но на КД/нет маны.
+     * Повторный ПКМ по «Ледяному Лотосу» мгновенно запускает фазу захлопывания (0 MP, без КД).
      */
-    public static int tryCommandFrostDragonBreath(ServerLevel level, ServerPlayer player) {
-        FrostDragonEntity dragon = FrostDragonEntity.findOwnedDragon(level, player.getUUID());
-        if (dragon == null) return 0;
+    public static boolean trySnapFrostLotus(ServerLevel level, ServerPlayer player) {
+        FrostLotusTask task = ACTIVE_FROST_LOTUSES.get(player.getUUID());
+        if (task == null || task.level != level) return false;
+        if (task.requestEarlySnap()) {
+            player.displayClientMessage(Component.literal("❄ ЛЕДЯНОЙ ЛОТОС захлопывается!").withStyle(ChatFormatting.WHITE), true);
+            return true;
+        }
+        return false;
+    }
 
-        if (!dragon.isBreathReady()) {
-            String sec = String.format(Locale.ROOT, "%.1f", Math.max(1, dragon.getBreathCooldown()) / 20.0f);
-            player.displayClientMessage(Component.literal("❄ Дыхание Ледяного Дракона перезаряжается (" + sec + "с)!")
-                    .withStyle(ChatFormatting.GRAY), true);
-            return -1;
+    // 5. ЛЕДЯНОЙ ЛОТОС (v0.44.0: завязь -> расцвет 13 бл. -> пульсация и хил -> смыкание и раскол!)
+    private static class FrostLotusTask implements ActiveSpellInstance {
+        final ServerLevel level;
+        private final UUID casterId;
+        private final int vfxId;
+        private final Vec3 center;
+        private final Map<UUID, Integer> chillStacks = new HashMap<>();
+        private int age = 0;
+        private int snapStartTick = 64; // 3.2с (можно сдвинуть раньше через requestEarlySnap!)
+        private boolean snapStarted = false;
+        private boolean detonated = false;
+        private static final double RADIUS = 6.5;
+
+        FrostLotusTask(ServerLevel level, UUID casterId, int vfxId, Vec3 center) {
+            this.level = level;
+            this.casterId = casterId;
+            this.vfxId = vfxId;
+            this.center = center;
         }
-        if (!PlayerMagicManager.consumeRawMana(player, 14.0f)) {
-            player.displayClientMessage(Component.literal("❄ Для дыхания Ледяного Дракона нужно 14 Маны!")
-                    .withStyle(ChatFormatting.RED), true);
-            return -1;
+
+        boolean requestEarlySnap() {
+            if (snapStarted || detonated || age < 12) return false;
+            this.snapStartTick = this.age + 1;
+            this.snapStarted = true;
+            PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 2.0, center.z, 210.0,
+                    new VfxPayload(VfxPayload.TYPE_FROST_LOTUS_SNAP, center.x, center.y, center.z,
+                            vfxId, 0, 0, 0.0f));
+            return true;
         }
-        Vec3 aim = raycastGround(level, player, 26.0);
-        dragon.triggerFrostBreath(level, aim);
-        return 1;
+
+        @Override
+        public boolean tick() {
+            age++;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
+
+            // Тик 20: полный расцвет лотоса — морозный перезвон, 9 урона, замедление и мягкое стягивание к сердцу!
+            if (age == 20 && !detonated) {
+                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.55f, 1.55f);
+                AABB box = new AABB(center, center).inflate(RADIUS, 5.5, RADIUS);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+                    if (e.getUUID().equals(casterId) || e.position().distanceTo(center) > RADIUS + 0.25) continue;
+                    boolean wasAlive = e.isAlive();
+                    e.hurt(level.damageSources().freeze(), 9.0f * mult);
+                    if (e.isAlive() && !(e instanceof IceHourglassEntity)) {
+                        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2, false, false));
+                        Vec3 in = center.subtract(e.position());
+                        double d = Math.hypot(in.x, in.z);
+                        if (d > 1.0) {
+                            e.setDeltaMovement(e.getDeltaMovement().x * 0.4 + (in.x / d) * 0.65, 0.22, e.getDeltaMovement().z * 0.4 + (in.z / d) * 0.65);
+                            e.hurtMarked = true;
+                        }
+                    }
+                    if (caster != null) WizardProgressionManager.grantCombatXp(caster, "awakened_iceberg_drop", e, wasAlive && !e.isAlive(), 1);
+                }
+            }
+
+            // Фаза сияния (тики 28..snapStartTick-1): каждые 8 тиков (0.4с) пульс урона + хил союзников внутри!
+            if (age >= 28 && age < snapStartTick && age % 8 == 4 && !detonated) {
+                level.playSound(null, center.x, center.y + 1.8, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.75f, 1.75f);
+                AABB box = new AABB(center, center).inflate(RADIUS, 5.5, RADIUS);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+                    if (e.position().distanceTo(center) > RADIUS + 0.25) continue;
+                    if (e.getUUID().equals(casterId)) {
+                        e.heal(2.0f);
+                        if (e instanceof ServerPlayer sp) PlayerMagicManager.restoreMana(sp, 6.0f);
+                        continue;
+                    }
+                    boolean wasAlive = e.isAlive();
+                    e.hurt(level.damageSources().freeze(), 5.5f * mult);
+                    if (e.isAlive() && !(e instanceof IceHourglassEntity)) {
+                        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 36, 2, false, false));
+                        int st = chillStacks.merge(e.getUUID(), 1, Integer::sum);
+                        if (st >= 3) {
+                            chillStacks.put(e.getUUID(), 0);
+                            FreezeManager.freezeEntity(level, e, 50);
+                        }
+                    }
+                    if (caster != null) WizardProgressionManager.grantCombatXp(caster, "awakened_iceberg_drop", e, wasAlive && !e.isAlive(), 1);
+                }
+            }
+
+            // Начало смыкания лепестков (автоматически на 64 тике или раньше при повторном ПКМ)
+            if (age == snapStartTick && !detonated) {
+                snapStarted = true;
+                level.playSound(null, center.x, center.y + 2.5, center.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.45f, 1.25f);
+                level.playSound(null, center.x, center.y + 2.5, center.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.35f, 0.72f);
+                AABB box = new AABB(center, center).inflate(RADIUS + 0.5, 6.0, RADIUS + 0.5);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+                    if (e.getUUID().equals(casterId) || e instanceof IceHourglassEntity) continue;
+                    if (e.position().distanceTo(center) <= RADIUS + 0.5) {
+                        Vec3 in = center.subtract(e.position());
+                        double d = Math.hypot(in.x, in.z);
+                        if (d > 0.6) {
+                            e.setDeltaMovement((in.x / d) * Math.min(1.15, d * 0.32), 0.34, (in.z / d) * Math.min(1.15, d * 0.32));
+                            e.hurtMarked = true;
+                        }
+                    }
+                }
+            }
+
+            // Взрыв и раскол сомкнувшегося лотоса (через 10 тиков после начала смыкания!)
+            if (age >= snapStartTick + 10 && !detonated) {
+                detonated = true;
+                ACTIVE_FROST_LOTUSES.remove(casterId, this);
+
+                level.playSound(null, center.x, center.y + 2.5, center.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.2f, 0.52f);
+                level.playSound(null, center.x, center.y + 2.5, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.55f, 0.78f);
+                level.playSound(null, center.x, center.y + 2.5, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.75f, 1.45f);
+                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.8, center.z, 210.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_TREE_SHATTER, center.x, center.y + 1.0, center.z, 1, 1, 0, 3.8f));
+
+                double blastR = RADIUS + 0.5;
+                AABB box = new AABB(center, center).inflate(blastR, 7.0, blastR);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+                    if (e.getUUID().equals(casterId) || e.position().distanceTo(center) > blastR + 0.25) continue;
+                    boolean frozen = FreezeManager.isFrozen(e);
+                    boolean wasAlive = e.isAlive();
+                    float dmg = (frozen ? 32.0f : 22.0f) * mult;
+                    e.hurt(level.damageSources().freeze(), dmg);
+                    if (e.isAlive() && !(e instanceof IceHourglassEntity)) {
+                        FreezeManager.freezeEntity(level, e, 60);
+                        Vec3 out = new Vec3(e.getX() - center.x, 0, e.getZ() - center.z);
+                        out = out.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : out.normalize();
+                        e.setDeltaMovement(out.x * 0.78, 0.58, out.z * 0.78);
+                        e.hurtMarked = true;
+                    }
+                    if (caster != null) WizardProgressionManager.grantCombatXp(caster, "awakened_iceberg_drop", e, wasAlive && !e.isAlive(), frozen ? 5 : 3);
+                }
+                return false;
+            }
+            return true;
+        }
     }
 
     // 7. ВЕЛИКИЙ ЛЕДЯНОЙ ОБСТРЕЛ (v0.39.0: 15 порталов за спиной, 5.5с -> 36 массивных копий + финальный залп 15 копий!)

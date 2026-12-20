@@ -133,7 +133,7 @@ public class AwakeningAltarScreen extends AbstractContainerScreen<AwakeningAltar
             boolean ice = (sch == MagicSchool.ICE);
             gg.drawString(this.font, ice ? "• 8 колоссальных заклинаний Вечной Мерзлоты" : "• Полностью новые 8 заклинаний (Солнце и Буря)", px, 66, 0xDCEBFF, false);
             gg.drawString(this.font, "• Возврат 100% очков + 2 бонусных очка магии", px, 79, 0x84FF9E, false);
-            gg.drawString(this.font, ice ? "• Ледяной дракон, песочные часы, конус, аврора!" : "• Грозы, сон, облачный остров, облачная форма!", px, 92, ice ? 0x8CF6FF : 0xFFE688, false);
+            gg.drawString(this.font, ice ? "• Ледяной лотос, песочные часы, смерч, аврора!" : "• Грозы, сон, облачный остров, облачная форма!", px, 92, ice ? 0x8CF6FF : 0xFFE688, false);
         } else {
             gg.drawString(this.font, "Текущая школа: " + sch.getDisplayName(), px, 40, 0xFF000000 | sch.getColorHex(), true);
             gg.drawString(this.font, "Доступны для пробуждения: Облака и Лёд", px, 58, 0xFFE688, false);

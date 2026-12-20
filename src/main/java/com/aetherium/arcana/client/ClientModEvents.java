@@ -47,7 +47,6 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.ARCANE_GOLEM.get(), ArcaneGolemRenderer::new);
         event.registerEntityRenderer(ModEntities.SHADOW_REAPER.get(), ShadowReaperRenderer::new);
         event.registerEntityRenderer(ModEntities.UNDEAD_SERVANT.get(), UndeadServantRenderer::new);
-        event.registerEntityRenderer(ModAwakenedEntities.FROST_DRAGON.get(), FrostDragonRenderer::new);
         event.registerEntityRenderer(ModAwakenedEntities.ICE_HOURGLASS.get(), IceHourglassRenderer::new);
     }
 

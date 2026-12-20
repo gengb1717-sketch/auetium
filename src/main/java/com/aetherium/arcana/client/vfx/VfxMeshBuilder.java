@@ -3960,206 +3960,111 @@ public final class VfxMeshBuilder {
     }
 
     // =========================================================================
-    // SHADER FROST DRAGON v0.43.0 — ПРОЦЕДУРНАЯ 3D-ГЕОМЕТРИЯ (НОЛЬ КУБИКОВ!)
-    // ГЛАДКОЕ ГРАНЁНОЕ ТЕЛО, ВНУТРЕННИЙ СИЛУЭТ, ИСКРИВЛЁННЫЕ КРЫЛЬЯ И КОСТИ!
+    // AWAKENED ICE v0.44.0 — 3D СКУЛЬПТУРНЫЙ «ЛЕДЯНОЙ ЛОТОС» (24 ЛЕПЕСТКА!)
     // =========================================================================
 
     /**
-     * Обтекаемое гранёное трубчатое тело дракона вдоль плавного хребта spine (без скручивания!).
-     * diamondRidge=true заостряет спинной и брюшной гребни для хищного силуэта ледяного дракона.
-     * uv.x идёт от 0 до 1 на каждой грани -> Френель-шейдер aether_aurora_ice подсвечивает ВСЕ рёбра!
+     * Гранёный изогнутый 3D-лепесток хрустального лотоса с рельефным центральным килем-ребром!
+     * Левая и правая половины лепестка имеют противоположный наклон (чашевидный изгиб),
+     * поэтому Френель-шейдер aether_aurora_ice чётко подсвечивает как края, так и центральную жилку!
      */
-    public static void drawDragonSculptedTube3D(PoseStack poseStack, Vec3[] spine, float[] rx, float[] ry,
-                                                Vec3[] rights, Vec3[] ups, int sides, boolean diamondRidge,
-                                                float r, float g, float b, float a) {
-        int n = spine.length;
-        if (n < 2 || a <= 0.01f) return;
-        int sl = Math.max(6, sides);
+    public static void drawCurvedLotusPetal3D(PoseStack poseStack, Vec3 rootPos, float yawRad,
+                                              float openAngleRad, float length, float maxWidth,
+                                              float curlAmp, float cupDepth,
+                                              float r, float g, float b, float a) {
+        if (length <= 0.05f || maxWidth <= 0.02f || a <= 0.01f) return;
 
+        Vec3 radDir = new Vec3(Math.cos(yawRad), 0.0, Math.sin(yawRad));
+        Vec3 tanDir = new Vec3(-Math.sin(yawRad), 0.0, Math.cos(yawRad));
+        Vec3 upDir = new Vec3(0.0, 1.0, 0.0);
+
+        int segs = 6;
         Matrix4f mat = poseStack.last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        for (int i = 0; i < n - 1; i++) {
-            float v0 = (float) i / (float) (n - 1);
-            float v1 = (float) (i + 1) / (float) (n - 1);
-            Vec3 c0 = spine[i], c1 = spine[i + 1];
-            Vec3 r0 = rights[i], r1 = rights[i + 1];
-            Vec3 u0 = ups[i], u1 = ups[i + 1];
+        Vec3 prevMid = null, prevL = null, prevR = null;
+        float prevT = 0.0f;
 
-            for (int s = 0; s < sl; s++) {
-                double a0 = (2.0 * Math.PI * s) / (double) sl;
-                double a1 = (2.0 * Math.PI * (s + 1)) / (double) sl;
-                float ca0 = (float) Math.cos(a0), sa0 = (float) Math.sin(a0);
-                float ca1 = (float) Math.cos(a1), sa1 = (float) Math.sin(a1);
+        for (int i = 0; i <= segs; i++) {
+            float t = (float) i / (float) segs;
+            // Изящный S-изгиб лепестка: сначала чашеобразно внутрь, у самого кончика грациозно наружу!
+            float ang = openAngleRad * (0.82f + 0.34f * t) + curlAmp * (float) Math.sin(t * Math.PI * 1.15f - 0.35f) * t;
+            double dist = length * t;
+            double reachR = Math.sin(ang) * dist;
+            double reachY = Math.cos(ang) * dist;
 
-                float ridgeY0 = diamondRidge ? (1.0f + 0.22f * Math.abs(sa0) * Math.abs(sa0)) : 1.0f;
-                float ridgeX0 = diamondRidge ? (1.0f - 0.08f * Math.abs(sa0)) : 1.0f;
-                float ridgeY1 = diamondRidge ? (1.0f + 0.22f * Math.abs(sa1) * Math.abs(sa1)) : 1.0f;
-                float ridgeX1 = diamondRidge ? (1.0f - 0.08f * Math.abs(sa1)) : 1.0f;
+            // Форма лепестка лотоса: узкое основание -> пышная середина (t ~ 0.52) -> бритвенно-острый кончик!
+            float halfW = maxWidth * 0.5f * (float) Math.sin(Math.pow(Math.max(0.015, Math.min(0.992, t)), 0.72) * Math.PI);
+            if (i == segs) halfW = 0.018f;
 
-                Vec3 p00 = c0.add(r0.scale(ca0 * rx[i] * ridgeX0)).add(u0.scale(sa0 * ry[i] * ridgeY0));
-                Vec3 p10 = c0.add(r0.scale(ca1 * rx[i] * ridgeX1)).add(u0.scale(sa1 * ry[i] * ridgeY1));
-                Vec3 p11 = c1.add(r1.scale(ca1 * rx[i + 1] * ridgeX1)).add(u1.scale(sa1 * ry[i + 1] * ridgeY1));
-                Vec3 p01 = c1.add(r1.scale(ca0 * rx[i + 1] * ridgeX0)).add(u1.scale(sa0 * ry[i + 1] * ridgeY0));
+            // Вектор «внутрь чаши» перпендикулярно касательной лепестка (для рельефного V-изгиба)
+            Vec3 inward = radDir.scale(-Math.cos(ang)).add(upDir.scale(Math.sin(ang))).normalize();
+            float cup = cupDepth * (float) Math.sin(t * Math.PI);
 
-                // Лёгкий градиент: хребет чуть прохладнее/насыщеннее, брюшко светлее
-                float belly0 = sa0 < 0.0f ? (1.0f + (-sa0) * 0.14f) : (0.94f + sa0 * 0.06f);
-                float belly1 = sa1 < 0.0f ? (1.0f + (-sa1) * 0.14f) : (0.94f + sa1 * 0.06f);
-                float cr0 = Math.min(1.0f, r * belly0), cg0 = Math.min(1.0f, g * belly0);
-                float cr1 = Math.min(1.0f, r * belly1), cg1 = Math.min(1.0f, g * belly1);
+            Vec3 curMid = rootPos.add(radDir.scale(reachR)).add(upDir.scale(reachY)).add(inward.scale(-cup * 0.45f));
+            Vec3 curL = rootPos.add(radDir.scale(reachR)).add(upDir.scale(reachY)).add(tanDir.scale(-halfW)).add(inward.scale(cup));
+            Vec3 curR = rootPos.add(radDir.scale(reachR)).add(upDir.scale(reachY)).add(tanDir.scale(halfW)).add(inward.scale(cup));
 
-                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(0.0f, v0).setColor(cr0, cg0, b, a);
-                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(1.0f, v0).setColor(cr1, cg1, b, a);
-                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(1.0f, v1).setColor(cr1, cg1, b, a);
-                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(0.0f, v1).setColor(cr0, cg0, b, a);
+            if (prevMid != null) {
+                float tipBoost0 = 0.90f + 0.10f * prevT;
+                float tipBoost1 = 0.90f + 0.10f * t;
+                float r0 = Math.min(1.0f, r * tipBoost0), g0 = Math.min(1.0f, g * tipBoost0);
+                float r1 = Math.min(1.0f, r * tipBoost1), g1 = Math.min(1.0f, g * tipBoost1);
+
+                // Левая грань лепестка (uv.x: 0 = край, 1 = центральный киль)
+                bb.addVertex(mat, (float) prevL.x, (float) prevL.y, (float) prevL.z).setUv(0.0f, prevT).setColor(r0, g0, b, a);
+                bb.addVertex(mat, (float) prevMid.x, (float) prevMid.y, (float) prevMid.z).setUv(1.0f, prevT).setColor(r0, g0, b, a);
+                bb.addVertex(mat, (float) curMid.x, (float) curMid.y, (float) curMid.z).setUv(1.0f, t).setColor(r1, g1, b, a);
+                bb.addVertex(mat, (float) curL.x, (float) curL.y, (float) curL.z).setUv(0.0f, t).setColor(r1, g1, b, a);
+
+                // Правая грань лепестка (uv.x: 0 = центральный киль, 1 = край)
+                bb.addVertex(mat, (float) prevMid.x, (float) prevMid.y, (float) prevMid.z).setUv(0.0f, prevT).setColor(r0, g0, b, a);
+                bb.addVertex(mat, (float) prevR.x, (float) prevR.y, (float) prevR.z).setUv(1.0f, prevT).setColor(r0, g0, b, a);
+                bb.addVertex(mat, (float) curR.x, (float) curR.y, (float) curR.z).setUv(1.0f, t).setColor(r1, g1, b, a);
+                bb.addVertex(mat, (float) curMid.x, (float) curMid.y, (float) curMid.z).setUv(0.0f, t).setColor(r1, g1, b, a);
             }
+            prevMid = curMid;
+            prevL = curL;
+            prevR = curR;
+            prevT = t;
         }
         flush(bb);
     }
 
     /**
-     * Полупрозрачный глубинный силуэт внутри тела дракона (встроенный POSITION_COLOR шейдер):
-     * даёт богатый ледниковый объём и чёткий контраст даже на фоне яркого дневного голубого неба!
+     * Полный 3-ярусный 3D «Ледяной Лотос» (24 лепестка: 8 внешних + 8 средних + 8 внутренних).
+     * bloomOuter/Mid/Inner — степень раскрытия каждого яруса от 0.0 (бутон) до 1.0 (полный 13-бл. расцвет).
      */
-    public static void drawDragonSilhouetteCore3D(PoseStack poseStack, Vec3[] spine, float[] rx, float[] ry,
-                                                  Vec3[] rights, Vec3[] ups, float scaleFrac, float alpha) {
-        int n = spine.length;
-        if (n < 2 || alpha <= 0.01f) return;
-        int sl = 8;
+    public static void drawFrostLotus3D(PoseStack poseStack, Vec3 center, float baseYaw, float scale,
+                                        float bloomOuter, float bloomMid, float bloomInner,
+                                        float r, float g, float b, float a) {
+        if (scale <= 0.02f || a <= 0.01f) return;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-        Matrix4f mat = poseStack.last().pose();
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-
-        for (int i = 0; i < n - 1; i++) {
-            Vec3 c0 = spine[i], c1 = spine[i + 1];
-            Vec3 r0 = rights[i], r1 = rights[i + 1];
-            Vec3 u0 = ups[i], u1 = ups[i + 1];
-            float rx0 = rx[i] * scaleFrac, ry0 = ry[i] * scaleFrac;
-            float rx1 = rx[i + 1] * scaleFrac, ry1 = ry[i + 1] * scaleFrac;
-
-            for (int s = 0; s < sl; s++) {
-                double a0 = (2.0 * Math.PI * s) / (double) sl;
-                double a1 = (2.0 * Math.PI * (s + 1)) / (double) sl;
-                float ca0 = (float) Math.cos(a0), sa0 = (float) Math.sin(a0);
-                float ca1 = (float) Math.cos(a1), sa1 = (float) Math.sin(a1);
-
-                Vec3 p00 = c0.add(r0.scale(ca0 * rx0)).add(u0.scale(sa0 * ry0));
-                Vec3 p10 = c0.add(r0.scale(ca1 * rx0)).add(u0.scale(sa1 * ry0));
-                Vec3 p11 = c1.add(r1.scale(ca1 * rx1)).add(u1.scale(sa1 * ry1));
-                Vec3 p01 = c1.add(r1.scale(ca0 * rx1)).add(u1.scale(sa0 * ry1));
-
-                // Спина — благородный глубокий ледниковый сапфир-аква; брюшко — светлый жемчуг-циан!
-                float t0 = 0.5f - 0.5f * sa0; // 0 на спине, 1 на брюхе
-                float t1 = 0.5f - 0.5f * sa1;
-                float cr0 = 0.22f + 0.50f * t0, cg0 = 0.62f + 0.30f * t0, cb0 = 0.92f + 0.08f * t0;
-                float cr1 = 0.22f + 0.50f * t1, cg1 = 0.62f + 0.30f * t1, cb1 = 0.92f + 0.08f * t1;
-
-                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setColor(cr0, cg0, cb0, alpha);
-                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setColor(cr1, cg1, cb1, alpha);
-                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setColor(cr1, cg1, cb1, alpha);
-                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setColor(cr0, cg0, cb0, alpha);
-            }
+        // 1. Внешний ярус: 8 исполинских лепестков (раскрываются почти горизонтально до ~13 бл. в диаметре!)
+        float angOut = 0.22f + bloomOuter * 1.12f;
+        for (int i = 0; i < 8; i++) {
+            float yaw = baseYaw + (float) (i * Math.PI * 0.25);
+            Vec3 root = center.add(Math.cos(yaw) * 0.95 * scale, 0.14 * scale, Math.sin(yaw) * 0.95 * scale);
+            drawCurvedLotusPetal3D(poseStack, root, yaw, angOut, 6.2f * scale, 2.75f * scale,
+                    0.26f, 0.42f * scale, r * 0.92f, g * 0.97f, b, a * 0.96f);
         }
-        flush(bb);
-        endAdditive();
-    }
 
-    /**
-     * Гладкий изогнутый 5-гранный сужающийся кристальный луч/кость крыла или сегмент рога/лапы.
-     */
-    public static void drawDragonTaperedBone3D(PoseStack poseStack, Vec3 start, Vec3 end,
-                                               float rStart, float rEnd, float rollRad,
-                                               float r, float g, float b, float a) {
-        Vec3 diff = end.subtract(start);
-        double len = diff.length();
-        if (len < 0.02 || a <= 0.01f) return;
-        Vec3 dir = diff.scale(1.0 / len);
-        Vec3 ref = Math.abs(dir.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        Vec3 right = dir.cross(ref).normalize();
-        Vec3 up = right.cross(dir).normalize();
-
-        int sl = 5;
-        Matrix4f mat = poseStack.last().pose();
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        for (int i = 0; i < sl; i++) {
-            double a0 = rollRad + (2.0 * Math.PI * i) / (double) sl;
-            double a1 = rollRad + (2.0 * Math.PI * (i + 1)) / (double) sl;
-            Vec3 d0 = right.scale(Math.cos(a0)).add(up.scale(Math.sin(a0)));
-            Vec3 d1 = right.scale(Math.cos(a1)).add(up.scale(Math.sin(a1)));
-
-            Vec3 p00 = start.add(d0.scale(rStart));
-            Vec3 p10 = start.add(d1.scale(rStart));
-            Vec3 p11 = end.add(d1.scale(Math.max(0.01f, rEnd)));
-            Vec3 p01 = end.add(d0.scale(Math.max(0.01f, rEnd)));
-
-            bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(0.0f, 0.0f).setColor(r, g, b, a);
-            bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(1.0f, 0.0f).setColor(r, g, b, a);
-            bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(1.0f, 1.0f).setColor(1.0f, 1.0f, 1.0f, a);
-            bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(0.0f, 1.0f).setColor(1.0f, 1.0f, 1.0f, a);
+        // 2. Средний ярус: 8 лепестков со сдвигом на 22.5° (грациозная чаша)
+        float angMid = 0.14f + bloomMid * 0.80f;
+        for (int i = 0; i < 8; i++) {
+            float yaw = baseYaw + 0.3927f + (float) (i * Math.PI * 0.25);
+            Vec3 root = center.add(Math.cos(yaw) * 0.65 * scale, 0.24 * scale, Math.sin(yaw) * 0.65 * scale);
+            drawCurvedLotusPetal3D(poseStack, root, yaw, angMid, 4.9f * scale, 2.15f * scale,
+                    0.18f, 0.34f * scale, r * 0.96f, g * 0.99f, b, a * 0.98f);
         }
-        flush(bb);
-    }
 
-    /**
-     * Гладкая изогнутая полупрозрачная перепонка крыла/плавника с глубоким дугообразным вырезом
-     * по заднему краю (scallopDepth) и живым надуванием ветром при взмахе (billowAmp)!
-     */
-    public static void drawDragonWingPanel3D(PoseStack poseStack, Vec3 leadA, Vec3 leadB,
-                                             Vec3 trailA, Vec3 trailB, Vec3 billowDir,
-                                             float scallopDepth, float billowAmp,
-                                             int uSegs, int vSegs,
-                                             float r, float g, float b, float a) {
-        if (a <= 0.01f) return;
-        int us = Math.max(2, uSegs);
-        int vs = Math.max(2, vSegs);
-        Matrix4f mat = poseStack.last().pose();
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-
-        for (int iu = 0; iu < us; iu++) {
-            float u0 = (float) iu / (float) us;
-            float u1 = (float) (iu + 1) / (float) us;
-            Vec3 l0 = leadA.lerp(leadB, u0);
-            Vec3 l1 = leadA.lerp(leadB, u1);
-            Vec3 t0Raw = trailA.lerp(trailB, u0);
-            Vec3 t1Raw = trailA.lerp(trailB, u1);
-            float sc0 = (float) Math.sin(u0 * Math.PI) * scallopDepth;
-            float sc1 = (float) Math.sin(u1 * Math.PI) * scallopDepth;
-            Vec3 t0 = t0Raw.lerp(l0, sc0);
-            Vec3 t1 = t1Raw.lerp(l1, sc1);
-
-            for (int iv = 0; iv < vs; iv++) {
-                float v0 = (float) iv / (float) vs;
-                float v1 = (float) (iv + 1) / (float) vs;
-
-                float b00 = (float) (Math.sin(u0 * Math.PI) * Math.sin(v0 * Math.PI)) * billowAmp;
-                float b10 = (float) (Math.sin(u1 * Math.PI) * Math.sin(v0 * Math.PI)) * billowAmp;
-                float b11 = (float) (Math.sin(u1 * Math.PI) * Math.sin(v1 * Math.PI)) * billowAmp;
-                float b01 = (float) (Math.sin(u0 * Math.PI) * Math.sin(v1 * Math.PI)) * billowAmp;
-
-                Vec3 p00 = l0.lerp(t0, v0).add(billowDir.scale(b00));
-                Vec3 p10 = l1.lerp(t1, v0).add(billowDir.scale(b10));
-                Vec3 p11 = l1.lerp(t1, v1).add(billowDir.scale(b11));
-                Vec3 p01 = l0.lerp(t0, v1).add(billowDir.scale(b01));
-
-                // Чуть мягче в середине, ярче и плотнее у передней кости и инеевого заднего края
-                float a0 = a * (0.72f + 0.28f * Math.abs(v0 - 0.45f) * 2.0f);
-                float a1 = a * (0.72f + 0.28f * Math.abs(v1 - 0.45f) * 2.0f);
-                float e0 = v0 > 0.78f ? 1.0f : r;
-                float e1 = v1 > 0.78f ? 1.0f : r;
-
-                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(e0, g, b, Math.min(1.0f, a0));
-                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, v0).setColor(e0, g, b, Math.min(1.0f, a0));
-                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(e1, g, b, Math.min(1.0f, a1));
-                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, v1).setColor(e1, g, b, Math.min(1.0f, a1));
-            }
+        // 3. Внутренний ярус: 8 вертикальных лепестков-короны, обнимающих сияющее сердце цветка!
+        float angIn = 0.06f + bloomInner * 0.46f;
+        for (int i = 0; i < 8; i++) {
+            float yaw = baseYaw + (float) (i * Math.PI * 0.25);
+            Vec3 root = center.add(Math.cos(yaw) * 0.38 * scale, 0.34 * scale, Math.sin(yaw) * 0.38 * scale);
+            drawCurvedLotusPetal3D(poseStack, root, yaw, angIn, 3.6f * scale, 1.55f * scale,
+                    0.10f, 0.26f * scale, 1.0f, 1.0f, 1.0f, a);
         }
-        flush(bb);
     }
 }

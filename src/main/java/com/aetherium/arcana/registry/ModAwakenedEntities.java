@@ -1,7 +1,6 @@
 package com.aetherium.arcana.registry;
 
 import com.aetherium.arcana.AetheriumMod;
-import com.aetherium.arcana.entity.FrostDragonEntity;
 import com.aetherium.arcana.entity.IceHourglassEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -19,14 +18,6 @@ public class ModAwakenedEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(Registries.ENTITY_TYPE, AetheriumMod.MODID);
 
-    public static final DeferredHolder<EntityType<?>, EntityType<FrostDragonEntity>> FROST_DRAGON =
-            ENTITIES.register("frost_dragon", () -> EntityType.Builder
-                    .of(FrostDragonEntity::new, MobCategory.CREATURE)
-                    .sized(3.2f, 2.6f)
-                    .clientTrackingRange(16)
-                    .updateInterval(2)
-                    .build("frost_dragon"));
-
     public static final DeferredHolder<EntityType<?>, EntityType<IceHourglassEntity>> ICE_HOURGLASS =
             ENTITIES.register("ice_hourglass", () -> EntityType.Builder
                     .of(IceHourglassEntity::new, MobCategory.MISC)
@@ -41,7 +32,6 @@ public class ModAwakenedEntities {
 
     @SubscribeEvent
     public static void onRegisterAttributes(EntityAttributeCreationEvent event) {
-        event.put(FROST_DRAGON.get(), FrostDragonEntity.createAttributes().build());
         event.put(ICE_HOURGLASS.get(), IceHourglassEntity.createAttributes().build());
     }
 }
