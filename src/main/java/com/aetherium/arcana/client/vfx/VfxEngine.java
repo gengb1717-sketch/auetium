@@ -12074,7 +12074,7 @@ public class VfxEngine {
         }
     }
 
-    // 6. «КОНУС ХОЛОДА» (v0.40.0: 26 БЛ., 86° — ПОЛ ПОЛНОСТЬЮ ВО ЛЬДУ, 0 ПРОСВЕТОВ ТРАВЫ + ОГИБАНИЕ РЕЛЬЕФА!)
+    // 6. «КОНУС ХОЛОДА» (v0.42.0: 26 БЛ., 86° — 100% СПЛОШНОЙ 3-СЛОЙНЫЙ ЛЕДЯНОЙ ПОЛ + 44 ХРУСТАЛЬНЫХ ПЛИТКИ + 20 ПИК!)
     private static class ConeOfColdEffect implements VfxEffect {
         final Vec3 origin, dir, right;
         final int maxAge;
@@ -12083,6 +12083,13 @@ public class VfxEngine {
         static final int RINGS = 18;
         static final int SLICES = 28;
         final float[][] gridY = new float[RINGS + 1][SLICES + 1];
+
+        static final int FACETS = 44;
+        final double[] fAng = new double[FACETS];
+        final double[] fDist = new double[FACETS];
+        final float[] fRad = new float[FACETS];
+        final float[] fYaw = new float[FACETS];
+        final float[] fY = new float[FACETS];
         int age = 0;
 
         ConeOfColdEffect(Vec3 origin, Vec3 flatDir, int duration, float range) {
@@ -12093,26 +12100,31 @@ public class VfxEngine {
             this.maxAge = Math.max(50, duration);
             this.range = range;
 
-            // Заранее сэмплируем высоту земли по всей сетке 26-бл. конуса (лёд ложится ровно на поверхность!)
+            // Надёжное локальное сканирование высоты пола (работает на плоском мире, под крышей и на холмах!)
             Minecraft mc = Minecraft.getInstance();
             for (int ri = 0; ri <= RINGS; ri++) {
-                float rf = (float) ri / RINGS;
-                double d = 0.25 + rf * (range - 0.25);
+                float rf = (float) ri / (float) RINGS;
+                double d = 0.2 + rf * (range - 0.2);
                 for (int ai = 0; ai <= SLICES; ai++) {
-                    float af = (float) ai / SLICES;
+                    float af = (float) ai / (float) SLICES;
                     double ang = (af * 2.0 - 1.0) * HALF_ANGLE;
                     double wx = origin.x + (dir.x * Math.cos(ang) + right.x * Math.sin(ang)) * d;
                     double wz = origin.z + (dir.z * Math.cos(ang) + right.z * Math.sin(ang)) * d;
-                    float sampledY = (float) origin.y;
-                    if (mc.level != null) {
-                        int hy = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(wx), (int) Math.floor(wz));
-                        // Ограничиваем перепад, чтобы на крышах/обрывах не было гигантских вертикальных растяжек
-                        if (Math.abs(hy - origin.y) <= 4.5) {
-                            sampledY = (float) hy;
-                        }
-                    }
-                    gridY[ri][ai] = sampledY;
+                    gridY[ri][ai] = sampleLocalFloorY(mc, wx, wz, (float) origin.y);
                 }
+            }
+
+            // 44 плотно перекрывающиеся хрустальные плитки поверх сплошного ледяного пола (эффект гранёного льда!)
+            Random r = new Random((long) (origin.x * 53 + origin.z * 97) + 420L);
+            for (int i = 0; i < FACETS; i++) {
+                double af = r.nextDouble();
+                fAng[i] = (af * 2.0 - 1.0) * (HALF_ANGLE * 0.94);
+                fDist[i] = 1.4 + Math.sqrt(r.nextDouble()) * (range - 1.8);
+                fRad[i] = 1.95f + r.nextFloat() * 1.85f;
+                fYaw[i] = r.nextFloat() * 6.28318f;
+                double wx = origin.x + (dir.x * Math.cos(fAng[i]) + right.x * Math.sin(fAng[i])) * fDist[i];
+                double wz = origin.z + (dir.z * Math.cos(fAng[i]) + right.z * Math.sin(fAng[i])) * fDist[i];
+                fY[i] = sampleLocalFloorY(mc, wx, wz, (float) origin.y);
             }
 
             for (int i = 0; i < 72; i++) {
@@ -12123,6 +12135,22 @@ public class VfxEngine {
                         rd.scale(spd).add(0, (RNG.nextDouble() - 0.35) * 0.14, 0),
                         0.17f, 20 + RNG.nextInt(14), i % 2 == 0 ? 0.94f : 0.76f, 0.99f, 1.00f);
             }
+        }
+
+        private static float sampleLocalFloorY(Minecraft mc, double wx, double wz, float fallbackY) {
+            if (mc.level == null) return fallbackY;
+            int bx = (int) Math.floor(wx);
+            int bz = (int) Math.floor(wz);
+            int baseY = (int) Math.floor(fallbackY);
+            for (int dy = 2; dy >= -2; dy--) {
+                BlockPos below = new BlockPos(bx, baseY + dy - 1, bz);
+                BlockPos at = new BlockPos(bx, baseY + dy, bz);
+                if (!mc.level.getBlockState(below).getCollisionShape(mc.level, below).isEmpty()
+                        && mc.level.getBlockState(at).getCollisionShape(mc.level, at).isEmpty()) {
+                    return (float) (baseY + dy);
+                }
+            }
+            return fallbackY;
         }
 
         @Override
@@ -12147,42 +12175,50 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick;
-            float spread = Math.min(1f, cur / 12.0f);
-            float spreadEase = 1f - (1f - spread) * (1f - spread);
-            float fade = cur > (maxAge - 20f) ? Math.max(0f, (maxAge - cur) / 20f) : 1.0f;
+            float spread = Math.min(1.0f, cur / 12.0f);
+            float spreadEase = 1.0f - (1.0f - spread) * (1.0f - spread);
+            float fade = cur > (maxAge - 20.0f) ? Math.max(0.0f, (maxAge - cur) / 20.0f) : 1.0f;
             float curReach = range * spreadEase;
 
-            // 1. Слой А: СПЛОШНАЯ морозно-белая ледяная корка (beginTranslucent -> ПОЛНОСТЬЮ перекрывает траву!)
-            VfxMeshBuilder.beginTranslucent(ModShaders.FROST_CRYSTAL);
-            VfxMeshBuilder.drawSolidIceConeFloor3D(poseStack, origin, dir, curReach, range, HALF_ANGLE,
-                    RINGS, SLICES, gridY, 0.04f, 0.84f, 0.96f, 1.00f, 0.82f * fade);
-            VfxMeshBuilder.endAdditive();
+            // 1. Слой А: 100% ГАРАНТИРОВАННАЯ сплошная морозно-белая корка (POSITION_COLOR -> ноль просветов травы!)
+            VfxMeshBuilder.drawSolidIceConeFloorBase3D(poseStack, origin, dir, curReach, range, HALF_ANGLE,
+                    RINGS, SLICES, gridY, 0.08f, 0.84f * fade);
 
-            // 2. Слой Б: Сверкающая верхняя прозрачная хрустальная глазурь с трещинами и бликами Френеля!
+            // 2. Слой Б: Сверкающая хрустальная глазурь с трещинами и Френелем (UV строго [0..1]!)
             VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
             VfxMeshBuilder.drawSolidIceConeFloor3D(poseStack, origin, dir, curReach, range, HALF_ANGLE,
-                    RINGS, SLICES, gridY, 0.09f, 0.96f, 1.00f, 1.00f, 0.92f * fade);
+                    RINGS, SLICES, gridY, 0.12f, 0.92f, 0.99f, 1.00f, 0.72f * fade);
 
-            // 16 острых кристальных пик инея, вырастающих по внешнему краю ледяного конуса!
-            if (curReach > 5.0f) {
-                for (int k = 0; k < 16; k++) {
-                    float af = (k + 0.5f) / 16.0f;
-                    double ang = (af * 2.0 - 1.0) * HALF_ANGLE * 0.94;
-                    double d = curReach * (0.86 + (k % 3) * 0.05);
+            // 3. Слой В: 44 перекрывающиеся гранёные шестиугольные плитки льда поверх глазури (живой рельеф льда!)
+            for (int i = 0; i < FACETS; i++) {
+                if (fDist[i] > curReach) continue;
+                float pop = Math.min(1.0f, (float) ((curReach - fDist[i]) / 2.2) + 0.15f);
+                Vec3 rd = dir.scale(Math.cos(fAng[i])).add(right.scale(Math.sin(fAng[i])));
+                Vec3 tp = new Vec3(origin.x + rd.x * fDist[i], fY[i] + 0.15f, origin.z + rd.z * fDist[i]);
+                VfxMeshBuilder.drawHexIceTile(poseStack, tp, fRad[i] * pop, 0.08f,
+                        fYaw[i], 0.0f, 0.90f, 0.98f, 1.00f, 0.86f * fade);
+            }
+
+            // 20 острых прозрачных пик инея по внешнему краю 26-блокового конуса!
+            if (curReach > 4.0f) {
+                for (int k = 0; k < 20; k++) {
+                    float af = ((float) k + 0.5f) / 20.0f;
+                    double ang = (af * 2.0 - 1.0) * HALF_ANGLE * 0.95;
+                    double d = curReach * (0.88 + (k % 3) * 0.05);
                     Vec3 rd = dir.scale(Math.cos(ang)).add(right.scale(Math.sin(ang)));
                     int ai = Math.min(SLICES, Math.round(af * SLICES));
                     int ri = Math.min(RINGS, Math.round(spreadEase * RINGS));
-                    Vec3 sp = new Vec3(origin.x + rd.x * d, gridY[ri][ai] - 0.05f, origin.z + rd.z * d);
+                    Vec3 sp = new Vec3(origin.x + rd.x * d, gridY[ri][ai] - 0.04f, origin.z + rd.z * d);
                     Vec3 axis = rd.scale(0.32).add(0, 1.0, 0).normalize();
-                    VfxMeshBuilder.drawClearIcePike3D(poseStack, sp, axis, (1.45f + (k % 3) * 0.65f) * fade,
-                            0.28f, 0.14f, 5, (float) ang, 0.96f, 1.00f, 1.00f, 0.96f * fade);
+                    VfxMeshBuilder.drawClearIcePike3D(poseStack, sp, axis, (1.55f + (k % 3) * 0.70f) * fade,
+                            0.30f, 0.15f, 5, (float) ang, 0.96f, 1.00f, 1.00f, 0.96f * fade);
                 }
             }
             VfxMeshBuilder.endAdditive();
 
-            // 3. Колоссальный вырывающийся из рук игрока объёмный конус ледяного дыхания (26 бл., первые 28 тиков!)
-            if (cur < 28f) {
-                float bf = 1f - (cur / 28f);
+            // 4. Колоссальный вырывающийся объёмный конус ледяного дыхания (26 бл., первые 28 тиков!)
+            if (cur < 28.0f) {
+                float bf = 1.0f - (cur / 28.0f);
                 VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
                 Vec3 tip = origin.add(0, 1.15, 0);
                 Vec3 end = origin.add(dir.scale(curReach)).add(0, 1.55, 0);

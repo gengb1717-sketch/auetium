@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -3673,34 +3674,40 @@ public final class VfxMeshBuilder {
     // =========================================================================
 
     /**
-     * Сплошной бесшовный радиальный 3D-веер льда, полностью покрывающий пол конуса (0 просветов травы!).
-     * gridY[rIdx][aIdx] — заранее посчитанная высота поверхности, чтобы лёд огибал рельеф.
+     * ГАРАНТИРОВАННО ВИДИМАЯ сплошная ледяная основа конуса (встроенный POSITION_COLOR шейдер Minecraft —
+     * никогда не отбрасывается из-за UV или кастомных шейдеров!). Полностью перекрывает траву без просветов!
      */
-    public static void drawSolidIceConeFloor3D(PoseStack poseStack, Vec3 origin, Vec3 flatDir,
-                                               float currentReach, float maxRange, float halfAngleRad,
-                                               int radialRings, int angleSlices, float[][] gridY,
-                                               float yOffset, float r, float g, float b, float a) {
-        if (currentReach <= 0.1f || a <= 0.01f) return;
+    public static void drawSolidIceConeFloorBase3D(PoseStack poseStack, Vec3 origin, Vec3 flatDir,
+                                                   float currentReach, float maxRange, float halfAngleRad,
+                                                   int radialRings, int angleSlices, float[][] gridY,
+                                                   float yOffset, float alpha) {
+        if (currentReach <= 0.1f || alpha <= 0.01f) return;
         Vec3 fwd = new Vec3(flatDir.x, 0, flatDir.z);
         fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : fwd.normalize();
         Vec3 right = fwd.cross(new Vec3(0, 1, 0)).normalize();
 
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+
         Matrix4f mat = poseStack.last().pose();
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
         for (int ri = 0; ri < radialRings; ri++) {
-            float rf0 = (float) ri / radialRings;
-            float rf1 = (float) (ri + 1) / radialRings;
-            double d0Base = 0.25 + rf0 * (currentReach - 0.25);
-            double d1Base = 0.25 + rf1 * (currentReach - 0.25);
+            float rf0 = (float) ri / (float) radialRings;
+            float rf1 = (float) (ri + 1) / (float) radialRings;
+            double d0Base = 0.2 + rf0 * (currentReach - 0.2);
+            double d1Base = 0.2 + rf1 * (currentReach - 0.2);
 
             for (int ai = 0; ai < angleSlices; ai++) {
-                float af0 = (float) ai / angleSlices;
-                float af1 = (float) (ai + 1) / angleSlices;
+                float af0 = (float) ai / (float) angleSlices;
+                float af1 = (float) (ai + 1) / (float) angleSlices;
                 double ang0 = (af0 * 2.0 - 1.0) * halfAngleRad;
                 double ang1 = (af1 * 2.0 - 1.0) * halfAngleRad;
 
-                // Органический слегка зубчатый внешний край корки льда (только на последних 25% длины!)
                 double jag0 = 1.0 + 0.08 * Math.sin(ai * 2.3) + 0.05 * Math.cos(ai * 4.7);
                 double jag1 = 1.0 + 0.08 * Math.sin((ai + 1) * 2.3) + 0.05 * Math.cos((ai + 1) * 4.7);
                 double d0a = Math.min(maxRange * 1.12, d0Base * (1.0 + (jag0 - 1.0) * rf0 * rf0));
@@ -3716,29 +3723,79 @@ public final class VfxMeshBuilder {
                 float y10 = gridY[ri + 1][ai] + yOffset;
                 float y11 = gridY[ri + 1][ai + 1] + yOffset;
 
-                Vec3 p00 = new Vec3(origin.x + dir0.x * d0a, y00, origin.z + dir0.z * d0a);
-                Vec3 p01 = new Vec3(origin.x + dir1.x * d0b, y01, origin.z + dir1.z * d0b);
-                Vec3 p11 = new Vec3(origin.x + dir1.x * d1b, y11, origin.z + dir1.z * d1b);
-                Vec3 p10 = new Vec3(origin.x + dir0.x * d1a, y10, origin.z + dir0.z * d1a);
+                // Нежный градиент цвета: морозно-белый центр -> светлый ледниковый аквамарин -> белая инеевая кромка!
+                float r0 = 0.80f + 0.14f * (float) Math.pow(rf0, 1.8) + 0.04f * (float) Math.sin(ai * 1.1);
+                float g0 = 0.94f + 0.05f * (float) Math.pow(rf0, 1.8);
+                float r1 = 0.80f + 0.14f * (float) Math.pow(rf1, 1.8) + 0.04f * (float) Math.sin((ai + 1) * 1.1);
+                float g1 = 0.94f + 0.05f * (float) Math.pow(rf1, 1.8);
 
-                // Плавное сглаживание прозрачности только на самых крайних 10% контура (центр 100% сплошной!)
-                float edgeFade0 = rf0 > 0.88f ? Math.max(0.18f, 1.0f - (rf0 - 0.88f) / 0.14f) : 1.0f;
-                float edgeFade1 = rf1 > 0.88f ? Math.max(0.12f, 1.0f - (rf1 - 0.88f) / 0.14f) : 1.0f;
-                float sideFade0 = (af0 < 0.08f) ? (0.35f + (af0 / 0.08f) * 0.65f) : ((af0 > 0.92f) ? (0.35f + ((1.0f - af0) / 0.08f) * 0.65f) : 1.0f);
-                float sideFade1 = (af1 < 0.08f) ? (0.35f + (af1 / 0.08f) * 0.65f) : ((af1 > 0.92f) ? (0.35f + ((1.0f - af1) / 0.08f) * 0.65f) : 1.0f);
+                float edge0 = rf0 > 0.90f ? Math.max(0.25f, 1.0f - (rf0 - 0.90f) / 0.12f) : 1.0f;
+                float edge1 = rf1 > 0.90f ? Math.max(0.15f, 1.0f - (rf1 - 0.90f) / 0.12f) : 1.0f;
+                float side0 = af0 < 0.06f ? (0.45f + (af0 / 0.06f) * 0.55f) : (af0 > 0.94f ? (0.45f + ((1.0f - af0) / 0.06f) * 0.55f) : 1.0f);
+                float side1 = af1 < 0.06f ? (0.45f + (af1 / 0.06f) * 0.55f) : (af1 > 0.94f ? (0.45f + ((1.0f - af1) / 0.06f) * 0.55f) : 1.0f);
 
-                float a00 = a * edgeFade0 * sideFade0;
-                float a01 = a * edgeFade0 * sideFade1;
-                float a11 = a * edgeFade1 * sideFade1;
-                float a10 = a * edgeFade1 * sideFade0;
+                bb.addVertex(mat, (float) (origin.x + dir0.x * d0a), y00, (float) (origin.z + dir0.z * d0a)).setColor(Math.min(1f, r0), Math.min(1f, g0), 1.0f, alpha * edge0 * side0);
+                bb.addVertex(mat, (float) (origin.x + dir1.x * d0b), y01, (float) (origin.z + dir1.z * d0b)).setColor(Math.min(1f, r1), Math.min(1f, g0), 1.0f, alpha * edge0 * side1);
+                bb.addVertex(mat, (float) (origin.x + dir1.x * d1b), y11, (float) (origin.z + dir1.z * d1b)).setColor(Math.min(1f, r1), Math.min(1f, g1), 1.0f, alpha * edge1 * side1);
+                bb.addVertex(mat, (float) (origin.x + dir0.x * d1a), y10, (float) (origin.z + dir0.z * d1a)).setColor(Math.min(1f, r0), Math.min(1f, g1), 1.0f, alpha * edge1 * side0);
+            }
+        }
+        flush(bb);
+        endAdditive();
+    }
 
-                float u0 = af0 * 6.0f, u1 = af1 * 6.0f;
-                float v0 = rf0 * 6.0f, v1 = rf1 * 6.0f;
+    /**
+     * Сплошной бесшовный радиальный 3D-веер хрустальной глазури (UV строго [0..1] для каждого сегмента!).
+     */
+    public static void drawSolidIceConeFloor3D(PoseStack poseStack, Vec3 origin, Vec3 flatDir,
+                                               float currentReach, float maxRange, float halfAngleRad,
+                                               int radialRings, int angleSlices, float[][] gridY,
+                                               float yOffset, float r, float g, float b, float a) {
+        if (currentReach <= 0.1f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(flatDir.x, 0, flatDir.z);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : fwd.normalize();
+        Vec3 right = fwd.cross(new Vec3(0, 1, 0)).normalize();
 
-                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(r, g, b, a00);
-                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u1, v0).setColor(r, g, b, a01);
-                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(r, g, b, a11);
-                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u0, v1).setColor(r, g, b, a10);
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int ri = 0; ri < radialRings; ri++) {
+            float rf0 = (float) ri / (float) radialRings;
+            float rf1 = (float) (ri + 1) / (float) radialRings;
+            double d0Base = 0.2 + rf0 * (currentReach - 0.2);
+            double d1Base = 0.2 + rf1 * (currentReach - 0.2);
+
+            for (int ai = 0; ai < angleSlices; ai++) {
+                float af0 = (float) ai / (float) angleSlices;
+                float af1 = (float) (ai + 1) / (float) angleSlices;
+                double ang0 = (af0 * 2.0 - 1.0) * halfAngleRad;
+                double ang1 = (af1 * 2.0 - 1.0) * halfAngleRad;
+
+                double jag0 = 1.0 + 0.08 * Math.sin(ai * 2.3) + 0.05 * Math.cos(ai * 4.7);
+                double jag1 = 1.0 + 0.08 * Math.sin((ai + 1) * 2.3) + 0.05 * Math.cos((ai + 1) * 4.7);
+                double d0a = Math.min(maxRange * 1.12, d0Base * (1.0 + (jag0 - 1.0) * rf0 * rf0));
+                double d0b = Math.min(maxRange * 1.12, d0Base * (1.0 + (jag1 - 1.0) * rf0 * rf0));
+                double d1a = Math.min(maxRange * 1.12, d1Base * (1.0 + (jag0 - 1.0) * rf1 * rf1));
+                double d1b = Math.min(maxRange * 1.12, d1Base * (1.0 + (jag1 - 1.0) * rf1 * rf1));
+
+                Vec3 dir0 = fwd.scale(Math.cos(ang0)).add(right.scale(Math.sin(ang0)));
+                Vec3 dir1 = fwd.scale(Math.cos(ang1)).add(right.scale(Math.sin(ang1)));
+
+                float y00 = gridY[ri][ai] + yOffset;
+                float y01 = gridY[ri][ai + 1] + yOffset;
+                float y10 = gridY[ri + 1][ai] + yOffset;
+                float y11 = gridY[ri + 1][ai + 1] + yOffset;
+
+                float edge0 = rf0 > 0.90f ? Math.max(0.20f, 1.0f - (rf0 - 0.90f) / 0.12f) : 1.0f;
+                float edge1 = rf1 > 0.90f ? Math.max(0.10f, 1.0f - (rf1 - 0.90f) / 0.12f) : 1.0f;
+                float side0 = af0 < 0.06f ? (0.40f + (af0 / 0.06f) * 0.60f) : (af0 > 0.94f ? (0.40f + ((1.0f - af0) / 0.06f) * 0.60f) : 1.0f);
+                float side1 = af1 < 0.06f ? (0.40f + (af1 / 0.06f) * 0.60f) : (af1 > 0.94f ? (0.40f + ((1.0f - af1) / 0.06f) * 0.60f) : 1.0f);
+
+                // UV строго [0..1] на весь веер (никаких 0..6, которые ломают edge-маски в шейдерах!)
+                bb.addVertex(mat, (float) (origin.x + dir0.x * d0a), y00, (float) (origin.z + dir0.z * d0a)).setUv(af0, rf0).setColor(r, g, b, a * edge0 * side0);
+                bb.addVertex(mat, (float) (origin.x + dir1.x * d0b), y01, (float) (origin.z + dir1.z * d0b)).setUv(af1, rf0).setColor(r, g, b, a * edge0 * side1);
+                bb.addVertex(mat, (float) (origin.x + dir1.x * d1b), y11, (float) (origin.z + dir1.z * d1b)).setUv(af1, rf1).setColor(r, g, b, a * edge1 * side1);
+                bb.addVertex(mat, (float) (origin.x + dir0.x * d1a), y10, (float) (origin.z + dir0.z * d1a)).setUv(af0, rf1).setColor(r, g, b, a * edge1 * side0);
             }
         }
         flush(bb);
