@@ -3667,4 +3667,150 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    // =========================================================================
+    // AWAKENED ICE v0.40.0 — СПЛОШНОЙ ЛЕДЯНОЙ ПОЛ КОНУСА + 3D ПЕСОЧНЫЕ ЧАСЫ!
+    // =========================================================================
+
+    /**
+     * Сплошной бесшовный радиальный 3D-веер льда, полностью покрывающий пол конуса (0 просветов травы!).
+     * gridY[rIdx][aIdx] — заранее посчитанная высота поверхности, чтобы лёд огибал рельеф.
+     */
+    public static void drawSolidIceConeFloor3D(PoseStack poseStack, Vec3 origin, Vec3 flatDir,
+                                               float currentReach, float maxRange, float halfAngleRad,
+                                               int radialRings, int angleSlices, float[][] gridY,
+                                               float yOffset, float r, float g, float b, float a) {
+        if (currentReach <= 0.1f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(flatDir.x, 0, flatDir.z);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : fwd.normalize();
+        Vec3 right = fwd.cross(new Vec3(0, 1, 0)).normalize();
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int ri = 0; ri < radialRings; ri++) {
+            float rf0 = (float) ri / radialRings;
+            float rf1 = (float) (ri + 1) / radialRings;
+            double d0Base = 0.25 + rf0 * (currentReach - 0.25);
+            double d1Base = 0.25 + rf1 * (currentReach - 0.25);
+
+            for (int ai = 0; ai < angleSlices; ai++) {
+                float af0 = (float) ai / angleSlices;
+                float af1 = (float) (ai + 1) / angleSlices;
+                double ang0 = (af0 * 2.0 - 1.0) * halfAngleRad;
+                double ang1 = (af1 * 2.0 - 1.0) * halfAngleRad;
+
+                // Органический слегка зубчатый внешний край корки льда (только на последних 25% длины!)
+                double jag0 = 1.0 + 0.08 * Math.sin(ai * 2.3) + 0.05 * Math.cos(ai * 4.7);
+                double jag1 = 1.0 + 0.08 * Math.sin((ai + 1) * 2.3) + 0.05 * Math.cos((ai + 1) * 4.7);
+                double d0a = Math.min(maxRange * 1.12, d0Base * (1.0 + (jag0 - 1.0) * rf0 * rf0));
+                double d0b = Math.min(maxRange * 1.12, d0Base * (1.0 + (jag1 - 1.0) * rf0 * rf0));
+                double d1a = Math.min(maxRange * 1.12, d1Base * (1.0 + (jag0 - 1.0) * rf1 * rf1));
+                double d1b = Math.min(maxRange * 1.12, d1Base * (1.0 + (jag1 - 1.0) * rf1 * rf1));
+
+                Vec3 dir0 = fwd.scale(Math.cos(ang0)).add(right.scale(Math.sin(ang0)));
+                Vec3 dir1 = fwd.scale(Math.cos(ang1)).add(right.scale(Math.sin(ang1)));
+
+                float y00 = gridY[ri][ai] + yOffset;
+                float y01 = gridY[ri][ai + 1] + yOffset;
+                float y10 = gridY[ri + 1][ai] + yOffset;
+                float y11 = gridY[ri + 1][ai + 1] + yOffset;
+
+                Vec3 p00 = new Vec3(origin.x + dir0.x * d0a, y00, origin.z + dir0.z * d0a);
+                Vec3 p01 = new Vec3(origin.x + dir1.x * d0b, y01, origin.z + dir1.z * d0b);
+                Vec3 p11 = new Vec3(origin.x + dir1.x * d1b, y11, origin.z + dir1.z * d1b);
+                Vec3 p10 = new Vec3(origin.x + dir0.x * d1a, y10, origin.z + dir0.z * d1a);
+
+                // Плавное сглаживание прозрачности только на самых крайних 10% контура (центр 100% сплошной!)
+                float edgeFade0 = rf0 > 0.88f ? Math.max(0.18f, 1.0f - (rf0 - 0.88f) / 0.14f) : 1.0f;
+                float edgeFade1 = rf1 > 0.88f ? Math.max(0.12f, 1.0f - (rf1 - 0.88f) / 0.14f) : 1.0f;
+                float sideFade0 = (af0 < 0.08f) ? (0.35f + (af0 / 0.08f) * 0.65f) : ((af0 > 0.92f) ? (0.35f + ((1.0f - af0) / 0.08f) * 0.65f) : 1.0f);
+                float sideFade1 = (af1 < 0.08f) ? (0.35f + (af1 / 0.08f) * 0.65f) : ((af1 > 0.92f) ? (0.35f + ((1.0f - af1) / 0.08f) * 0.65f) : 1.0f);
+
+                float a00 = a * edgeFade0 * sideFade0;
+                float a01 = a * edgeFade0 * sideFade1;
+                float a11 = a * edgeFade1 * sideFade1;
+                float a10 = a * edgeFade1 * sideFade0;
+
+                float u0 = af0 * 6.0f, u1 = af1 * 6.0f;
+                float v0 = rf0 * 6.0f, v1 = rf1 * 6.0f;
+
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(r, g, b, a00);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u1, v0).setColor(r, g, b, a01);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(r, g, b, a11);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u0, v1).setColor(r, g, b, a10);
+            }
+        }
+        flush(bb);
+    }
+
+    /**
+     * Величественные 3D «Ледяные Песочные Часы» (200 ХП, 12с — для «Песочных Часов Холода»):
+     * - Прозрачные 8-гранные верхняя и нижняя стеклянные колбы (пленника отлично видно внутри!)
+     * - Резные верхняя и нижняя шестиугольные рамы-пьедесталы с 4 кристальными колоннами и пиками-навершиями
+     * - Вызывается под ModShaders.AURORA_ICE (стекло и оправа), затем песок рисуется под ModShaders.FROST_CRYSTAL!
+     */
+    public static void drawIceHourglassFrameAndGlass3D(PoseStack poseStack, Vec3 base, float radius, float height,
+                                                       float hpFrac, float timeSec, float a) {
+        if (height <= 0.1f || a <= 0.01f) return;
+        float midY = height * 0.50f;
+        float capH = 0.28f;
+        float dmgGlow = 1.0f - hpFrac; // чем меньше ХП у часов, тем ярче белое свечение трещин!
+        float cr = 0.88f + dmgGlow * 0.12f;
+        float cg = 0.97f + dmgGlow * 0.03f;
+
+        // 1. Нижний и верхний шестиугольные резные постаменты-крышки часов
+        drawHexIceTile(poseStack, base.add(0, capH * 0.5, 0), radius * 1.18f, capH, timeSec * 0.12f, 0.0f,
+                cr, cg, 1.00f, a * 0.96f);
+        drawHexIceTile(poseStack, base.add(0, height - capH * 0.5, 0), radius * 1.18f, capH, timeSec * 0.12f, 0.35f,
+                cr, cg, 1.00f, a * 0.96f);
+
+        // 2. 4 тонкие вертикальные кристальные колонны-стойки по углам часов + верхние навершия!
+        for (int i = 0; i < 4; i++) {
+            double ang = i * (Math.PI * 0.5) + Math.PI * 0.25 + timeSec * 0.12f;
+            Vec3 colBot = base.add(Math.cos(ang) * radius * 1.02, capH * 0.6, Math.sin(ang) * radius * 1.02);
+            drawClearIcePike3D(poseStack, colBot, new Vec3(0, 1, 0), height - capH * 0.9,
+                    0.12f, 0.10f, 5, (float) ang, 0.94f, 0.99f, 1.00f, a * 0.96f);
+            drawClearIcePike3D(poseStack, colBot.add(0, height - capH * 1.1, 0), new Vec3(0, 1, 0),
+                    0.72f, 0.16f, 0.08f, 5, (float) ang, 0.98f, 1.00f, 1.00f, a);
+        }
+
+        // 3. Нижняя и верхняя 8-гранные прозрачные стеклянные колбы (сужаются к перешейку в центре!)
+        int sides = 8;
+        float waistR = radius * 0.26f;
+        float bulbR = radius * 0.90f;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int half = 0; half < 2; half++) {
+            // half=0: нижняя колба (capH -> midY); half=1: верхняя колба (midY -> height - capH)
+            float y0 = (half == 0) ? capH : midY;
+            float y1 = (half == 0) ? (capH + (midY - capH) * 0.62f) : (midY + (midY - capH) * 0.38f);
+            float y2 = (half == 0) ? midY : (height - capH);
+
+            float r0 = (half == 0) ? bulbR * 0.88f : waistR;
+            float r1 = (half == 0) ? bulbR : bulbR;
+            float r2 = (half == 0) ? waistR : bulbR * 0.88f;
+
+            for (int s = 0; s < sides; s++) {
+                double a0 = (2.0 * Math.PI * s) / sides + timeSec * 0.06f;
+                double a1 = (2.0 * Math.PI * (s + 1)) / sides + timeSec * 0.06f;
+                float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+                float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+
+                float ga = a * (0.86f + dmgGlow * 0.14f);
+                // Сегмент 1 (y0 -> y1)
+                bb.addVertex(mat, (float) (base.x + c0 * r0), (float) (base.y + y0), (float) (base.z + s0 * r0)).setUv(0f, 0f).setColor(cr, cg, 1f, ga);
+                bb.addVertex(mat, (float) (base.x + c1 * r0), (float) (base.y + y0), (float) (base.z + s1 * r0)).setUv(1f, 0f).setColor(cr, cg, 1f, ga);
+                bb.addVertex(mat, (float) (base.x + c1 * r1), (float) (base.y + y1), (float) (base.z + s1 * r1)).setUv(1f, 0.6f).setColor(cr, cg, 1f, ga);
+                bb.addVertex(mat, (float) (base.x + c0 * r1), (float) (base.y + y1), (float) (base.z + s0 * r1)).setUv(0f, 0.6f).setColor(cr, cg, 1f, ga);
+                // Сегмент 2 (y1 -> y2)
+                bb.addVertex(mat, (float) (base.x + c0 * r1), (float) (base.y + y1), (float) (base.z + s0 * r1)).setUv(0f, 0.6f).setColor(cr, cg, 1f, ga);
+                bb.addVertex(mat, (float) (base.x + c1 * r1), (float) (base.y + y1), (float) (base.z + s1 * r1)).setUv(1f, 0.6f).setColor(cr, cg, 1f, ga);
+                bb.addVertex(mat, (float) (base.x + c1 * r2), (float) (base.y + y2), (float) (base.z + s1 * r2)).setUv(1f, 1f).setColor(1f, 1f, 1f, ga);
+                bb.addVertex(mat, (float) (base.x + c0 * r2), (float) (base.y + y2), (float) (base.z + s0 * r2)).setUv(0f, 1f).setColor(1f, 1f, 1f, ga);
+            }
+        }
+        flush(bb);
+    }
 }

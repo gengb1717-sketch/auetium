@@ -4,12 +4,14 @@ import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.client.model.ArcaneRobesArmorModel;
 import com.aetherium.arcana.client.model.ArcaneGolemModel;
 import com.aetherium.arcana.client.model.ShadowReaperModel;
+import com.aetherium.arcana.client.model.FrostDragonModel;
 import com.aetherium.arcana.client.model.UndeadServantModel;
 import com.aetherium.arcana.client.model.AshenLichArmorModel;
 import com.aetherium.arcana.client.model.AstralOracleArmorModel;
 import com.aetherium.arcana.client.model.GlacialKnightArmorModel;
 import com.aetherium.arcana.client.model.SolarSeraphArmorModel;
 import com.aetherium.arcana.client.model.ZephyrBootsArmorModel;
+import com.aetherium.arcana.registry.ModAwakenedEntities;
 import com.aetherium.arcana.registry.ModEntities;
 import com.aetherium.arcana.registry.ModBlockEntities;
 import com.aetherium.arcana.registry.ModItems;
@@ -46,6 +48,8 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.ARCANE_GOLEM.get(), ArcaneGolemRenderer::new);
         event.registerEntityRenderer(ModEntities.SHADOW_REAPER.get(), ShadowReaperRenderer::new);
         event.registerEntityRenderer(ModEntities.UNDEAD_SERVANT.get(), UndeadServantRenderer::new);
+        event.registerEntityRenderer(ModAwakenedEntities.FROST_DRAGON.get(), FrostDragonRenderer::new);
+        event.registerEntityRenderer(ModAwakenedEntities.ICE_HOURGLASS.get(), IceHourglassRenderer::new);
     }
 
     @SubscribeEvent
@@ -55,6 +59,7 @@ public class ClientModEvents {
         event.registerLayerDefinition(ArcaneGolemModel.LAYER_LOCATION, ArcaneGolemModel::createBodyLayer);
         event.registerLayerDefinition(ShadowReaperModel.LAYER_LOCATION, ShadowReaperModel::createBodyLayer);
         event.registerLayerDefinition(UndeadServantModel.LAYER_LOCATION, UndeadServantModel::createBodyLayer);
+        event.registerLayerDefinition(FrostDragonModel.LAYER_LOCATION, FrostDragonModel::createBodyLayer);
         event.registerLayerDefinition(AshenLichArmorModel.LAYER_LOCATION, AshenLichArmorModel::createBodyLayer);
         event.registerLayerDefinition(SolarSeraphArmorModel.LAYER_LOCATION, SolarSeraphArmorModel::createBodyLayer);
         event.registerLayerDefinition(AstralOracleArmorModel.LAYER_LOCATION, AstralOracleArmorModel::createBodyLayer);

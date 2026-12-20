@@ -119,6 +119,13 @@ public class GrimoireItem extends Item {
                     return InteractionResultHolder.sidedSuccess(stack, false);
                 }
             }
+            // Если у игрока уже призван Ледяной Дракон (сидя на нём или рядом!) -> повторный ПКМ запускает его морозное дыхание (14 MP, КД 2.5с)!
+            if (data.getSelectedSpell() == Spell.AWAKENED_ICEBERG_DROP) {
+                int breathRes = SpellManager.tryCommandFrostDragonBreath(sl, sp);
+                if (breathRes != 0) {
+                    return breathRes > 0 ? InteractionResultHolder.sidedSuccess(stack, false) : InteractionResultHolder.fail(stack);
+                }
+            }
         }
 
         Spell spell = data.getSelectedSpell();

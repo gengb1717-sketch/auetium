@@ -4,6 +4,7 @@ import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.client.vfx.VfxEngine;
 import com.aetherium.arcana.network.CloudStatusSyncPayload;
 import net.minecraft.client.Minecraft;
+import com.aetherium.arcana.entity.FrostDragonEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -54,7 +55,11 @@ public class ClientCloudStatusManager {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) { ENTRIES.clear(); return; }
-        if (mc.isPaused() || ENTRIES.isEmpty()) return;
+        if (mc.isPaused()) return;
+        if (mc.player != null && mc.player.getVehicle() instanceof FrostDragonEntity dragon) {
+            dragon.setClientAscend(mc.options.keyJump.isDown());
+        }
+        if (ENTRIES.isEmpty()) return;
         tickCounter++;
 
         if (mc.player != null) {

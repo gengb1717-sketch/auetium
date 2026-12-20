@@ -34,5 +34,7 @@
   "block.aetherium.awakening_altar": "Пробуждающий Алтарь",
   "item.aetherium.awakening_altar": "Пробуждающий Алтарь",
   "block.aetherium.solid_cloud": "Твёрдое Облако",
-  "item.aetherium.frost_heart_relic": "Сердце Вечной Зимы"
+  "item.aetherium.frost_heart_relic": "Сердце Вечной Зимы",
+  "entity.aetherium.frost_dragon": "Ледяной Дракон",
+  "entity.aetherium.ice_hourglass": "Ледяные Песочные Часы"
 }

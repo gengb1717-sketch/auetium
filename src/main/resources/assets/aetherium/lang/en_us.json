@@ -34,5 +34,7 @@
   "block.aetherium.awakening_altar": "Awakening Altar",
   "item.aetherium.awakening_altar": "Awakening Altar",
   "block.aetherium.solid_cloud": "Solid Cloud",
-  "item.aetherium.frost_heart_relic": "Heart of Eternal Winter"
+  "item.aetherium.frost_heart_relic": "Heart of Eternal Winter",
+  "entity.aetherium.frost_dragon": "Frost Dragon",
+  "entity.aetherium.ice_hourglass": "Ice Hourglass"
 }

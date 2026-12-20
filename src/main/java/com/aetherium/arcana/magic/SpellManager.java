@@ -1,7 +1,10 @@
 package com.aetherium.arcana.magic;
 
 import com.aetherium.arcana.AetheriumMod;
+import com.aetherium.arcana.entity.FrostDragonEntity;
+import com.aetherium.arcana.entity.IceHourglassEntity;
 import com.aetherium.arcana.entity.UndeadServantEntity;
+import com.aetherium.arcana.registry.ModAwakenedEntities;
 import com.aetherium.arcana.item.SealingDiamondItem;
 import com.aetherium.arcana.registry.ModItems;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -1771,9 +1774,9 @@ public class SpellManager {
                 level.playSound(null, origin.x, origin.y + 1.5, origin.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.65f, 0.65f);
                 level.playSound(null, origin.x, origin.y + 1.5, origin.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.45f, 0.68f);
                 scheduleTask(new ConeOfColdTask(level, player.getUUID(), origin, flat));
-                PacketDistributor.sendToPlayersNear(level, null, origin.x, origin.y + 1.5, origin.z, 190.0,
+                PacketDistributor.sendToPlayersNear(level, null, origin.x, origin.y + 1.5, origin.z, 220.0,
                         new VfxPayload(VfxPayload.TYPE_CRYO_PRISM_TRIANGLE, origin.x, origin.y, origin.z,
-                                flat.x, 100, flat.z, 19.0f));
+                                flat.x, 130, flat.z, 26.0f));
             }
             case AWAKENED_GLACIER_WAVE -> {
                 // 4. «Шаг Сквозь Иней» (v0.39.0): блинк 15 бл. вперёд + хрустальная статуя-мираж, отвлекающая и взрывающаяся через 1.8с!
@@ -1830,30 +1833,78 @@ public class SpellManager {
                                 dest.x, dest.y, dest.z, startYaw));
             }
             case AWAKENED_ICEBERG_DROP -> {
-                // 5. «Вечные Льдины» (v0.39.0): 7 больших льдин разной формы -> бьют по взгляду -> раскалываются ->
-                //    снова поднимаются в воздух и бьют по НОВОМУ взгляду игрока (3 полных цикла!)
-                int vfxId = nextIceVfxId++;
-                Vec3 aim = snapToSurface(level, raycastGround(level, player, 28.0));
-                Vec3 formCenter = player.position().add(flatDirection(look).scale(3.5)).add(0, 7.5, 0);
-                level.playSound(null, formCenter.x, formCenter.y, formCenter.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.45f, 1.25f);
-                level.playSound(null, formCenter.x, formCenter.y, formCenter.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.55f, 0.72f);
+                // 5. «Ледяной Дракон» (v0.40.0): призывает огромного живого ездового 3D-дракона на 45с!
+                FrostDragonEntity existing = FrostDragonEntity.findOwnedDragon(level, player.getUUID());
+                if (existing != null) {
+                    Vec3 aim = raycastGround(level, player, 26.0);
+                    existing.triggerFrostBreath(level, aim);
+                } else {
+                    Vec3 flat = flatDirection(look);
+                    Vec3 spawnPos = player.position().add(flat.scale(-3.5)).add(0, 3.8, 0);
+                    FrostDragonEntity dragon = ModAwakenedEntities.FROST_DRAGON.get().create(level);
+                    if (dragon != null) {
+                        dragon.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, player.getYRot(), 0.0f);
+                        dragon.yBodyRot = player.getYRot();
+                        dragon.yHeadRot = player.getYRot();
+                        dragon.setOwner(player.getUUID());
+                        dragon.setLifeTicks(FrostDragonEntity.DEFAULT_LIFE);
+                        level.addFreshEntity(dragon);
 
-                PacketDistributor.sendToPlayersNear(level, null, formCenter.x, formCenter.y, formCenter.z, 200.0,
-                        new VfxPayload(VfxPayload.TYPE_ICEBERG_DROP, aim.x, aim.y, aim.z,
-                                vfxId, 134, 0, (float) formCenter.y));
-                scheduleTask(new RisingIceChunksTask(level, player.getUUID(), vfxId, aim));
-                player.displayClientMessage(Component.literal("❄ ВЕЧНЫЕ ЛЬДИНЫ (3 залпа): переводите взгляд — осколки поднимутся и ударят снова!")
-                        .withStyle(ChatFormatting.AQUA), true);
+                        level.playSound(null, spawnPos.x, spawnPos.y + 2.0, spawnPos.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.65f, 1.05f);
+                        level.playSound(null, spawnPos.x, spawnPos.y + 2.0, spawnPos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.45f, 1.35f);
+                        PacketDistributor.sendToPlayersNear(level, null, spawnPos.x, spawnPos.y + 2.0, spawnPos.z, 200.0,
+                                new VfxPayload(VfxPayload.TYPE_ICE_TREE_SHATTER, spawnPos.x, spawnPos.y + 1.5, spawnPos.z, 1, 1, 0, 3.6f));
+                        player.displayClientMessage(
+                                Component.literal("❄ ЛЕДЯНОЙ ДРАКОН ПРИЗВАН (45с)! [ПКМ по дракону] — оседлать • Повторный каст — морозное дыхание!")
+                                        .withStyle(ChatFormatting.AQUA), true);
+                    }
+                }
             }
             case AWAKENED_FROST_GUILLOTINE -> {
-                // 6. «Застывшее Мгновение» (v0.39.0): гигантские 12-бл. 3D-Ледяные Часы (4с) — заморозка, стоп снарядов, эхо урона!
-                Vec3 center = snapToSurface(level, raycastGround(level, player, 24.0));
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.75f, 0.72f);
-                level.playSound(null, center.x, center.y + 2.0, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.25f, 1.55f);
-                scheduleTask(new FrozenMomentClockTask(level, player.getUUID(), center));
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 2.0, center.z, 200.0,
-                        new VfxPayload(VfxPayload.TYPE_FROST_GUILLOTINE, center.x, center.y, center.z,
-                                0, 80, 0, 11.5f));
+                // 6. «Песочные Часы Холода» (v0.40.0): 12с заморозки в прозрачных 3D Ледяных Песочных Часах (200 ХП -> сломать = МГНОВЕННАЯ СМЕРТЬ!)
+                Vec3 aim = raycastGround(level, player, 28.0);
+                // Ищем ближайшую живую цель вдоль взгляда или рядом с точкой прицела (до 5.5 бл.)
+                LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, new AABB(aim, aim).inflate(5.5, 4.5, 5.5),
+                                e -> e.isAlive() && !e.getUUID().equals(player.getUUID())
+                                        && !(e instanceof FrostDragonEntity) && !(e instanceof IceHourglassEntity))
+                        .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(aim))).orElse(null);
+
+                if (target == null) {
+                    // Фоллбэк: ищем цель прямо перед взглядом мага (узкий конус 28 бл.)
+                    Vec3 eye = player.getEyePosition();
+                    Vec3 dir = look.normalize();
+                    target = level.getEntitiesOfClass(LivingEntity.class, new AABB(eye, eye.add(dir.scale(28.0))).inflate(3.5),
+                                    e -> e.isAlive() && !e.getUUID().equals(player.getUUID())
+                                            && !(e instanceof FrostDragonEntity) && !(e instanceof IceHourglassEntity))
+                            .stream()
+                            .filter(e -> e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye).normalize().dot(dir) >= 0.90)
+                            .min(Comparator.comparingDouble(e -> e.distanceToSqr(eye))).orElse(null);
+                }
+
+                if (target == null) {
+                    player.displayClientMessage(Component.literal("❄ Наведите прицел на существо (до 28 бл.), чтобы заточить его в Песочные Часы!")
+                            .withStyle(ChatFormatting.GRAY), true);
+                    break;
+                }
+
+                Vec3 base = snapToSurface(level, target.position());
+                IceHourglassEntity hourglass = ModAwakenedEntities.ICE_HOURGLASS.get().create(level);
+                if (hourglass != null) {
+                    hourglass.moveTo(base.x, base.y, base.z, 0.0f, 0.0f);
+                    hourglass.initTrap(player.getUUID(), target, IceHourglassEntity.DEFAULT_DURATION);
+                    level.addFreshEntity(hourglass);
+                    FreezeManager.freezeEntity(level, target, IceHourglassEntity.DEFAULT_DURATION);
+                    FreezeManager.moveFrozenAnchor(target, base.x, base.y + 0.95, base.z);
+
+                    level.playSound(null, base.x, base.y + 2.0, base.z, SoundEvents.GLASS_PLACE, SoundSource.PLAYERS, 1.85f, 0.58f);
+                    level.playSound(null, base.x, base.y + 2.0, base.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.75f, 0.78f);
+                    level.playSound(null, base.x, base.y + 2.0, base.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.25f, 1.55f);
+                    PacketDistributor.sendToPlayersNear(level, null, base.x, base.y + 1.5, base.z, 190.0,
+                            new VfxPayload(VfxPayload.TYPE_ICE_TREE_SHATTER, base.x, base.y + 1.0, base.z, 0, 1, 0, 1.6f));
+                    player.displayClientMessage(
+                            Component.literal("❄ ЦЕЛЬ ЗАТОЧЕНА В ПЕСОЧНЫЕ ЧАСЫ (12с, 200 ХП)! Разбейте часы для мгновенной казни!")
+                                    .withStyle(ChatFormatting.AQUA), true);
+                }
             }
             case AWAKENED_FROST_GARDEN -> {
                 // 7. «Великий Ледяной Обстрел» (v0.39.0): 15 порталов в 2-ярусном веере за спиной (5.5с) -> 36 копий + финальный залп 15!
@@ -8995,8 +9046,8 @@ public class SpellManager {
         private final Vec3 origin, dir;
         private final Set<UUID> hit = new HashSet<>();
         private int age = 0;
-        private static final double RANGE = 19.0;
-        private static final double COS_HALF = Math.cos(Math.toRadians(36.0)); // 72° полный угол конуса!
+        private static final double RANGE = 26.0;
+        private static final double COS_HALF = Math.cos(Math.toRadians(43.0)); // 86° полный угол конуса!
 
         ConeOfColdTask(ServerLevel level, UUID casterId, Vec3 origin, Vec3 flatDir) {
             this.level = level; this.casterId = casterId; this.origin = origin; this.dir = flatDir.normalize();
@@ -9006,8 +9057,8 @@ public class SpellManager {
         public boolean tick() {
             age++;
             // Волна холода быстро прокатывается по конусу за 10 тиков (1.9 -> 19 бл.)
-            if (age <= 10) {
-                double reach = (age / 10.0) * RANGE;
+            if (age <= 12) {
+                double reach = (age / 12.0) * RANGE;
                 ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
                 float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
 
@@ -9021,23 +9072,23 @@ public class SpellManager {
                         hit.add(e.getUUID());
                         boolean wasFrozen = FreezeManager.isFrozen(e);
                         boolean wasAlive = e.isAlive();
-                        e.hurt(level.damageSources().freeze(), (wasFrozen ? 25.0f : 17.5f) * mult);
+                        e.hurt(level.damageSources().freeze(), (wasFrozen ? 26.5f : 18.5f) * mult);
                         if (e.isAlive()) {
                             // Вмораживаем врага ногами в лёд на 3.8с (76 тиков) + сильное замедление после!
-                            FreezeManager.freezeEntity(level, e, 76);
+                            FreezeManager.freezeEntity(level, e, 84);
                             e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 110, 3, false, false));
                             e.setDeltaMovement(Vec3.ZERO);
                             e.hurtMarked = true;
                             PacketDistributor.sendToPlayersNear(level, null, e.getX(), e.getY(), e.getZ(), 160.0,
                                     new VfxPayload(VfxPayload.TYPE_FROST_FOOT_LOCK, e.getX(), e.getY(), e.getZ(),
-                                            0, 76, 0, Math.max(0.85f, e.getBbWidth())));
+                                            0, 84, 0, Math.max(0.95f, e.getBbWidth())));
                         }
                         if (caster != null) WizardProgressionManager.grantCombatXp(caster, "awakened_cryo_prisms", e, wasAlive && !e.isAlive(), wasFrozen ? 4 : 2);
                     }
                 }
             }
             // Остаточная ледяная корка на земле замедляет зашедших в конус врагов (до 5с)!
-            if (age > 10 && age < 100 && age % 14 == 0) {
+            if (age > 12 && age < 130 && age % 14 == 0) {
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(origin, origin).inflate(RANGE, 3.0, RANGE),
                         ent -> ent.isAlive() && !ent.getUUID().equals(casterId))) {
                     Vec3 to = new Vec3(e.getX() - origin.x, 0, e.getZ() - origin.z);
@@ -9047,7 +9098,7 @@ public class SpellManager {
                     }
                 }
             }
-            return age < 100;
+            return age < 130;
         }
     }
 
@@ -9096,170 +9147,28 @@ public class SpellManager {
         }
     }
 
-    // 5. ВЕЧНЫЕ ЛЬДИНЫ (v0.39.0: 3 полных цикла — формирование 7 разных льдин -> удар по взгляду -> раскол -> подъём осколков -> повтор!)
-    private static class RisingIceChunksTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private final int vfxId;
-        private Vec3 currentAim;
-        private int age = 0;
-        // 3 цикла по 44 тика: тики 1..44, 45..88, 89..132
-        // В каждом цикле: 0..17 подъём/формирование (следит за взглядом!), 18..27 стремительное падение, 28 удар и раскол, 29..43 осколки висят/взмывают вверх!
-        private static final int CYCLE = 44;
-        private static final int TOTAL_TICKS = CYCLE * 3 + 2;
+    /**
+     * Вызывается из GrimoireItem при повторном ПКМ с выбранным «Ледяным Драконом» (сидя на нём ИЛИ рядом!).
+     * Возвращает: 0 — дракона нет (обычный каст призыва), 1 — дыхание успешно запущено, -1 — дракон есть, но на КД/нет маны.
+     */
+    public static int tryCommandFrostDragonBreath(ServerLevel level, ServerPlayer player) {
+        FrostDragonEntity dragon = FrostDragonEntity.findOwnedDragon(level, player.getUUID());
+        if (dragon == null) return 0;
 
-        RisingIceChunksTask(ServerLevel level, UUID casterId, int vfxId, Vec3 initialAim) {
-            this.level = level; this.casterId = casterId; this.vfxId = vfxId; this.currentAim = initialAim;
+        if (!dragon.isBreathReady()) {
+            String sec = String.format(Locale.ROOT, "%.1f", Math.max(1, dragon.getBreathCooldown()) / 20.0f);
+            player.displayClientMessage(Component.literal("❄ Дыхание Ледяного Дракона перезаряжается (" + sec + "с)!")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return -1;
         }
-
-        @Override
-        public boolean tick() {
-            age++;
-            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-            if (caster == null || !caster.isAlive() || caster.isRemoved() || caster.serverLevel() != level) return false;
-
-            int cycleIdx = (age - 1) / CYCLE; // 0, 1, 2
-            int local = (age - 1) % CYCLE;    // 0..43
-
-            // Пока льдины формируются/поднимаются (local <= 18) — обновляем цель по живому взгляду игрока!
-            if (cycleIdx < 3 && local <= 18) {
-                currentAim = snapToSurface(level, raycastGround(level, caster, 28.0));
-                if (local % 3 == 0 || local == 18) {
-                    PacketDistributor.sendToPlayersNear(level, null, currentAim.x, currentAim.y + 4.0, currentAim.z, 210.0,
-                            new VfxPayload(VfxPayload.TYPE_ICE_CHUNKS_UPDATE,
-                                    currentAim.x, currentAim.y, currentAim.z, vfxId, cycleIdx, local == 18 ? 1 : 0, 0f));
-                }
-            }
-
-            if (cycleIdx < 3 && local == 19) {
-                level.playSound(null, currentAim.x, currentAim.y + 8.0, currentAim.z,
-                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.55f + cycleIdx * 0.2f, 0.58f - cycleIdx * 0.08f);
-            }
-
-            // Тик 28 каждого цикла — одновременный удар 7 больших разноформенных льдин!
-            if (cycleIdx < 3 && local == 28) {
-                float mult = WizardProgressionManager.getEffectiveDamageMultiplier(caster);
-                double aoe = 5.8 + cycleIdx * 0.6; // 5.8 -> 6.4 -> 7.0 бл.
-                float baseDmg = cycleIdx == 0 ? 12.0f : (cycleIdx == 1 ? 14.5f : 18.5f);
-                int freezeT = cycleIdx == 0 ? 36 : (cycleIdx == 1 ? 44 : 58);
-
-                level.playSound(null, currentAim.x, currentAim.y + 1.5, currentAim.z,
-                        SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.65f + cycleIdx * 0.2f, 0.68f - cycleIdx * 0.10f);
-                level.playSound(null, currentAim.x, currentAim.y + 1.5, currentAim.z,
-                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.15f + cycleIdx * 0.25f, 0.90f - cycleIdx * 0.15f);
-                PacketDistributor.sendToPlayersNear(level, null, currentAim.x, currentAim.y + 1.0, currentAim.z, 210.0,
-                        new VfxPayload(VfxPayload.TYPE_ICE_TREE_SHATTER, currentAim.x, currentAim.y + 0.8, currentAim.z,
-                                1, 1, 0, 2.0f + cycleIdx * 0.65f));
-
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(currentAim, currentAim).inflate(aoe, 6.0, aoe),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(currentAim) <= aoe + 0.25)) {
-                    boolean wasFrozen = FreezeManager.isFrozen(e);
-                    boolean wasAlive = e.isAlive();
-                    float dmg = baseDmg * mult * (wasFrozen && cycleIdx == 2 ? 1.40f : 1.0f);
-                    e.hurt(level.damageSources().freeze(), dmg);
-                    if (e.isAlive()) {
-                        FreezeManager.freezeEntity(level, e, freezeT);
-                        e.setDeltaMovement(e.getDeltaMovement().x * 0.4, 0.35 + cycleIdx * 0.14, e.getDeltaMovement().z * 0.4);
-                        e.hurtMarked = true;
-                    }
-                    WizardProgressionManager.grantCombatXp(caster, "awakened_iceberg_drop", e, wasAlive && !e.isAlive(), cycleIdx == 2 ? 4 : 2);
-                }
-            }
-
-            // Тик 32 цикла 0 и 1 — хрустальный звон: осколки начинают взмывать обратно в воздух!
-            if (cycleIdx < 2 && local == 32) {
-                level.playSound(null, currentAim.x, currentAim.y + 3.0, currentAim.z,
-                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.35f, 1.35f + cycleIdx * 0.2f);
-            }
-
-            return age < TOTAL_TICKS;
+        if (!PlayerMagicManager.consumeRawMana(player, 14.0f)) {
+            player.displayClientMessage(Component.literal("❄ Для дыхания Ледяного Дракона нужно 14 Маны!")
+                    .withStyle(ChatFormatting.RED), true);
+            return -1;
         }
-    }
-
-    // 6. ЗАСТЫВШЕЕ МГНОВЕНИЕ (v0.39.0: гигантские 12-бл. Ледяные Часы 4с — заморозка, стоп снарядов, эхо 60% урона!)
-    private static class FrozenMomentClockTask implements ActiveSpellInstance {
-        private final ServerLevel level;
-        private final UUID casterId;
-        private final Vec3 center;
-        private final Map<UUID, Float> initialHp = new HashMap<>();
-        private final Map<UUID, LivingEntity> tracked = new HashMap<>();
-        private final Set<Projectile> frozenProjectiles = new HashSet<>();
-        private int age = 0;
-        private static final int DURATION = 80;
-        private static final double RADIUS = 11.5;
-
-        FrozenMomentClockTask(ServerLevel level, UUID casterId, Vec3 center) {
-            this.level = level; this.casterId = casterId; this.center = center;
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-            float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
-
-            // Останавливаем в воздухе все чужие снаряды внутри циферблата!
-            if (age < DURATION - 6) {
-                for (Projectile proj : level.getEntitiesOfClass(Projectile.class, new AABB(center, center).inflate(RADIUS, 10.0, RADIUS))) {
-                    if (proj.isAlive() && !proj.isRemoved()) {
-                        proj.setNoGravity(true);
-                        proj.setDeltaMovement(Vec3.ZERO);
-                        proj.hurtMarked = true;
-                        frozenProjectiles.add(proj);
-                    }
-                }
-            }
-
-            // Замораживаем и ставим на учёт всех врагов в 11.5 бл.
-            if (age == 2 || age % 12 == 2) {
-                if (age < DURATION - 8) {
-                    level.playSound(null, center.x, center.y + 2.0, center.z,
-                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.35f, 0.90f + (age / 80.0f) * 0.65f);
-                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 8.0, RADIUS),
-                            ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(center) <= RADIUS + 0.2)) {
-                        initialHp.putIfAbsent(e.getUUID(), e.getHealth());
-                        tracked.put(e.getUUID(), e);
-                        FreezeManager.freezeEntity(level, e, 24);
-                        // Каждый тик бегущей стрелки режет врагов на 4.5 урона!
-                        if (age >= 14) {
-                            e.hurt(level.damageSources().freeze(), 4.5f * mult);
-                        }
-                    }
-                }
-            }
-
-            // Полночь (тик 72): стрелки сходятся на 12:00 — взрыв циферблата + 60% эха всего накопленного урона + казнь <25%!
-            if (age == DURATION - 8) {
-                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 2.2f, 0.55f);
-                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.2f, 0.48f);
-                level.playSound(null, center.x, center.y + 3.0, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.65f, 0.72f);
-
-                PacketDistributor.sendToPlayersNear(level, null, center.x, center.y + 1.5, center.z, 210.0,
-                        new VfxPayload(VfxPayload.TYPE_ICE_TREE_SHATTER, center.x, center.y + 1.0, center.z, 1, 1, 0, 4.4f));
-
-                for (Projectile proj : frozenProjectiles) {
-                    if (proj.isAlive() && !proj.isRemoved()) proj.discard();
-                }
-                frozenProjectiles.clear();
-
-                for (Map.Entry<UUID, LivingEntity> en : tracked.entrySet()) {
-                    LivingEntity e = en.getValue();
-                    if (!e.isAlive() || e.isRemoved()) continue;
-                    boolean frozen = FreezeManager.isFrozen(e);
-                    if (frozen) FreezeManager.unfreezeEntity(e, false);
-                    float startHp = initialHp.getOrDefault(en.getKey(), e.getHealth());
-                    float lost = Math.max(0.0f, startHp - e.getHealth());
-                    float echo = Math.min(45.0f, lost * 0.60f);
-                    boolean exec = e.getMaxHealth() <= 200.0f && (e.getHealth() / Math.max(1f, e.getMaxHealth())) <= 0.25f;
-                    float dmg = exec ? Math.max(36.0f, e.getHealth() + 26.0f) : (18.0f * mult + echo);
-                    boolean wasAlive = e.isAlive();
-                    e.hurt(level.damageSources().freeze(), dmg);
-                    if (caster != null) WizardProgressionManager.grantCombatXp(caster, "awakened_frost_guillotine", e, wasAlive && !e.isAlive(), exec ? 8 : 4);
-                }
-                return false;
-            }
-            return age < DURATION;
-        }
+        Vec3 aim = raycastGround(level, player, 26.0);
+        dragon.triggerFrostBreath(level, aim);
+        return 1;
     }
 
     // 7. ВЕЛИКИЙ ЛЕДЯНОЙ ОБСТРЕЛ (v0.39.0: 15 порталов за спиной, 5.5с -> 36 массивных копий + финальный залп 15 копий!)
