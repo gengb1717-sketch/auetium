@@ -4,7 +4,6 @@ import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.client.model.ArcaneRobesArmorModel;
 import com.aetherium.arcana.client.model.ArcaneGolemModel;
 import com.aetherium.arcana.client.model.ShadowReaperModel;
-import com.aetherium.arcana.client.model.FrostDragonModel;
 import com.aetherium.arcana.client.model.UndeadServantModel;
 import com.aetherium.arcana.client.model.AshenLichArmorModel;
 import com.aetherium.arcana.client.model.AstralOracleArmorModel;
@@ -59,7 +58,6 @@ public class ClientModEvents {
         event.registerLayerDefinition(ArcaneGolemModel.LAYER_LOCATION, ArcaneGolemModel::createBodyLayer);
         event.registerLayerDefinition(ShadowReaperModel.LAYER_LOCATION, ShadowReaperModel::createBodyLayer);
         event.registerLayerDefinition(UndeadServantModel.LAYER_LOCATION, UndeadServantModel::createBodyLayer);
-        event.registerLayerDefinition(FrostDragonModel.LAYER_LOCATION, FrostDragonModel::createBodyLayer);
         event.registerLayerDefinition(AshenLichArmorModel.LAYER_LOCATION, AshenLichArmorModel::createBodyLayer);
         event.registerLayerDefinition(SolarSeraphArmorModel.LAYER_LOCATION, SolarSeraphArmorModel::createBodyLayer);
         event.registerLayerDefinition(AstralOracleArmorModel.LAYER_LOCATION, AstralOracleArmorModel::createBodyLayer);

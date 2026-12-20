@@ -173,8 +173,8 @@ public class FrostDragonEntity extends Mob implements PlayerRideable {
         float yawRad = (float) Math.toRadians(Mth.rotLerp(partialTick, this.yBodyRotO, this.yBodyRot));
         double fx = -Math.sin(yawRad);
         double fz = Math.cos(yawRad);
-        double bob = Math.sin((this.tickCount + partialTick) * 0.22) * 0.22;
-        return new Vec3(x + fx * 5.65, y + 2.65 + bob, z + fz * 5.65);
+        double bob = Math.sin((this.tickCount + partialTick) * 0.19) * 0.28;
+        return new Vec3(x + fx * 6.05, y + 2.65 + bob, z + fz * 6.05);
     }
 
     /**
