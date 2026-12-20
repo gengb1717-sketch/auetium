@@ -9452,7 +9452,7 @@ public class SpellManager {
             if (age >= 26 && age < DURATION - 24 && age % 26 == 0) {
                 List<LivingEntity> enemies = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, 18.0, RADIUS),
                         e -> e.isAlive() && !e.getUUID().equals(casterId) && !(e instanceof ServerPlayer)
-                                && ent.position().distanceTo(center) <= RADIUS);
+                                && e.position().distanceTo(center) <= RADIUS);
 
                 int beams = enemies.isEmpty() ? 2 : Math.min(3, enemies.size());
                 for (int b = 0; b < beams; b++) {
