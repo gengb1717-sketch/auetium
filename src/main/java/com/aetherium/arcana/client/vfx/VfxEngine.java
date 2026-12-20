@@ -198,7 +198,7 @@ public class VfxEngine {
             case VfxPayload.TYPE_SOLAR_APOCALYPSE_UPDATE -> updateSolarApocalypse((int) p.dx(), pos, (int) p.dy());
             case VfxPayload.TYPE_CLOUD_FISH_PROJ -> EFFECTS.add(new CloudFishProjectileEffect(pos, dir, p.scale()));
 
-            // Awakened Ice School VFX (v0.38.0 — Colossal Translucent Ice Age!)
+            // Awakened Ice School VFX (v0.39.0 — Full Creative Rework!)
             case VfxPayload.TYPE_CAST_SIGIL_ICE_AWAKENED -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 15));
             case VfxPayload.TYPE_ALTAR_RITUAL_ICE_AWAKENED -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 15));
             case VfxPayload.TYPE_ICE_AWAKENING_RITUAL -> EFFECTS.add(new IceAwakeningRitualEffect(pos, (int) p.dy(), p.scale()));
@@ -206,12 +206,15 @@ public class VfxEngine {
             case VfxPayload.TYPE_FROST_SEAL_TREE -> EFFECTS.add(new FrostSealTreeEffect(pos, (float) p.dx(), (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_ICE_TREE_SHATTER -> EFFECTS.add(new IceTreeShatterEffect(pos, p.dx() > 0.5, p.scale()));
             case VfxPayload.TYPE_GLACIAL_LEVIATHAN -> EFFECTS.add(new GlacierRidgeSpireEffect(pos, new Vec3(p.dx(), 0, p.dz()), (float) p.dy(), p.scale()));
-            case VfxPayload.TYPE_CRYO_PRISM_TRIANGLE -> EFFECTS.add(new IcebergUprisingEffect(pos, (float) p.dx(), (int) p.dy(), p.scale()));
-            case VfxPayload.TYPE_GLACIER_WAVE_DASH -> EFFECTS.add(new FrostGlideTrailEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
-            case VfxPayload.TYPE_ICEBERG_DROP -> EFFECTS.add(new IcebergDropEffect(pos, (int) p.dx(), (int) p.dy(), (float) p.dz(), p.scale()));
-            case VfxPayload.TYPE_FROST_GUILLOTINE -> EFFECTS.add(new GlacierCrushEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
-            case VfxPayload.TYPE_ETERNAL_FROST_GARDEN -> EFFECTS.add(new EternalFrostGardenEffect(pos, (int) p.dy(), p.scale()));
-            case VfxPayload.TYPE_AGE_OF_WINTER_ULT -> EFFECTS.add(new IceAgeDomainEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_CRYO_PRISM_TRIANGLE -> EFFECTS.add(new ConeOfColdEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_GLACIER_WAVE_DASH -> EFFECTS.add(new FrostMirageBlinkEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_ICEBERG_DROP -> EFFECTS.add(new RisingIceChunksEffect((int) p.dx(), pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_ICE_CHUNKS_UPDATE -> updateRisingIceChunks((int) p.dx(), pos, (int) p.dy());
+            case VfxPayload.TYPE_FROST_FOOT_LOCK -> EFFECTS.add(new FrostFootLockEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_FROST_GUILLOTINE -> EFFECTS.add(new FrozenMomentClockEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_ETERNAL_FROST_GARDEN -> EFFECTS.add(new ImperialIceBarrageEffect((int) p.dx(), (int) p.dy()));
+            case VfxPayload.TYPE_AGE_OF_WINTER_ULT -> EFFECTS.add(new AuroraBorealisUltEffect(pos, (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_AURORA_SKY_BEAM -> EFFECTS.add(new AuroraSkyBeamEffect(pos, (int) p.dx(), (int) p.dy(), p.scale()));
             // Epic Slime School VFX
             case VfxPayload.TYPE_CAST_SIGIL_SLIME -> EFFECTS.add(new CastSigilEffect(pos, dir, p.scale(), 2));
             case VfxPayload.TYPE_ALTAR_RITUAL_SLIME -> EFFECTS.add(new AltarRitualEffect(pos, p.scale(), 2));
@@ -545,7 +548,7 @@ public class VfxEngine {
                 || ModShaders.EARTH_STONE == null || ModShaders.SEISMIC_CRACK == null
                 || ModShaders.VOID_RIFT == null || ModShaders.VOID_TEAR == null || ModShaders.VOID_DIMENSION == null || ModShaders.VOID_FLOOR == null
                 || ModShaders.STAR_LIGHT == null || ModShaders.CONSTELLATION == null || ModShaders.STAR_NEBULA == null
-                || ModShaders.RUNE_GLYPH == null || ModShaders.GOLEM_FORGE == null || ModShaders.LIGHTNING_ARC == null || ModShaders.ILLUSION_PRISM == null || ModShaders.MIND_EYE == null || ModShaders.BLOOD_CRIMSON == null || ModShaders.NECRO_SOUL == null || ModShaders.STORM_CLOUD == null || ModShaders.AURORA_ICE == null
+                || ModShaders.RUNE_GLYPH == null || ModShaders.GOLEM_FORGE == null || ModShaders.LIGHTNING_ARC == null || ModShaders.ILLUSION_PRISM == null || ModShaders.MIND_EYE == null || ModShaders.BLOOD_CRIMSON == null || ModShaders.NECRO_SOUL == null || ModShaders.STORM_CLOUD == null || ModShaders.AURORA_ICE == null || ModShaders.AURORA_SKY == null
                 || ModShaders.MAGIC_RING == null || ModShaders.EMBER_GLOW == null) {
             ALTAR_AURAS.clear();
             return;
@@ -12021,7 +12024,7 @@ public class VfxEngine {
     // 5. «ХРЕБЕТ ЛЕДНИКА» — исполинский наклонный кластер прозрачных ледяных пик (от 4.5 до 12.3 м!)
     private static class GlacierRidgeSpireEffect implements VfxEffect {
         final Vec3 base, dir; final float height, width, seed; int age = 0;
-        static final int MAX_AGE = 64;
+        static final int MAX_AGE = 86;
 
         GlacierRidgeSpireEffect(Vec3 base, Vec3 flatDir, float height, float width) {
             this.base = base;
@@ -12057,62 +12060,131 @@ public class VfxEngine {
         }
     }
 
-    // 6. «ВОСХОД АЙСБЕРГА» — 10-м прозрачный айсберг вырывается вверх из-под земли и стоит 4.5с!
-    private static class IcebergUprisingEffect implements VfxEffect {
-        final Vec3 base; final float yaw, radius; final int maxAge; int age = 0;
-
-        IcebergUprisingEffect(Vec3 base, float yaw, int duration, float radius) {
-            this.base = base; this.yaw = yaw; this.maxAge = Math.max(40, duration); this.radius = radius;
-            for (int i = 0; i < 32; i++) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = 0.5 + RNG.nextDouble() * radius;
-                spawnEmber(base.add(Math.cos(a) * r, 0.3, Math.sin(a) * r),
-                        new Vec3(Math.cos(a) * 0.12, 0.28 + RNG.nextDouble() * 0.32, Math.sin(a) * 0.12),
-                        0.15f, 22, 0.94f, 0.99f, 1.00f);
+    private static void updateRisingIceChunks(int vfxId, Vec3 newAim, int cycleIdx) {
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof RisingIceChunksEffect rc && rc.vfxId == vfxId) {
+                rc.updateAim(newAim, cycleIdx);
+                return;
             }
-        }
-
-        @Override
-        public boolean tick() {
-            age++;
-            if (age < maxAge - 10 && age % 3 == 0) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = radius * (0.6 + RNG.nextDouble() * 0.8);
-                spawnEmber(base.add(Math.cos(a) * r, 0.8 + RNG.nextDouble() * 6.0, Math.sin(a) * r),
-                        new Vec3(0, -0.04, 0), 0.12f, 24, 0.92f, 0.99f, 1.00f);
-            }
-            return age < maxAge;
-        }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 6.0f);
-            float ease = 1f - (1f - rise) * (1f - rise) * (1f - rise);
-            float fade = cur > (maxAge - 10f) ? Math.max(0f, 1f - (cur - (maxAge - 10f)) / 10f) : 1.0f;
-            float yOff = -7.5f * (1f - ease);
-
-            VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-            VfxMeshBuilder.drawColossalIceberg3D(poseStack, base.add(0, 1.8 + yOff, 0),
-                    radius * ease, 11.2f * ease, yaw, yaw, false, 1.00f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-            VfxMeshBuilder.drawFrostSnowflake(poseStack, base.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * 1.48f * ease, yaw + timeSec * 0.15f, 0.82f, 0.98f, 1.00f, 0.72f * fade);
-            VfxMeshBuilder.endAdditive();
         }
     }
 
-    // 7. «СКОЛЬЖЕНИЕ МОРОЗА» — парные прозрачные зубчатые стены ледяных пик по флангам (центр свободен для обзора!)
-    private static class FrostGlideTrailEffect implements VfxEffect {
-        final Vec3 start, dir, right; final int maxAge; final float length; int age = 0;
+    // 6. «КОНУС ХОЛОДА» (v0.39.0: широкий 72° конус 19 бл., густой поток инея + ледяная корка на земле на 5с!)
+    private static class ConeOfColdEffect implements VfxEffect {
+        final Vec3 origin, dir;
+        final int maxAge;
+        final float range;
+        final double[] tileAng = new double[28];
+        final double[] tileDist = new double[28];
+        final float[] tileRad = new float[28];
+        final float[] tileYaw = new float[28];
+        int age = 0;
 
-        FrostGlideTrailEffect(Vec3 start, Vec3 flatDir, int duration, float length) {
-            this.start = start;
+        ConeOfColdEffect(Vec3 origin, Vec3 flatDir, int duration, float range) {
+            this.origin = origin;
             Vec3 f = new Vec3(flatDir.x, 0, flatDir.z);
             this.dir = f.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : f.normalize();
-            this.right = this.dir.cross(new Vec3(0, 1, 0)).normalize();
-            this.maxAge = Math.max(20, duration);
-            this.length = length;
+            this.maxAge = Math.max(40, duration);
+            this.range = range;
+
+            Random r = new Random((long) (origin.x * 41 + origin.z * 73) + 911L);
+            for (int i = 0; i < 28; i++) {
+                tileAng[i] = (r.nextDouble() - 0.5) * Math.toRadians(68.0);
+                tileDist[i] = 1.6 + Math.sqrt(r.nextDouble()) * (range - 1.8);
+                tileRad[i] = 1.35f + r.nextFloat() * 1.45f;
+                tileYaw[i] = r.nextFloat() * 6.28f;
+            }
+            // Взрывной шквал ледяной пыли в первые мгновения конуса
+            for (int i = 0; i < 56; i++) {
+                double a = (RNG.nextDouble() - 0.5) * Math.toRadians(70.0);
+                Vec3 rd = rotY(this.dir, a);
+                double spd = 0.45 + RNG.nextDouble() * 0.95;
+                spawnEmber(origin.add(rd.scale(0.8)).add(0, 0.7 + RNG.nextDouble() * 1.0, 0),
+                        rd.scale(spd).add(0, (RNG.nextDouble() - 0.35) * 0.14, 0),
+                        0.16f, 18 + RNG.nextInt(14), i % 2 == 0 ? 0.94f : 0.72f, 0.99f, 1.00f);
+            }
+        }
+
+        private static Vec3 rotY(Vec3 v, double rad) {
+            double c = Math.cos(rad), s = Math.sin(rad);
+            return new Vec3(v.x * c - v.z * s, 0, v.x * s + v.z * c).normalize();
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (age < 22) {
+                for (int i = 0; i < 4; i++) {
+                    double a = (RNG.nextDouble() - 0.5) * Math.toRadians(70.0);
+                    Vec3 rd = rotY(dir, a);
+                    double spd = 0.65 + RNG.nextDouble() * 0.85;
+                    spawnEmber(origin.add(rd.scale(0.6)).add(0, 0.8, 0), rd.scale(spd), 0.15f, 16, 0.92f, 0.99f, 1.00f);
+                }
+            } else if (age < maxAge - 14 && age % 3 == 0) {
+                double a = (RNG.nextDouble() - 0.5) * Math.toRadians(68.0);
+                double d = 1.5 + RNG.nextDouble() * (range - 1.5);
+                spawnEmber(origin.add(rotY(dir, a).scale(d)).add(0, 0.25, 0), new Vec3(0, 0.04, 0), 0.12f, 22, 0.94f, 0.99f, 1.00f);
+            }
+            return age < maxAge;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float spread = Math.min(1f, cur / 10.0f);
+            float spreadEase = 1f - (1f - spread) * (1f - spread);
+            float fade = cur > (maxAge - 18f) ? Math.max(0f, 1f - (cur - (maxAge - 18f)) / 18f) : 1.0f;
+
+            // 1. Сам вырывающийся из рук игрока объёмный конус ледяного дыхания (первые 24 тика!)
+            if (cur < 24f) {
+                float bf = 1f - (cur / 24f);
+                VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+                Vec3 tip = origin.add(0, 1.05, 0);
+                Vec3 end = origin.add(dir.scale(range * spreadEase)).add(0, 1.25, 0);
+                VfxMeshBuilder.drawSunbeamCone(poseStack, tip, end, 0.35f, range * 0.56f * spreadEase,
+                        timeSec * 3.8f, 0.78f, 0.97f, 1.00f, 0.62f * bf);
+                VfxMeshBuilder.drawSunbeamCone(poseStack, tip, end, 0.16f, range * 0.30f * spreadEase,
+                        -timeSec * 5.2f, 0.96f, 1.00f, 1.00f, 0.78f * bf);
+                VfxMeshBuilder.endAdditive();
+
+                VfxMeshBuilder.beginTranslucent(ModShaders.CLOUD_FLUFF);
+                for (int k = 0; k < 6; k++) {
+                    double frac = 0.20 + k * 0.15;
+                    if (frac > spreadEase) continue;
+                    double a = Math.sin(timeSec * 4.0 + k * 2.1) * Math.toRadians(18.0);
+                    Vec3 cp = origin.add(rotY(dir, a).scale(range * frac)).add(0, 0.95, 0);
+                    float cr = (float) (1.2 + frac * 3.4);
+                    VfxMeshBuilder.drawCloudPuff(poseStack, cp, cr, 1.15f, cr, timeSec * 1.4f, k * 2.1f,
+                            0.88f, 0.97f, 1.00f, 0.56f * bf);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 2. Земля внутри всего 72° конуса покрывается коркой прозрачного льда (28 плиток + мелкие пики инея!)
+            double maxVisDist = range * spreadEase;
+            VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
+            for (int i = 0; i < 28; i++) {
+                if (tileDist[i] > maxVisDist) continue;
+                float localPop = Math.min(1f, (float) ((maxVisDist - tileDist[i]) / 2.2) + 0.15f);
+                Vec3 tp = origin.add(rotY(dir, tileAng[i]).scale(tileDist[i])).add(0, 0.06, 0);
+                VfxMeshBuilder.drawHexIceTile(poseStack, tp, tileRad[i] * localPop, 0.12f,
+                        tileYaw[i], 0.0f, 0.88f, 0.98f, 1.00f, 0.92f * fade);
+                if (i % 4 == 0) {
+                    VfxMeshBuilder.drawClearIcePike3D(poseStack, tp, new Vec3(dir.x * 0.28, 1.0, dir.z * 0.28),
+                            (0.95f + (i % 3) * 0.45f) * localPop, 0.22f, 0.12f, 5, tileYaw[i],
+                            0.96f, 1.00f, 1.00f, 0.92f * fade);
+                }
+            }
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 6B. ЛЕДЯНЫЕ ОКОВЫ НА НОГАХ ВРАГА (для «Конуса Холода» и «Короны Северного Сияния»!)
+    private static class FrostFootLockEffect implements VfxEffect {
+        final Vec3 base; final int maxAge; final float width; int age = 0;
+
+        FrostFootLockEffect(Vec3 base, int duration, float width) {
+            this.base = base; this.maxAge = Math.max(20, duration); this.width = width;
         }
 
         @Override public boolean tick() { return ++age < maxAge; }
@@ -12120,45 +12192,124 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick;
-            float fade = cur > (maxAge - 12f) ? Math.max(0f, 1f - (cur - (maxAge - 12f)) / 12f) : 1.0f;
-
+            float env = Math.max(0f, Math.min(Math.min(1f, cur / 4f), Math.min(1f, (maxAge - cur) / 8f)));
             VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-            int pairs = 7;
-            for (int i = 0; i < pairs; i++) {
-                float appearAt = i * 1.6f;
-                if (cur < appearAt) continue;
-                float localRise = Math.min(1f, (cur - appearAt) / 4.0f);
-                float ease = 1f - (1f - localRise) * (1f - localRise);
-                double dist = i * (length / pairs);
-                float h = (3.4f + (i % 2) * 1.3f) * ease;
-                for (int sgn = -1; sgn <= 1; sgn += 2) {
-                    Vec3 pb = start.add(dir.scale(dist)).add(right.scale(sgn * 2.45)).add(0, -0.3, 0);
-                    Vec3 axis = new Vec3(right.x * sgn * 0.34 + dir.x * 0.24, 1.0, right.z * sgn * 0.34 + dir.z * 0.24).normalize();
-                    VfxMeshBuilder.drawClearIcePike3D(poseStack, pb, axis, h, 0.72f, 0.42f, 5, i * 1.3f + sgn,
-                            0.94f, 0.99f, 1.00f, 0.96f * fade);
-                }
+            VfxMeshBuilder.drawHexIceTile(poseStack, base.add(0, 0.08, 0), width * 0.95f * env, 0.22f, 0.2f, 0f,
+                    0.92f, 0.99f, 1.00f, 0.96f * env);
+            for (int k = 0; k < 6; k++) {
+                double a = k * (Math.PI / 3.0) + 0.3;
+                Vec3 pb = base.add(Math.cos(a) * width * 0.62, -0.05, Math.sin(a) * width * 0.62);
+                Vec3 axis = new Vec3(-Math.cos(a) * 0.36, 1.0, -Math.sin(a) * 0.36).normalize();
+                VfxMeshBuilder.drawClearIcePike3D(poseStack, pb, axis, (0.95f + (k % 2) * 0.35f) * env,
+                        0.18f, 0.10f, 5, (float) a, 0.96f, 1.00f, 1.00f, 0.98f * env);
             }
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // 8. «ПАДЕНИЕ АЙСБЕРГА» — ИСПОЛИНСКИЙ 16-М ПРОЗРАЧНЫЙ АЙСБЕРГ (+22 БЛ.) + 12 ОКРУЖАЮЩИХ ПИК ПРИ УДАРЕ!
-    private static class IcebergDropEffect implements VfxEffect {
-        final Vec3 target; final int impactTick, maxAge; final float yaw, radius; int age = 0;
+    // 7. «ШАГ СКВОЗЬ ИНЕЙ» — луч блинка + 3D хрустальная статуя-мираж, пульсирующая 1.8с перед взрывом!
+    private static class FrostMirageBlinkEffect implements VfxEffect {
+        final Vec3 start, dest; final float yaw; int age = 0;
+        static final int MAX_AGE = 36;
 
-        IcebergDropEffect(Vec3 target, int impactTick, int duration, float yaw, float radius) {
-            this.target = target; this.impactTick = Math.max(10, impactTick);
-            this.maxAge = Math.max(impactTick + 20, duration); this.yaw = yaw; this.radius = radius;
+        FrostMirageBlinkEffect(Vec3 start, Vec3 dest, float yaw) {
+            this.start = start; this.dest = dest; this.yaw = yaw;
+            for (int i = 0; i < 28; i++) {
+                double f = RNG.nextDouble();
+                Vec3 p = start.lerp(dest, f).add((RNG.nextDouble() - 0.5) * 0.8, 0.4 + RNG.nextDouble() * 1.4, (RNG.nextDouble() - 0.5) * 0.8);
+                spawnEmber(p, new Vec3(0, 0.06, 0), 0.13f, 18, 0.92f, 0.99f, 1.00f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < MAX_AGE; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float cur = age + partialTick;
+            float fade = cur > 31f ? Math.max(0f, (36f - cur) / 5f) : 1.0f;
+            float pulse = cur > 20f ? ((cur - 20f) / 16f) : 0.0f;
+
+            // Сверкающий хрустальный след линии блинка (первые 14 тиков)
+            if (cur < 14f) {
+                float lf = 1f - cur / 14f;
+                VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+                VfxMeshBuilder.drawBeam(poseStack, start.add(0, 1.0, 0), dest.add(0, 1.0, 0), 0.28f * lf, 0.84f, 0.98f, 1.00f, 0.86f * lf);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // Хрустальная 3D статуя-мираж на точке старта!
+            VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
+            VfxMeshBuilder.drawFrostMirageStatue3D(poseStack, start, yaw, pulse, timeSec, 0.98f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+            VfxMeshBuilder.drawFrostSnowflake(poseStack, start.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    (1.8f + pulse * 4.7f), timeSec * 1.5f, 0.80f, 0.98f, 1.00f, (0.55f + pulse * 0.40f) * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 8. «ВЕЧНЫЕ ЛЬДИНЫ» (v0.39.0: 3 полных цикла — 7 больших разноформенных льдин -> удар -> раскол ->
+    //    осколки снова взмывают в воздух, пересобираются и бьют по НОВОМУ взгляду игрока!)
+    private static class RisingIceChunksEffect implements VfxEffect {
+        final int vfxId, maxAge;
+        Vec3 prevImpact, curImpact, nextAim;
+        int age = 0;
+        static final int CYCLE = 44;
+        static final int CHUNKS = 7;
+
+        final int[] shapes = new int[CHUNKS];
+        final float[] offX = new float[CHUNKS];
+        final float[] offY = new float[CHUNKS];
+        final float[] offZ = new float[CHUNKS];
+        final float[] sizes = new float[CHUNKS];
+        final float[] rolls = new float[CHUNKS];
+        final float[] delay = new float[CHUNKS];
+
+        RisingIceChunksEffect(int vfxId, Vec3 initialAim, int duration, float startY) {
+            this.vfxId = vfxId;
+            this.maxAge = Math.max(CYCLE * 3, duration);
+            this.prevImpact = initialAim;
+            this.curImpact = initialAim;
+            this.nextAim = initialAim;
+
+            Random r = new Random(vfxId * 4127L + 77L);
+            for (int i = 0; i < CHUNKS; i++) {
+                shapes[i] = i % 5; // 5 разных природных форм льдин!
+                double a = i * (Math.PI * 2.0 / CHUNKS) + r.nextFloat() * 0.4;
+                double rad = (i == 0) ? 0.4 : (2.6 + r.nextFloat() * 2.8);
+                offX[i] = (float) (Math.cos(a) * rad);
+                offZ[i] = (float) (Math.sin(a) * rad);
+                offY[i] = 8.5f + r.nextFloat() * 4.5f;
+                sizes[i] = (i == 0) ? 2.45f : (1.75f + r.nextFloat() * 0.95f);
+                rolls[i] = r.nextFloat() * 6.28f;
+                delay[i] = (i % 3) * 1.1f;
+            }
+        }
+
+        void updateAim(Vec3 aim, int cycleIdx) {
+            this.nextAim = aim;
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age < impactTick && age % 2 == 0) {
-                for (int i = 0; i < 6; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * radius * 1.3;
-                    spawnEmber(target.add(Math.cos(a) * r, 12.0 + RNG.nextDouble() * 10.0, Math.sin(a) * r),
-                            new Vec3(0, -0.45, 0), 0.14f, 22, 0.94f, 0.99f, 1.00f);
+            int local = (age - 1) % CYCLE;
+            if (local == 0) {
+                prevImpact = curImpact;
+            }
+            if (local <= 18) {
+                curImpact = curImpact.lerp(nextAim, 0.35);
+            }
+            if (local == 28) {
+                prevImpact = curImpact;
+            }
+            // Во время подъёма осколков обратно в воздух (local 30..43 и 0..16) рисуем взмывающие вверх льдистые искры!
+            if (age < maxAge - 14 && (local >= 30 || local <= 16) && age % 2 == 0) {
+                for (int i = 0; i < 4; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0, r = RNG.nextDouble() * 4.5;
+                    Vec3 p = prevImpact.add(Math.cos(a) * r, 0.5 + RNG.nextDouble() * 3.0, Math.sin(a) * r);
+                    spawnEmber(p, new Vec3(0, 0.34, 0), 0.14f, 16, 0.94f, 0.99f, 1.00f);
                 }
             }
             return age < maxAge;
@@ -12167,115 +12318,78 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick;
-            float fade = cur > (maxAge - 14f) ? Math.max(0f, 1f - (cur - (maxAge - 14f)) / 14f) : 1.0f;
-            float appear = Math.min(1f, cur / 8.0f);
-            float bergH = radius * 2.65f; // при radius=6.2 -> 16.4 метра в высоту!
-            int dropStart = Math.max(6, impactTick - 6);
-
-            double yOff;
-            if (cur < dropStart) {
-                yOff = 22.0 + Math.sin(timeSec * 3.0) * 0.45;
-            } else if (cur < impactTick) {
-                float p = (cur - dropStart) / (float) (impactTick - dropStart);
-                yOff = 22.0 * (1.0 - p * p) + (bergH * 0.36) * (p * p);
-            } else {
-                yOff = bergH * 0.34;
-            }
+            int cycleIdx = Math.min(2, (int) (cur / CYCLE));
+            float local = cur - cycleIdx * CYCLE; // 0..44
+            float cycleGrow = 1.0f + cycleIdx * 0.22f; // каждый следующий залп на 22% крупнее!
+            float globalFade = cur > (maxAge - 10f) ? Math.max(0f, (maxAge - cur) / 10f) : 1.0f;
 
             VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-            VfxMeshBuilder.drawColossalIceberg3D(poseStack, target.add(0, yOff, 0),
-                    radius * appear, bergH * appear, yaw + timeSec * (cur < dropStart ? 0.18f : 0f),
-                    yaw, true, 1.00f * fade);
-
-            // После удара вокруг айсберга вырывается кольцо из 12 наклонных прозрачных пик!
-            if (cur >= impactTick && radius >= 5.0f) {
-                float rimT = Math.min(1f, (cur - impactTick) / 5.0f);
-                float rimEase = 1f - (1f - rimT) * (1f - rimT);
-                for (int k = 0; k < 12; k++) {
-                    double a = yaw + k * (Math.PI / 6.0);
-                    double rad = radius * (1.12 + (k % 2) * 0.24);
-                    Vec3 pb = target.add(Math.cos(a) * rad, -0.4, Math.sin(a) * rad);
-                    Vec3 axis = new Vec3(Math.cos(a) * 0.38, 1.0, Math.sin(a) * 0.38).normalize();
-                    VfxMeshBuilder.drawClearIcePike3D(poseStack, pb, axis, (5.5f + (k % 3) * 1.8f) * rimEase,
-                            0.95f, 0.55f, 5, (float) a, 0.94f, 0.99f, 1.00f, 0.96f * fade);
+            if (local <= 18.0f) {
+                // ФАЗА 1: Подъём и формирование 7 больших льдин разной формы в небе над целью!
+                float p = local / 18.0f;
+                float ease = 1f - (1f - p) * (1f - p) * (1f - p);
+                Vec3 groundAnchor = (cycleIdx == 0) ? curImpact : prevImpact.lerp(curImpact, ease);
+                for (int i = 0; i < CHUNKS; i++) {
+                    Vec3 hoverPos = groundAnchor.add(offX[i] * ease, 0.6 + offY[i] * ease, offZ[i] * ease);
+                    Vec3 aimPt = curImpact.add(offX[i] * 0.45, 0.2, offZ[i] * 0.45);
+                    Vec3 dir = aimPt.subtract(hoverPos).normalize();
+                    float sz = sizes[i] * cycleGrow * (0.25f + 0.75f * ease);
+                    VfxMeshBuilder.drawVariedIceChunk3D(poseStack, hoverPos, dir, shapes[i], sz,
+                            rolls[i] + timeSec * (1.2f + i * 0.2f), 0.98f * globalFade);
+                }
+            } else if (local <= 29.0f) {
+                // ФАЗА 2: Стремительное падение всех 7 разноформенных льдин вперёд и вниз на взгляд игрока!
+                for (int i = 0; i < CHUNKS; i++) {
+                    float f = Math.max(0f, Math.min(1f, (local - 18.0f - delay[i] * 0.5f) / 9.0f));
+                    float ease = f * f;
+                    Vec3 startP = curImpact.add(offX[i], 0.6 + offY[i], offZ[i]);
+                    Vec3 landP = curImpact.add(offX[i] * 0.45, 0.3, offZ[i] * 0.45);
+                    Vec3 pos = startP.lerp(landP, ease);
+                    Vec3 dir = landP.subtract(startP).normalize();
+                    VfxMeshBuilder.drawVariedIceChunk3D(poseStack, pos, dir, shapes[i], sizes[i] * cycleGrow,
+                            rolls[i] + timeSec * 4.5f, 1.00f * globalFade);
+                }
+            } else if (cycleIdx < 2) {
+                // ФАЗА 3 (после 1-го и 2-го удара): 21 мелкий осколок отлетает, зависает и снова ПОДНИМАЕТСЯ вверх!
+                float p = (local - 29.0f) / 15.0f; // 0..1
+                for (int i = 0; i < 21; i++) {
+                    double a = i * (Math.PI * 2.0 / 21.0) + cycleIdx;
+                    double rad = 1.0 + Math.sin(p * Math.PI * 0.7) * (4.2 + (i % 3) * 1.4);
+                    double yy = 0.4 + p * p * (7.5 + (i % 4) * 1.8);
+                    Vec3 sp = curImpact.add(Math.cos(a) * rad, yy, Math.sin(a) * rad);
+                    VfxMeshBuilder.drawClearIcePike3D(poseStack, sp, new Vec3(Math.cos(a) * 0.3, 1.0, Math.sin(a) * 0.3),
+                            1.35f + (i % 3) * 0.35f, 0.24f, 0.16f, 5, timeSec * 6f + i, 0.96f, 1.00f, 1.00f, 0.94f);
                 }
             }
             VfxMeshBuilder.endAdditive();
 
-            VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-            float ringSc = cur < impactTick ? (1.55f - (cur / impactTick) * 0.25f) : (1.35f + Math.min(0.4f, (cur - impactTick) * 0.03f));
-            VfxMeshBuilder.drawFrostSnowflake(poseStack, target.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * ringSc, timeSec * 0.9f, 0.80f, 0.98f, 1.00f, 0.80f * fade);
-            VfxMeshBuilder.endAdditive();
-        }
-    }
-
-    // 9. «СМЫКАНИЕ ЛЕДНИКОВ» — два 14-м прозрачных ледниковых утеса вырастают по бокам и с грохотом сталкиваются!
-    private static class GlacierCrushEffect implements VfxEffect {
-        final Vec3 center, flatDir, right; final int maxAge; final float height; int age = 0;
-        static final int SLAM_START = 12;
-        static final int SLAM_END = 18;
-
-        GlacierCrushEffect(Vec3 center, Vec3 flatDir, int duration, float height) {
-            this.center = center;
-            Vec3 f = new Vec3(flatDir.x, 0, flatDir.z);
-            this.flatDir = f.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : f.normalize();
-            this.right = this.flatDir.cross(new Vec3(0, 1, 0)).normalize();
-            this.maxAge = Math.max(32, duration);
-            this.height = height;
-        }
-
-        @Override public boolean tick() { return ++age < maxAge; }
-
-        @Override
-        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float rise = Math.min(1f, cur / 8.0f);
-            float riseEase = 1f - (1f - rise) * (1f - rise);
-            float fade = cur > (maxAge - 12f) ? Math.max(0f, 1f - (cur - (maxAge - 12f)) / 12f) : 1.0f;
-
-            double halfGap;
-            if (cur < SLAM_START) halfGap = 6.2;
-            else if (cur < SLAM_END) {
-                float p = (cur - SLAM_START) / (float) (SLAM_END - SLAM_START);
-                halfGap = 6.2 * (1.0 - p * p) + 0.9 * (p * p);
-            } else {
-                halfGap = 0.9;
-            }
-
-            VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-            VfxMeshBuilder.drawGlacierWallSlab3D(poseStack, center.add(right.scale(halfGap)),
-                    flatDir, right.scale(-1), 9.5f, height * riseEase, 1.3f, 1.00f * fade);
-            VfxMeshBuilder.drawGlacierWallSlab3D(poseStack, center.subtract(right.scale(halfGap)),
-                    flatDir, right, 9.5f, height * riseEase, 4.7f, 1.00f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            if (cur >= SLAM_END - 1f) {
+            // Снежинка-прицел на земле под текущей целью (сужается прямо перед ударом!)
+            if (local <= 31.0f) {
+                float ringA = (local > 28f ? Math.max(0f, 1f - (local - 28f) / 3f) : Math.min(1f, local / 6f)) * globalFade;
+                float ringR = (5.8f + cycleIdx * 0.6f) * (local < 18f ? 1.15f : 0.95f);
                 VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-                VfxMeshBuilder.drawBeam(poseStack, center.add(flatDir.scale(-6.0)).add(0, 0.2, 0),
-                        center.add(flatDir.scale(6.0)).add(0, 0.2, 0), 1.35f * fade, 0.92f, 0.99f, 1.00f, 0.92f * fade);
+                VfxMeshBuilder.drawFrostSnowflake(poseStack, curImpact.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                        ringR, timeSec * (1.2f + cycleIdx * 0.4f), 0.84f, 0.98f, 1.00f, 0.80f * ringA);
                 VfxMeshBuilder.endAdditive();
             }
         }
     }
 
-    // 10. «ЛЕС ВЕЧНЫХ ДРЕВ» — снежная печать и мягкая метель вокруг 7 Ледяных Древ!
-    private static class EternalFrostGardenEffect implements VfxEffect {
+    // 9. «ЗАСТЫВШЕЕ МГНОВЕНИЕ» (v0.39.0: гигантские 12-бл. 3D-Ледяные Часы с бегущими стрелками и зеркальным небом!)
+    private static class FrozenMomentClockEffect implements VfxEffect {
         final Vec3 center; final int maxAge; final float radius; int age = 0;
 
-        EternalFrostGardenEffect(Vec3 center, int duration, float radius) {
+        FrozenMomentClockEffect(Vec3 center, int duration, float radius) {
             this.center = center; this.maxAge = Math.max(40, duration); this.radius = radius;
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age < maxAge - 8 && age % 2 == 0) {
-                for (int i = 0; i < 5; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                    spawnEmber(center.add(Math.cos(a) * r, 5.5 + RNG.nextDouble() * 4.5, Math.sin(a) * r),
-                            new Vec3(0.05, -0.14, 0.03), 0.13f, 28, 0.94f, 0.99f, 1.00f);
-                }
+            if (age < maxAge - 10 && age % 3 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
+                spawnEmber(center.add(Math.cos(a) * r, 0.4 + RNG.nextDouble() * 5.0, Math.sin(a) * r),
+                        Vec3.ZERO, 0.13f, 22, 0.94f, 0.99f, 1.00f); // застывшие в воздухе искры!
             }
             return age < maxAge;
         }
@@ -12283,52 +12397,127 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick;
-            float env = Math.max(0f, Math.min(Math.min(1f, cur / 10f), Math.min(1f, (maxAge - cur) / 14f)));
+            float open = Math.min(1f, cur / 8.0f);
+            float ease = 1f - (1f - open) * (1f - open);
+            float fade = cur > (maxAge - 10f) ? Math.max(0f, (maxAge - cur) / 10f) : 1.0f;
+            float env = ease * fade;
 
-            VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-            VfxMeshBuilder.drawFrostSnowflake(poseStack, center.add(0, 0.07, 0), new Vec3(0, 1, 0),
-                    radius * env, timeSec * 0.18f, 0.78f, 0.98f, 1.00f, 0.48f * env);
+            // Стрелки бегут к полуночи (0 радиан) и резко смыкаются ровно на тике 72!
+            float prog = Math.min(1f, cur / (maxAge - 8f));
+            float hourAng = (float) (-Math.PI * 0.5 * (1.0 - prog));
+            float minAng  = (float) (-Math.PI * 4.0 * (1.0 - prog));
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
+            VfxMeshBuilder.drawIceClockface3D(poseStack, center, radius * env, hourAng, minAng, 0.98f * fade);
+            // Зеркальный эфирный циферблат высоко в небе (+11 бл.)!
+            VfxMeshBuilder.drawIceClockface3D(poseStack, center.add(0, 11.0, 0), radius * 0.72f * env, -hourAng, -minAng, 0.62f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    radius * 1.04f * env, timeSec * 0.15f, 0.84f, 0.98f, 1.00f, 0.90f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                    radius * 0.82f * env, -timeSec * 0.25f, 0.74f, 0.96f, 1.00f, 0.72f * fade);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 11.0, 0), new Vec3(0, 1, 0),
+                    radius * 0.76f * env, -timeSec * 0.15f, 0.84f, 0.98f, 1.00f, 0.52f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }
 
-    // 11. УЛЬТА «ЛЕДНИКОВЫЙ ПЕРИОД» (12с, 20 бл.):
-    //     24 ИСПОЛИНСКИХ (10–20 М) ПРОЗРАЧНЫХ АЙСБЕРГА И ПИК ПО КРУГУ АРЕНЫ + ПАРЯЩИЕ АЙСБЕРГИ В НЕБЕ + СЕВЕРНОЕ СИЯНИЕ!
-    private static class IceAgeDomainEffect implements VfxEffect {
-        final Vec3 center; final int maxAge; final float radius;
-        static final int PEAK_COUNT = 24;
-        final float[] pkAngle = new float[PEAK_COUNT];
-        final float[] pkDist  = new float[PEAK_COUNT];
-        final float[] pkH     = new float[PEAK_COUNT];
-        final float[] pkW     = new float[PEAK_COUNT];
-        final float[] pkDelay = new float[PEAK_COUNT];
-        final float[] pkSeed  = new float[PEAK_COUNT];
-        final boolean[] pkBerg = new boolean[PEAK_COUNT];
+    // 10. «ВЕЛИКИЙ ЛЕДЯНОЙ ОБСТРЕЛ» (v0.39.0: 15 огромных 2-ярусных порталов-снежинок за спиной мага с парящими копьями!)
+    private static class ImperialIceBarrageEffect implements VfxEffect {
+        final int casterId, maxAge;
         int age = 0;
 
-        IceAgeDomainEffect(Vec3 center, int duration, float radius) {
-            this.center = center; this.maxAge = Math.max(80, duration); this.radius = radius;
-            Random r = new Random((long) (center.x * 73 + center.z * 31) + 4242L);
-            for (int i = 0; i < PEAK_COUNT; i++) {
-                pkAngle[i] = (float) (i * (Math.PI * 2.0 / PEAK_COUNT)) + (r.nextFloat() - 0.5f) * 0.16f;
-                int wave = i % 3; // 3 волны роста по периметру!
-                pkDist[i] = radius * (0.78f + wave * 0.14f + r.nextFloat() * 0.08f);
-                pkBerg[i] = (i % 3 == 0);
-                pkH[i] = pkBerg[i] ? (14.5f + r.nextFloat() * 6.5f) : (10.5f + r.nextFloat() * 7.5f);
-                pkW[i] = pkBerg[i] ? (3.8f + r.nextFloat() * 1.8f) : (2.4f + r.nextFloat() * 1.4f);
-                pkDelay[i] = 4.0f + wave * 10.0f + r.nextFloat() * 5.0f;
-                pkSeed[i] = r.nextFloat() * 10.0f;
+        private static final double[][] PORTALS = {
+                {-2.8, 0.4, -1.0}, {2.8, 0.4, -1.0},
+                {-2.1, 1.3, -1.2}, {2.1, 1.3, -1.2},
+                {-1.2, 1.9, -1.3}, {1.2, 1.9, -1.3},
+                { 0.0, 2.2, -1.4},
+                {-3.6, 1.7, -1.6}, {3.6, 1.7, -1.6},
+                {-3.1, 2.8, -1.8}, {3.1, 2.8, -1.8},
+                {-2.2, 3.6, -2.0}, {2.2, 3.6, -2.0},
+                {-1.0, 4.1, -2.1}, {1.0, 4.1, -2.1}
+        };
+
+        ImperialIceBarrageEffect(int casterId, int duration) {
+            this.casterId = casterId; this.maxAge = Math.max(40, duration);
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return;
+            Entity ent = mc.level.getEntity(casterId);
+            if (ent == null || !ent.isAlive()) return;
+
+            float cur = age + partialTick;
+            float open = Math.min(1f, cur / 10.0f);
+            float ease = 1f - (1f - open) * (1f - open);
+            float fade = cur > (maxAge - 12f) ? Math.max(0f, (maxAge - cur) / 12f) : 1.0f;
+            float env = ease * fade;
+
+            Vec3 pPos = new Vec3(
+                    ent.xo + (ent.getX() - ent.xo) * partialTick,
+                    ent.yo + (ent.getY() - ent.yo) * partialTick + 1.1,
+                    ent.zo + (ent.getZ() - ent.zo) * partialTick
+            );
+            Vec3 look = ent.getViewVector(partialTick).normalize();
+            Vec3 flat = new Vec3(look.x, 0, look.z);
+            flat = flat.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : flat.normalize();
+            Vec3 right = flat.cross(new Vec3(0, 1, 0)).normalize();
+
+            // 15 светящихся 2-ярусных снежинок-порталов!
+            VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
+            for (int i = 0; i < PORTALS.length; i++) {
+                double[] o = PORTALS[i];
+                float delay = (i < 7 ? i : (i - 7)) * 0.6f;
+                float lOpen = Math.max(0f, Math.min(1f, (cur - delay) / 6.0f));
+                float flare = (cur >= 92f && cur <= 100f) ? 1.45f : 1.0f;
+                Vec3 wp = pPos.add(right.scale(o[0] * ease)).add(0, o[1] * ease, 0).add(flat.scale(o[2]));
+                VfxMeshBuilder.drawFrostSnowflake(poseStack, wp, flat, (i < 7 ? 0.68f : 0.86f) * lOpen * flare,
+                        timeSec * (i % 2 == 0 ? 2.6f : -2.6f) + i, 0.84f, 0.98f, 1.00f, 0.92f * fade);
             }
+            VfxMeshBuilder.endAdditive();
+
+            // Внутри каждого портала парит нацеленное прозрачное ледяное копьё!
+            if (cur < 96f) {
+                VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
+                for (int i = 0; i < PORTALS.length; i++) {
+                    double[] o = PORTALS[i];
+                    Vec3 wp = pPos.add(right.scale(o[0] * ease)).add(0, o[1] * ease, 0).add(flat.scale(o[2]));
+                    float bob = (float) Math.sin(timeSec * 5.0 + i) * 0.16f;
+                    VfxMeshBuilder.drawClearIcePike3D(poseStack, wp.subtract(look.scale(1.1 + bob)), look,
+                            2.5f * env, 0.16f, 0.20f, 5, timeSec * 4f + i, 0.96f, 1.00f, 1.00f, 0.92f * fade);
+                }
+                VfxMeshBuilder.endAdditive();
+            }
+        }
+    }
+
+    // 11. УЛЬТА «КОРОНА СЕВЕРНОГО СИЯНИЯ» (v0.39.0: 14с, 28 БЛ. — 7 величественных шёлковых занавесов Северного Сияния!)
+    private static class AuroraBorealisUltEffect implements VfxEffect {
+        final Vec3 center; final int maxAge; final float radius; int age = 0;
+
+        AuroraBorealisUltEffect(Vec3 center, int duration, float radius) {
+            this.center = center; this.maxAge = Math.max(80, duration); this.radius = radius;
         }
 
         @Override
         public boolean tick() {
             age++;
             if (age < maxAge - 14) {
-                for (int i = 0; i < 9; i++) {
+                // Мягкие мерцающие снежинки и искры северного сияния по всему 28-бл. небу!
+                for (int i = 0; i < 10; i++) {
                     double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius;
-                    spawnEmber(center.add(Math.cos(a) * r, 10.0 + RNG.nextDouble() * 14.0, Math.sin(a) * r),
-                            new Vec3(0.09, -0.45, 0.05), 0.14f, 32, 0.94f, 0.99f, 1.00f);
+                    int kind = i % 3;
+                    float cr = kind == 0 ? 0.36f : (kind == 1 ? 0.88f : 0.72f);
+                    float cg = kind == 0 ? 1.00f : (kind == 1 ? 0.99f : 0.62f);
+                    float cb = kind == 0 ? 0.82f : 1.00f;
+                    spawnEmber(center.add(Math.cos(a) * r, 4.0 + RNG.nextDouble() * 20.0, Math.sin(a) * r),
+                            new Vec3(0.03, -0.16, 0.02), 0.16f, 36, cr, cg, cb);
                 }
             }
             return age < maxAge;
@@ -12337,58 +12526,77 @@ public class VfxEngine {
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
             float cur = age + partialTick;
-            float open = Math.min(1f, cur / 18f);
+            float open = Math.min(1f, cur / 24.0f);
             float ease = 1f - (1f - open) * (1f - open);
-            float fade = cur > (maxAge - 16f) ? Math.max(0f, 1f - (cur - (maxAge - 16f)) / 16f) : 1.0f;
+            float fade = cur > (maxAge - 18f) ? Math.max(0f, (maxAge - cur) / 18f) : 1.0f;
             float env = ease * fade;
+            float finaleFlare = (cur >= maxAge - 22f && cur <= maxAge - 10f) ? 1.45f : 1.0f;
 
-            // 1. 24 ИСПОЛИНСКИХ (10–20 М) ПРОЗРАЧНЫХ ГОРНЫХ АЙСБЕРГА И ПИК ВОКРУГ ВСЕЙ АРЕНЫ!
-            VfxMeshBuilder.beginTranslucent(ModShaders.AURORA_ICE);
-            for (int i = 0; i < PEAK_COUNT; i++) {
-                if (cur < pkDelay[i]) continue;
-                float rT = Math.min(1f, (cur - pkDelay[i]) / 12.0f);
-                float rEase = 1f - (1f - rT) * (1f - rT) * (1f - rT);
-                double a = pkAngle[i];
-                Vec3 pb = center.add(Math.cos(a) * pkDist[i], -pkH[i] * 0.45f * (1f - rEase) - 0.8f, Math.sin(a) * pkDist[i]);
-                if (pkBerg[i]) {
-                    VfxMeshBuilder.drawColossalIceberg3D(poseStack, pb.add(0, 2.2f * rEase, 0),
-                            pkW[i] * rEase, pkH[i] * rEase, pkAngle[i], pkSeed[i], false, 0.98f * fade);
-                } else {
-                    Vec3 lean = new Vec3(-Math.cos(a) * 0.24, 0, -Math.sin(a) * 0.24);
-                    VfxMeshBuilder.drawGlacierSpireCluster3D(poseStack, pb, lean,
-                            pkH[i] * rEase, pkW[i] * rEase, pkSeed[i], 0.96f * fade);
-                }
+            // 1. 7 КОЛОССАЛЬНЫХ ВЫСОКИХ ШЁЛКОВЫХ ЗАНАВЕСОВ СЕВЕРНОГО СИЯНИЯ (ModShaders.AURORA_SKY!)
+            VfxMeshBuilder.beginAdditive(ModShaders.AURORA_SKY);
+            // 4 широких внешних полотна вокруг 28-бл. горизонта (высотой 20–24 бл.!)
+            for (int k = 0; k < 4; k++) {
+                double startA = k * (Math.PI * 0.5) + timeSec * (0.04 + k * 0.01);
+                VfxMeshBuilder.drawAuroraCurtain3D(poseStack, center, startA, Math.PI * 0.95,
+                        radius * (0.78 + (k % 2) * 0.14) * ease, 10.5 + (k % 2) * 2.5,
+                        22.0f * env, k * 1.9f, timeSec, 1.0f, 1.0f, 1.0f, Math.min(1f, 0.88f * fade * finaleFlare));
             }
-
-            // 2. 6 парящих в небе (+26 бл.) кристальных мини-айсбергов, медленно кружащих над ледником!
-            Vec3 skyCenter = center.add(0, 26.0, 0);
-            for (int k = 0; k < 6; k++) {
-                double a = timeSec * 0.16 + k * (Math.PI / 3.0);
-                Vec3 fp = skyCenter.add(Math.cos(a) * (radius * 0.72) * ease, Math.sin(timeSec * 1.1 + k) * 0.9, Math.sin(a) * (radius * 0.72) * ease);
-                VfxMeshBuilder.drawColossalIceberg3D(poseStack, fp, 2.8f * env, 7.5f * env, (float) a, k * 1.9f, true, 0.92f * fade);
+            // 3 парящих внутренних занавеса прямо над головой в центре 28-бл. арены!
+            for (int k = 0; k < 3; k++) {
+                double startA = k * (Math.PI * 2.0 / 3.0) - timeSec * 0.055;
+                VfxMeshBuilder.drawAuroraCurtain3D(poseStack, center, startA, Math.PI * 1.15,
+                        radius * (0.36 + k * 0.08) * ease, 15.0 + k * 2.2,
+                        18.5f * env, 4.2f + k * 2.3f, timeSec, 0.88f, 1.0f, 0.98f, Math.min(1f, 0.82f * fade * finaleFlare));
             }
             VfxMeshBuilder.endAdditive();
 
-            // 3. Гигантская 28-бл. Снежинка-Корона в небе + 3 плавные ленты северного сияния + приземная изморозь!
+            // 2. Расходящаяся волна заморозки 0 -> 28 бл. (первые 30 тиков!) + гигантская хрустальная снежинка на земле!
             VfxMeshBuilder.beginAdditive(ModShaders.FROST_CRYSTAL);
-            VfxMeshBuilder.drawFrostSnowflake(poseStack, skyCenter, new Vec3(0, 1, 0),
-                    15.0f * env, timeSec * 0.18f, 0.80f, 0.98f, 1.00f, 0.76f * fade);
-            VfxMeshBuilder.drawFrostSnowflake(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
-                    radius * ease, -timeSec * 0.12f, 0.76f, 0.98f, 1.00f, 0.42f * fade);
-
-            for (int rIdx = 0; rIdx < 3; rIdx++) {
-                List<Vec3> aurora = new ArrayList<>(22);
-                double baseA = timeSec * (0.22 + rIdx * 0.07) + rIdx * (Math.PI * 2.0 / 3.0);
-                for (int i = 0; i <= 20; i++) {
-                    float f = i / 20.0f;
-                    double a = baseA + f * Math.PI * 1.2;
-                    double rad = radius * (0.86 + 0.10 * Math.sin(f * Math.PI * 3.0 + timeSec)) * ease;
-                    double yy = 16.0 + rIdx * 3.0 + Math.sin(f * Math.PI * 4.0 - timeSec * 1.4) * 2.4;
-                    aurora.add(center.add(Math.cos(a) * rad, yy, Math.sin(a) * rad));
-                }
-                VfxMeshBuilder.drawRibbon(poseStack, aurora, camPos, 1.55f * env,
-                        0.72f, 0.98f, 1.00f, 0.36f * fade);
+            if (cur <= 34f) {
+                float wp = Math.min(1f, cur / 30.0f);
+                float wf = cur > 26f ? Math.max(0f, 1f - (cur - 26f) / 8f) : 1.0f;
+                VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                        radius * wp, timeSec * 1.2f, 0.52f, 1.00f, 0.92f, 0.96f * wf);
             }
+            VfxMeshBuilder.drawFrostSnowflake(poseStack, center.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                    radius * ease, timeSec * 0.08f, 0.62f, 0.98f, 0.96f, 0.44f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                    radius * ease, -timeSec * 0.12f, 0.42f, 0.98f, 0.86f, 0.62f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 11B. НИСХОДЯЩИЙ ЛУЧ СЕВЕРНОГО СИЯНИЯ (изумрудно-аква-фиолетовый столб с небес!)
+    private static class AuroraSkyBeamEffect implements VfxEffect {
+        final Vec3 ground; final int kind, maxAge; final float radius; int age = 0;
+
+        AuroraSkyBeamEffect(Vec3 ground, int kind, int duration, float radius) {
+            this.ground = ground; this.kind = kind; this.maxAge = Math.max(12, duration); this.radius = radius;
+            for (int i = 0; i < 16; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.10 + RNG.nextDouble() * 0.22;
+                spawnEmber(ground.add(0, 0.3, 0), new Vec3(Math.cos(a) * sp, 0.18 + RNG.nextDouble() * 0.22, Math.sin(a) * sp),
+                        0.15f, 18, 0.46f, 1.00f, 0.88f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / maxAge;
+            float fade = (float) Math.sin(t * Math.PI);
+            float r = (kind % 3 == 0) ? 0.30f : ((kind % 3 == 1) ? 0.38f : 0.68f);
+            float g = (kind % 3 == 0) ? 1.00f : ((kind % 3 == 1) ? 0.94f : 0.56f);
+            float b = (kind % 3 == 0) ? 0.78f : 1.00f;
+
+            VfxMeshBuilder.beginAdditive(ModShaders.SUN_RAYS);
+            VfxMeshBuilder.drawSunbeamCone(poseStack, ground.add(0, 28.0, 0), ground, radius * 0.55f, radius * 1.1f,
+                    timeSec * 2.4f, r, g, b, 0.78f * fade);
+            VfxMeshBuilder.drawSunbeamCone(poseStack, ground.add(0, 28.0, 0), ground, radius * 0.22f, radius * 0.45f,
+                    -timeSec * 3.2f, 0.94f, 1.00f, 0.98f, 0.92f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }

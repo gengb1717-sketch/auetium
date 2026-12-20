@@ -72,7 +72,7 @@ void main() {
 
     // 5. Палитра ЧИСТОГО СВЕТЛОГО ПРОЗРАЧНОГО ЛЬДА (НОЛЬ грязно-синего пластика!)
     vec3 colClearGlass = vec3(0.80, 0.96, 1.00); // почти прозрачный ледяной хрусталь
-    vec3 colPaleAqua   = vec3(0.64, 0.90, 0.99); // нежный ледниковый оттенок
+    vec3 colPaleAqua   = vec3(0.74, 0.95, 1.00); // нежный ледниковый оттенок
     vec3 colFrostWhite = vec3(0.93, 0.99, 1.00); // морозный белый иней
     vec3 colPureGlint  = vec3(1.00, 1.00, 1.00); // ослепительный блик
 
@@ -92,7 +92,7 @@ void main() {
     // 6. НАСТОЯЩАЯ ПРОЗРАЧНОСТЬ:
     //    центр грани ~0.22 (сквозь айсберг видно небо и мобов!),
     //    края Френеля, трещины, блики и иней на острие ~0.72..0.92!
-    float baseAlpha = 0.18 + 0.10 * n2;
+    float baseAlpha = 0.15 + 0.08 * n2;
     float alpha = (baseAlpha + fresnel * 0.56 + crackLine * 0.44 + tipFrost * 0.42 + edgeRim * 0.20 + (spec1 + spec2) * 0.48) * vertexColor.a;
     alpha = clamp(alpha, 0.0, 0.92);
     if (alpha < 0.01) discard;

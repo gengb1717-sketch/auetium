@@ -3500,4 +3500,171 @@ public final class VfxMeshBuilder {
                     0.90f, 0.98f, 1.00f, a * (k == 0 ? 0.98f : 0.92f));
         }
     }
+
+    // =========================================================================
+    // AWAKENED ICE v0.39.0 — 3D VARIED ICE CHUNKS, FROZEN CLOCKFACE,
+    // CRYSTAL MIRAGE STATUE & TOWERING AURORA BOREALIS CURTAINS!
+    // =========================================================================
+
+    /**
+     * Рисует большую прозрачную льдину одной из 5 абсолютно разных природных форм (для «Вечных Льдин»):
+     * 0 = широкий гранёный ромб-кристалл, 1 = массивная глыба-призма, 2 = раздвоенный зубчатый обломок,
+     * 3 = острое плоское копьё-плита, 4 = сколотый асимметричный айсберг-клин!
+     */
+    public static void drawVariedIceChunk3D(PoseStack poseStack, Vec3 center, Vec3 forwardDir,
+                                            int shapeKind, float size, float rollRad, float a) {
+        if (size <= 0.05f || a <= 0.01f) return;
+        Vec3 dir = forwardDir.lengthSqr() < 1e-6 ? new Vec3(0, -1, 0) : forwardDir.normalize();
+        Vec3 ref = Math.abs(dir.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = dir.cross(ref).normalize();
+        Vec3 up = right.cross(dir).normalize();
+        Vec3 back = dir.scale(-1.0);
+
+        switch (Math.abs(shapeKind) % 5) {
+            case 0 -> {
+                // Широкий двойной ромб-кристалл (остриё вперёд + хвост назад)
+                drawClearIcePike3D(poseStack, center, dir, size * 1.45f, size * 0.56f, size * 0.34f, 6, rollRad, 0.94f, 0.99f, 1.00f, a);
+                drawClearIcePike3D(poseStack, center, back, size * 0.95f, size * 0.54f, size * 0.28f, 6, rollRad + 0.25f, 0.98f, 1.00f, 1.00f, a * 0.92f);
+            }
+            case 1 -> {
+                // Массивная угловатая шестигранная глыба-монолит льда
+                drawClearIcePike3D(poseStack, center.add(back.scale(size * 0.45)), dir, size * 1.35f, size * 0.72f, size * 0.66f, 6, rollRad, 0.88f, 0.97f, 1.00f, a);
+                drawClearIcePike3D(poseStack, center.add(back.scale(size * 0.45)), back, size * 0.52f, size * 0.68f, size * 0.40f, 6, rollRad, 0.96f, 1.00f, 1.00f, a * 0.90f);
+            }
+            case 2 -> {
+                // Раздвоенный зубчатый V-обломок ледника (2 расходящихся клыка)
+                Vec3 d1 = dir.add(right.scale(0.28)).normalize();
+                Vec3 d2 = dir.subtract(right.scale(0.28)).normalize();
+                drawClearIcePike3D(poseStack, center.add(back.scale(size * 0.3)), d1, size * 1.55f, size * 0.36f, size * 0.22f, 5, rollRad, 0.92f, 0.99f, 1.00f, a);
+                drawClearIcePike3D(poseStack, center.add(back.scale(size * 0.3)), d2, size * 1.35f, size * 0.32f, size * 0.20f, 5, rollRad + 1.1f, 0.96f, 1.00f, 1.00f, a * 0.94f);
+                drawClearIcePike3D(poseStack, center.add(back.scale(size * 0.3)), back, size * 0.60f, size * 0.48f, size * 0.26f, 5, rollRad, 0.95f, 1.00f, 1.00f, a * 0.88f);
+            }
+            case 3 -> {
+                // Длинное острое лезвие-плита с боковым выступом
+                drawClearIcePike3D(poseStack, center.add(back.scale(size * 0.65)), dir, size * 2.15f, size * 0.42f, size * 0.24f, 5, rollRad, 0.96f, 1.00f, 1.00f, a);
+                drawClearIcePike3D(poseStack, center.add(up.scale(size * 0.18)), dir.add(up.scale(0.22)).normalize(), size * 1.05f, size * 0.28f, size * 0.15f, 5, rollRad + 0.7f, 0.90f, 0.98f, 1.00f, a * 0.88f);
+            }
+            default -> {
+                // Сколотая глыба-кластер с 3 разнонаправленными кристаллами
+                drawClearIcePike3D(poseStack, center.add(back.scale(size * 0.2)), dir, size * 1.40f, size * 0.62f, size * 0.42f, 5, rollRad, 0.90f, 0.98f, 1.00f, a);
+                drawClearIcePike3D(poseStack, center.add(right.scale(size * 0.34)), dir.add(right.scale(0.32)).normalize(), size * 0.92f, size * 0.30f, size * 0.16f, 5, rollRad + 1.4f, 0.96f, 1.00f, 1.00f, a * 0.90f);
+                drawClearIcePike3D(poseStack, center.subtract(up.scale(size * 0.30)), dir.subtract(up.scale(0.28)).normalize(), size * 0.85f, size * 0.28f, size * 0.15f, 5, rollRad - 0.9f, 0.94f, 0.99f, 1.00f, a * 0.88f);
+            }
+        }
+    }
+
+    /**
+     * Скульптурный гигантский 3D «Ледяной Циферблат Часов» (для «Застывшего Мгновения»):
+     * 12 гранёных кристальных часовых делений + вращающиеся острая минутная и широкая часовая стрелки!
+     */
+    public static void drawIceClockface3D(PoseStack poseStack, Vec3 center, float radius,
+                                          float hourAngleRad, float minuteAngleRad, float a) {
+        if (radius <= 0.1f || a <= 0.01f) return;
+
+        // 12 острых хрустальных делений по окружности (главные 12/3/6/9 крупнее и выше!)
+        for (int i = 0; i < 12; i++) {
+            double ang = i * (Math.PI / 6.0);
+            boolean major = (i % 3 == 0);
+            Vec3 inDir = new Vec3(-Math.cos(ang), 0, -Math.sin(ang));
+            Vec3 outerPt = center.add(Math.cos(ang) * radius, 0.08, Math.sin(ang) * radius);
+            float len = radius * (major ? 0.18f : 0.10f);
+            float thick = radius * (major ? 0.032f : 0.018f);
+            drawClearIcePike3D(poseStack, outerPt, inDir, len, thick, thick * 0.7f, 5, (float) ang,
+                    major ? 0.98f : 0.86f, 1.00f, 1.00f, a * (major ? 0.96f : 0.82f));
+            if (major) {
+                // Небольшой стоячий ледяной обелиск на главных отметках циферблата
+                drawClearIcePike3D(poseStack, outerPt, new Vec3(0, 1, 0), radius * 0.22f,
+                        radius * 0.042f, radius * 0.025f, 5, (float) ang, 0.96f, 1.00f, 1.00f, a * 0.88f);
+            }
+        }
+
+        // Часовая стрелка (короче и шире)
+        Vec3 hDir = new Vec3(Math.sin(hourAngleRad), 0, -Math.cos(hourAngleRad));
+        drawClearIcePike3D(poseStack, center.add(0, 0.22, 0).subtract(hDir.scale(radius * 0.14)),
+                hDir, radius * 0.68f, radius * 0.048f, radius * 0.032f, 5, hourAngleRad,
+                0.88f, 0.98f, 1.00f, a * 0.96f);
+
+        // Минутная стрелка (длинная, тонкая, бритвенно-острая!)
+        Vec3 mDir = new Vec3(Math.sin(minuteAngleRad), 0, -Math.cos(minuteAngleRad));
+        drawClearIcePike3D(poseStack, center.add(0, 0.30, 0).subtract(mDir.scale(radius * 0.18)),
+                mDir, radius * 0.96f, radius * 0.032f, radius * 0.020f, 5, minuteAngleRad,
+                0.98f, 1.00f, 1.00f, a);
+
+        // Центральный кристальный шпиль-ось часов
+        drawClearIcePike3D(poseStack, center.add(0, -0.05, 0), new Vec3(0, 1, 0),
+                radius * 0.16f, radius * 0.055f, radius * 0.035f, 6, minuteAngleRad, 1.00f, 1.00f, 1.00f, a);
+    }
+
+    /**
+     * Скульптурная прозрачная 3D «Хрустальная Статуя-Мираж» (для «Шага Сквозь Иней»):
+     * изящный силуэт мага из прозрачного хрусталя, окружённый парящими крыльями-осколками!
+     */
+    public static void drawFrostMirageStatue3D(PoseStack poseStack, Vec3 base, float yawRad,
+                                               float pulse, float timeSec, float a) {
+        if (a <= 0.01f) return;
+        float sc = 1.0f + pulse * 0.12f;
+        Vec3 right = new Vec3(Math.cos(yawRad), 0, Math.sin(yawRad));
+        Vec3 back = new Vec3(Math.sin(yawRad), 0, -Math.cos(yawRad));
+
+        // Центральное тело-кристалл (постамент + торс + голова-ромб)
+        drawClearIcePike3D(poseStack, base, new Vec3(0, 1, 0), 2.15f * sc, 0.42f * sc, 0.32f * sc, 6, yawRad, 0.94f, 0.99f, 1.00f, a);
+        drawClearIcePike3D(poseStack, base.add(0, 1.75 * sc, 0), new Vec3(0, 1, 0), 0.72f * sc, 0.24f * sc, 0.16f * sc, 6, -yawRad + timeSec, 1.00f, 1.00f, 1.00f, a);
+
+        // 4 парящих крыла-лезвия за спиной статуи, раскрывающихся перед взрывом!
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            for (int tier = 0; tier < 2; tier++) {
+                Vec3 wBase = base.add(back.scale(0.35)).add(right.scale(sgn * (0.38 + pulse * 0.35))).add(0, 1.05 + tier * 0.42, 0);
+                Vec3 wDir = right.scale(sgn * (0.78 + pulse * 0.35)).add(0, 0.55 - tier * 0.25, 0).add(back.scale(0.30)).normalize();
+                drawClearIcePike3D(poseStack, wBase, wDir, (1.45f - tier * 0.35f) * sc, 0.16f, 0.10f, 5, yawRad + sgn, 0.96f, 1.00f, 1.00f, a * 0.92f);
+            }
+        }
+    }
+
+    /**
+     * Высокий волнообразный шёлковый 3D-занавес «Северного Сияния» (для шейдера ModShaders.AURORA_SKY!).
+     * Рисует плавно изгибающуюся дугу вертикальных полотен в небе (высотой 14–24 блока!).
+     */
+    public static void drawAuroraCurtain3D(PoseStack poseStack, Vec3 anchorCenter,
+                                           double arcStartAngle, double arcSpan, double baseRadius,
+                                           double bottomY, float curtainHeight, float wavePhase,
+                                           float timeSec, float r, float g, float b, float a) {
+        if (curtainHeight <= 0.1f || a <= 0.01f) return;
+
+        int segs = 36;
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        Vec3 prevBot = null;
+        Vec3 prevTop = null;
+        float prevU = 0f;
+
+        for (int i = 0; i <= segs; i++) {
+            float u = (float) i / segs;
+            double ang = arcStartAngle + u * arcSpan;
+            // Живые плавные шёлковые складки занавеса северного сияния!
+            double foldR = Math.sin(u * Math.PI * 5.0 + wavePhase + timeSec * 0.55) * 3.2
+                         + Math.cos(u * Math.PI * 9.0 - wavePhase * 1.4 - timeSec * 0.38) * 1.4;
+            double foldY = Math.sin(u * Math.PI * 4.0 - wavePhase + timeSec * 0.42) * 2.1;
+            double tiltOut = 2.6 + Math.sin(u * Math.PI * 6.0 + timeSec * 0.48) * 1.2;
+
+            double rBot = baseRadius + foldR;
+            double rTop = baseRadius + foldR + tiltOut;
+            double yBot = anchorCenter.y + bottomY + foldY;
+            double yTop = yBot + curtainHeight * (0.72 + 0.28 * Math.sin(u * Math.PI));
+
+            Vec3 curBot = new Vec3(anchorCenter.x + Math.cos(ang) * rBot, yBot, anchorCenter.z + Math.sin(ang) * rBot);
+            Vec3 curTop = new Vec3(anchorCenter.x + Math.cos(ang) * rTop, yTop, anchorCenter.z + Math.sin(ang) * rTop);
+
+            if (prevBot != null) {
+                bb.addVertex(mat, (float) prevBot.x, (float) prevBot.y, (float) prevBot.z).setUv(prevU, 0f).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) curBot.x,  (float) curBot.y,  (float) curBot.z).setUv(u, 0f).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) curTop.x,  (float) curTop.y,  (float) curTop.z).setUv(u, 1f).setColor(r, g, b, a);
+                bb.addVertex(mat, (float) prevTop.x, (float) prevTop.y, (float) prevTop.z).setUv(prevU, 1f).setColor(r, g, b, a);
+            }
+            prevBot = curBot;
+            prevTop = curTop;
+            prevU = u;
+        }
+        flush(bb);
+    }
 }

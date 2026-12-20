@@ -309,6 +309,9 @@ public record VfxPayload(
     public static final int TYPE_FROST_GUILLOTINE = 248;
     public static final int TYPE_ETERNAL_FROST_GARDEN = 249;
     public static final int TYPE_AGE_OF_WINTER_ULT = 250;
+    public static final int TYPE_ICE_CHUNKS_UPDATE = 251;
+    public static final int TYPE_FROST_FOOT_LOCK = 252;
+    public static final int TYPE_AURORA_SKY_BEAM = 253;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
