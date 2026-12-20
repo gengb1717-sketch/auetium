@@ -65,7 +65,7 @@ public enum MagicSchool {
 
     ICE_AWAKENED("ice_awakened", "Вечная Мерзлота [Пробужд.]", RarityTier.AWAKENED, 0, false, false,
             "Пробудите Школу Льда на Пробуждающем Алтаре с Сердцем Вечной Зимы",
-            0x7CF4FF, 0.48f, 0.96f, 1.00f);
+            0xC2FAFF, 0.76f, 0.98f, 1.00f);
 
     public enum RarityTier {
         COMMON("Обычная", 0xD8D8E6),

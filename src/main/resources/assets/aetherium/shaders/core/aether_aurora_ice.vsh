@@ -9,9 +9,14 @@ uniform mat4 ProjMat;
 
 out vec2 texCoord0;
 out vec4 vertexColor;
+out vec3 vViewPos;
+out vec3 vLocalPos;
 
 void main() {
-    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    vec4 mvPos = ModelViewMat * vec4(Position, 1.0);
+    gl_Position = ProjMat * mvPos;
     texCoord0 = UV0;
     vertexColor = Color;
+    vViewPos = mvPos.xyz;
+    vLocalPos = Position;
 }
