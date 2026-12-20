@@ -3769,7 +3769,7 @@ public final class VfxMeshBuilder {
         for (int i = 0; i < 4; i++) {
             double ang = i * (Math.PI * 0.5) + Math.PI * 0.25 + timeSec * 0.12f;
             Vec3 colBot = base.add(Math.cos(ang) * radius * 1.02, capH * 0.6, Math.sin(ang) * radius * 1.02);
-            drawClearIcePike3D(poseStack, colBot, new Vec3(0, 1, 0), height - capH * 0.9,
+            drawClearIcePike3D(poseStack, colBot, new Vec3(0, 1, 0), height - capH * 0.9f,
                     0.12f, 0.10f, 5, (float) ang, 0.94f, 0.99f, 1.00f, a * 0.96f);
             drawClearIcePike3D(poseStack, colBot.add(0, height - capH * 1.1, 0), new Vec3(0, 1, 0),
                     0.72f, 0.16f, 0.08f, 5, (float) ang, 0.98f, 1.00f, 1.00f, a);
@@ -3809,6 +3809,94 @@ public final class VfxMeshBuilder {
                 bb.addVertex(mat, (float) (base.x + c1 * r1), (float) (base.y + y1), (float) (base.z + s1 * r1)).setUv(1f, 0.6f).setColor(cr, cg, 1f, ga);
                 bb.addVertex(mat, (float) (base.x + c1 * r2), (float) (base.y + y2), (float) (base.z + s1 * r2)).setUv(1f, 1f).setColor(1f, 1f, 1f, ga);
                 bb.addVertex(mat, (float) (base.x + c0 * r2), (float) (base.y + y2), (float) (base.z + s0 * r2)).setUv(0f, 1f).setColor(1f, 1f, 1f, ga);
+            }
+        }
+        flush(bb);
+    }
+
+    /**
+     * Исполинская изогнутая S-образная 3D-воронка «Снежного Смерча» (v0.41.0):
+     * - Плавное живое покачивание оси (НЕ жёсткий прямой конус!)
+     * - Реалистичное расширение к небу (узкое турбулентное основание -> широчайший раструб-колокол наверху)
+     * - Спиральное закручивание UV + мягкое затухание альфы у самой земли и у облачной шапки наверху!
+     */
+    public static void drawCurvedTornadoFunnel3D(PoseStack poseStack, Vec3 baseCenter,
+                                                 float height, float baseRadius, float topRadius,
+                                                 float swayAmp, float timeSec, float twistTurns, float spinSpeed,
+                                                 int stacks, int slices,
+                                                 float r, float g, float b, float a) {
+        if (height <= 0.1f || a <= 0.01f) return;
+        int st = Math.max(8, stacks);
+        int sl = Math.max(10, slices);
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < st; i++) {
+            float t0 = (float) i / (float) st;
+            float t1 = (float) (i + 1) / (float) st;
+
+            float y0 = t0 * height;
+            float y1 = t1 * height;
+
+            // Реалистичный профиль смерча: плавное расширение к широкой воронке вверху
+            float flare0 = (float) Math.pow(t0, 1.55) + 0.06f * (float) Math.sin(t0 * Math.PI * 3.0 - timeSec * 2.2);
+            float flare1 = (float) Math.pow(t1, 1.55) + 0.06f * (float) Math.sin(t1 * Math.PI * 3.0 - timeSec * 2.2);
+            float rad0 = Math.max(0.25f, baseRadius + (topRadius - baseRadius) * flare0);
+            float rad1 = Math.max(0.25f, baseRadius + (topRadius - baseRadius) * flare1);
+
+            // S-образное плавное покачивание оси воронки (у земли жёстко закреплена, выше мягко изгибается!)
+            float sw0 = swayAmp * t0 * (1.0f - 0.15f * t0);
+            float sw1 = swayAmp * t1 * (1.0f - 0.15f * t1);
+            double cx0 = baseCenter.x + Math.sin(t0 * 3.2 - timeSec * 0.85) * sw0;
+            double cz0 = baseCenter.z + Math.cos(t0 * 2.7 - timeSec * 0.65) * sw0;
+            double cx1 = baseCenter.x + Math.sin(t1 * 3.2 - timeSec * 0.85) * sw1;
+            double cz1 = baseCenter.z + Math.cos(t1 * 2.7 - timeSec * 0.65) * sw1;
+
+            // Плавное затухание у самой земли и у верхнего края
+            float fade0 = Math.min(1.0f, t0 / 0.10f) * Math.min(1.0f, (1.0f - t0) / 0.14f);
+            float fade1 = Math.min(1.0f, t1 / 0.10f) * Math.min(1.0f, (1.0f - t1) / 0.14f);
+            float a0 = a * (0.20f + 0.80f * fade0);
+            float a1 = a * (0.20f + 0.80f * fade1);
+
+            // Лёгкий градиент яркости: у земли чуть светлее снежная пыль, в середине глубже, вверху мягкий иней
+            float shade0 = 0.88f + 0.12f * (float) Math.cos(t0 * Math.PI * 1.6);
+            float shade1 = 0.88f + 0.12f * (float) Math.cos(t1 * Math.PI * 1.6);
+
+            float twist0 = t0 * twistTurns - timeSec * spinSpeed;
+            float twist1 = t1 * twistTurns - timeSec * spinSpeed;
+
+            for (int j = 0; j < sl; j++) {
+                float u0 = (float) j / (float) sl;
+                float u1 = (float) (j + 1) / (float) sl;
+                double ang0 = u0 * Math.PI * 2.0;
+                double ang1 = u1 * Math.PI * 2.0;
+
+                float cos0 = (float) Math.cos(ang0), sin0 = (float) Math.sin(ang0);
+                float cos1 = (float) Math.cos(ang1), sin1 = (float) Math.sin(ang1);
+
+                // Лёгкая турбулентная волна по окружности
+                float wob00 = 1.0f + 0.055f * (float) Math.sin(ang0 * 3.0 + t0 * 8.0 - timeSec * 4.2);
+                float wob01 = 1.0f + 0.055f * (float) Math.sin(ang1 * 3.0 + t0 * 8.0 - timeSec * 4.2);
+                float wob10 = 1.0f + 0.055f * (float) Math.sin(ang0 * 3.0 + t1 * 8.0 - timeSec * 4.2);
+                float wob11 = 1.0f + 0.055f * (float) Math.sin(ang1 * 3.0 + t1 * 8.0 - timeSec * 4.2);
+
+                float x00 = (float) cx0 + cos0 * rad0 * wob00;
+                float z00 = (float) cz0 + sin0 * rad0 * wob00;
+                float x01 = (float) cx0 + cos1 * rad0 * wob01;
+                float z01 = (float) cz0 + sin1 * rad0 * wob01;
+                float x11 = (float) cx1 + cos1 * rad1 * wob11;
+                float z11 = (float) cz1 + sin1 * rad1 * wob11;
+                float x10 = (float) cx1 + cos0 * rad1 * wob10;
+                float z10 = (float) cz1 + sin0 * rad1 * wob10;
+
+                float by0 = (float) baseCenter.y + y0;
+                float by1 = (float) baseCenter.y + y1;
+
+                bb.addVertex(mat, x00, by0, z00).setUv(u0 * 3.0f + twist0, t0 * 3.0f).setColor(r * shade0, g * shade0, b, a0);
+                bb.addVertex(mat, x01, by0, z01).setUv(u1 * 3.0f + twist0, t0 * 3.0f).setColor(r * shade0, g * shade0, b, a0);
+                bb.addVertex(mat, x11, by1, z11).setUv(u1 * 3.0f + twist1, t1 * 3.0f).setColor(r * shade1, g * shade1, b, a1);
+                bb.addVertex(mat, x10, by1, z10).setUv(u0 * 3.0f + twist1, t1 * 3.0f).setColor(r * shade1, g * shade1, b, a1);
             }
         }
         flush(bb);

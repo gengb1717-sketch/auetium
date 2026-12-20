@@ -1779,58 +1779,24 @@ public class SpellManager {
                                 flat.x, 130, flat.z, 26.0f));
             }
             case AWAKENED_GLACIER_WAVE -> {
-                // 4. «Шаг Сквозь Иней» (v0.39.0): блинк 15 бл. вперёд + хрустальная статуя-мираж, отвлекающая и взрывающаяся через 1.8с!
-                Vec3 startPos = player.position();
-                float startYaw = (float) Math.toRadians(player.getYRot());
-                Vec3 eye = player.getEyePosition();
-                Vec3 desiredEnd = eye.add(look.normalize().scale(15.0));
-                BlockHitResult bHit = level.clip(new ClipContext(eye, desiredEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-                Vec3 dest = (bHit.getType() == HitResult.Type.MISS)
-                        ? desiredEnd.add(0, -1.2, 0)
-                        : bHit.getLocation().subtract(look.normalize().scale(1.1)).add(0, -0.8, 0);
-                // Проверяем безопасность по высоте, если точка в воздухе — не прибиваем к земле, даём свободный полёт
-                BlockPos dp = BlockPos.containing(dest);
-                if (!level.getBlockState(dp).isAir() || !level.getBlockState(dp.above()).isAir()) {
-                    dest = snapToSurface(level, dest);
-                }
+                // 4. «Снежный Смерч» (v0.41.0): исполинский 28-м снежный торнадо (14с), очень медленно ползущий за взглядом игрока!
+                int vfxId = nextIceVfxId++;
+                Vec3 flat = flatDirection(look);
+                Vec3 startPos = snapToSurface(level, player.position().add(flat.scale(6.5)));
+                FreezeManager.grantFallProtection(player, 320);
 
-                // Урон по линии блинка
-                float mult = WizardProgressionManager.getEffectiveDamageMultiplier(player);
-                Vec3 seg = dest.subtract(startPos);
-                double lenSq = Math.max(1e-4, seg.lengthSqr());
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(startPos, dest).inflate(1.85),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(player.getUUID()))) {
-                    Vec3 ep = e.position().add(0, e.getBbHeight() * 0.5, 0);
-                    double t = Math.max(0.0, Math.min(1.0, ep.subtract(startPos).dot(seg) / lenSq));
-                    if (ep.distanceTo(startPos.add(seg.scale(t))) <= 1.95) {
-                        boolean wasAlive = e.isAlive();
-                        e.hurt(level.damageSources().freeze(), 8.5f * mult);
-                        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 46, 2, false, false));
-                        WizardProgressionManager.grantCombatXp(player, "awakened_glacier_wave", e, wasAlive && !e.isAlive(), 1);
-                    }
-                }
+                level.playSound(null, startPos.x, startPos.y + 4.0, startPos.z, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.85f, 0.55f);
+                level.playSound(null, startPos.x, startPos.y + 4.0, startPos.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.95f, 0.42f);
+                level.playSound(null, startPos.x, startPos.y + 4.0, startPos.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.55f, 0.72f);
 
-                FreezeManager.grantFallProtection(player, 80);
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 42, 1, false, false));
-                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 42, 0, false, false));
-                player.teleportTo(dest.x, dest.y + 0.05, dest.z);
-                player.fallDistance = 0.0f;
-                player.hurtMarked = true;
-
-                level.playSound(null, startPos.x, startPos.y + 1.0, startPos.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.05f, 1.55f);
-                level.playSound(null, dest.x, dest.y + 1.0, dest.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.35f, 1.65f);
-
-                // Отвлекаем ближайших мобов от игрока, пока горит статуя-мираж
-                for (Mob mob : level.getEntitiesOfClass(Mob.class, new AABB(startPos, startPos).inflate(12.0))) {
-                    if (mob.getTarget() != null && mob.getTarget().getUUID().equals(player.getUUID())) {
-                        mob.setTarget(null);
-                    }
-                }
-
-                scheduleTask(new FrostMirageBlinkTask(level, player.getUUID(), snapToSurface(level, startPos)));
-                PacketDistributor.sendToPlayersNear(level, null, startPos.x, startPos.y + 1.0, startPos.z, 170.0,
+                PacketDistributor.sendToPlayersNear(level, null, startPos.x, startPos.y + 8.0, startPos.z, 260.0,
                         new VfxPayload(VfxPayload.TYPE_GLACIER_WAVE_DASH, startPos.x, startPos.y, startPos.z,
-                                dest.x, dest.y, dest.z, startYaw));
+                                vfxId, 280, 0, 28.0f));
+                scheduleTask(new BlizzardTornadoTask(level, player.getUUID(), vfxId, startPos));
+
+                player.displayClientMessage(
+                        Component.literal("❄ СНЕЖНЫЙ СМЕРЧ (14с)! Наведите взгляд — исполинский торнадо медленно поплывёт туда!")
+                                .withStyle(ChatFormatting.AQUA), true);
             }
             case AWAKENED_ICEBERG_DROP -> {
                 // 5. «Ледяной Дракон» (v0.40.0): призывает огромного живого ездового 3D-дракона на 45с!
@@ -9102,48 +9068,147 @@ public class SpellManager {
         }
     }
 
-    // 4. ШАГ СКВОЗЬ ИНЕЙ — статуя-мираж стоит 1.8с (36 тиков) и взрывается веером копий (16.5 урона, 6.5 бл., заморозка)!
-    private static class FrostMirageBlinkTask implements ActiveSpellInstance {
+    // 4. СНЕЖНЫЙ СМЕРЧ (v0.41.0: исполинский 28-м торнадо, 14с, очень медленно движется за взглядом игрока!)
+    private static class BlizzardTornadoTask implements ActiveSpellInstance {
         private final ServerLevel level;
         private final UUID casterId;
-        private final Vec3 statuePos;
+        private final int vfxId;
+        private Vec3 pos;
+        private final Map<UUID, Integer> chillStacks = new HashMap<>();
         private int age = 0;
+        private static final int DURATION = 280; // 14 секунд
+        private static final double PULL_RADIUS = 11.5;
 
-        FrostMirageBlinkTask(ServerLevel level, UUID casterId, Vec3 statuePos) {
-            this.level = level; this.casterId = casterId; this.statuePos = statuePos;
+        BlizzardTornadoTask(ServerLevel level, UUID casterId, int vfxId, Vec3 startPos) {
+            this.level = level;
+            this.casterId = casterId;
+            this.vfxId = vfxId;
+            this.pos = startPos;
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age == 24) {
-                level.playSound(null, statuePos.x, statuePos.y + 1.2, statuePos.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.15f, 1.35f);
-            }
-            if (age >= 36) {
-                ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
-                float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
-                level.playSound(null, statuePos.x, statuePos.y + 1.2, statuePos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.75f, 0.65f);
-                level.playSound(null, statuePos.x, statuePos.y + 1.2, statuePos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.15f, 1.20f);
-                PacketDistributor.sendToPlayersNear(level, null, statuePos.x, statuePos.y + 1.0, statuePos.z, 170.0,
-                        new VfxPayload(VfxPayload.TYPE_ICE_TREE_SHATTER, statuePos.x, statuePos.y + 1.0, statuePos.z, 1, 1, 0, 2.8f));
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(casterId);
+            float mult = caster != null ? WizardProgressionManager.getEffectiveDamageMultiplier(caster) : 1.0f;
 
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(statuePos, statuePos).inflate(6.5, 5.0, 6.5),
-                        ent -> ent.isAlive() && !ent.getUUID().equals(casterId) && ent.position().distanceTo(statuePos) <= 6.7)) {
-                    boolean wasAlive = e.isAlive();
-                    e.hurt(level.damageSources().freeze(), 16.5f * mult);
-                    if (e.isAlive()) {
-                        FreezeManager.freezeEntity(level, e, 52);
-                        Vec3 out = e.position().subtract(statuePos);
-                        Vec3 h = new Vec3(out.x, 0, out.z);
-                        h = h.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : h.normalize();
-                        e.setDeltaMovement(h.x * 0.65, 0.45, h.z * 0.65);
+            // 1. Очень медленное и величественное движение строго за взглядом владельца (до 38 бл.)!
+            if (caster != null && caster.isAlive() && !caster.isRemoved() && caster.serverLevel() == level && age < DURATION - 12) {
+                Vec3 desired = snapToSurface(level, raycastGround(level, caster, 38.0));
+                double dx = desired.x - pos.x;
+                double dz = desired.z - pos.z;
+                double horizDist = Math.hypot(dx, dz);
+                if (horizDist > 0.35) {
+                    // Ооочень медленный и плавный ход: максимум 0.145 бл./тик (~2.9 бл./сек)!
+                    double step = Math.min(horizDist, Math.min(0.145, horizDist * 0.04));
+                    double nx = pos.x + (dx / horizDist) * step;
+                    double nz = pos.z + (dz / horizDist) * step;
+                    Vec3 surf = snapToSurface(level, new Vec3(nx, pos.y, nz));
+                    double ny = Math.abs(surf.y - pos.y) <= 5.0 ? (pos.y + (surf.y - pos.y) * 0.16) : pos.y;
+                    pos = new Vec3(nx, ny, nz);
+                }
+                if (caster.position().distanceTo(pos) <= 16.0) {
+                    caster.fallDistance = 0.0f;
+                }
+            }
+
+            // Каждые 2 тика шлём плавное обновление позиции в ОДИН непрерывный клиентский эффект (0 рывков!)
+            if (age % 2 == 0) {
+                PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y + 8.0, pos.z, 260.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_CHUNKS_UPDATE,
+                                pos.x, pos.y, pos.z, vfxId, 0, 0, 0.0f));
+            }
+
+            // Гулкий звук вьюги и бушующего ветра
+            if (age % 18 == 1 && age < DURATION - 12) {
+                level.playSound(null, pos.x, pos.y + 4.0, pos.z,
+                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.35f, 0.40f + level.random.nextFloat() * 0.10f);
+            }
+
+            // 2. Затягивание и спиральное кружение врагов внутри 11.5 бл. (не трогаем владельца и его дракона!)
+            if (age >= 6 && age < DURATION - 12) {
+                boolean doDamage = (age % 10 == 6);
+                AABB box = new AABB(pos.x - PULL_RADIUS, pos.y - 2.0, pos.z - PULL_RADIUS,
+                        pos.x + PULL_RADIUS, pos.y + 24.0, pos.z + PULL_RADIUS);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+                    if (e.getUUID().equals(casterId) || e instanceof FrostDragonEntity) continue;
+                    double ex = e.getX() - pos.x;
+                    double ez = e.getZ() - pos.z;
+                    double dist = Math.hypot(ex, ez);
+                    if (dist > PULL_RADIUS) continue;
+
+                    double relY = e.getY() - pos.y;
+                    double norm = 1.0 - (dist / PULL_RADIUS);
+
+                    // Мягкое затягивание к центру + медленное кружение по спирали + плавный подъём
+                    double invD = dist > 0.25 ? (1.0 / dist) : 0.0;
+                    double radX = ex * invD;
+                    double radZ = ez * invD;
+                    double tanX = -radZ;
+                    double tanZ = radX;
+
+                    double pullStr = dist > 2.2 ? (0.14 + 0.18 * norm) : -0.02;
+                    double swirlStr = 0.28 + 0.24 * norm;
+                    double desiredH = 1.6 + norm * 5.2 + Math.sin(age * 0.12 + e.getId()) * 1.1;
+                    double liftY = Math.max(-0.12, Math.min(0.32, (desiredH - relY) * 0.08));
+
+                    if (!(e instanceof IceHourglassEntity)) {
+                        e.setDeltaMovement(
+                                e.getDeltaMovement().x * 0.62 - radX * pullStr + tanX * swirlStr,
+                                liftY,
+                                e.getDeltaMovement().z * 0.62 - radZ * pullStr + tanZ * swirlStr
+                        );
+                        e.fallDistance = 0.0f;
                         e.hurtMarked = true;
                     }
-                    if (caster != null) WizardProgressionManager.grantCombatXp(caster, "awakened_glacier_wave", e, wasAlive && !e.isAlive(), 2);
+
+                    if (doDamage) {
+                        boolean wasAlive = e.isAlive();
+                        e.hurt(level.damageSources().freeze(), 4.8f * mult);
+                        if (e.isAlive() && !(e instanceof IceHourglassEntity)) {
+                            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 36, 2, false, false));
+                            int st = chillStacks.merge(e.getUUID(), 1, Integer::sum);
+                            if (st >= 3) {
+                                chillStacks.put(e.getUUID(), 0);
+                                FreezeManager.freezeEntity(level, e, 48);
+                            }
+                        }
+                        if (caster != null) {
+                            WizardProgressionManager.grantCombatXp(caster, "awakened_glacier_wave", e, wasAlive && !e.isAlive(), 1);
+                        }
+                    }
                 }
-                return false;
             }
-            return true;
+
+            // 3. Финал (тик 268): коллапс исполинского смерча — ледяной взрыв по 11.5 бл.!
+            if (age == DURATION - 12) {
+                level.playSound(null, pos.x, pos.y + 4.0, pos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.2f, 0.48f);
+                level.playSound(null, pos.x, pos.y + 4.0, pos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.85f, 0.58f);
+                PacketDistributor.sendToPlayersNear(level, null, pos.x, pos.y + 2.0, pos.z, 260.0,
+                        new VfxPayload(VfxPayload.TYPE_ICE_TREE_SHATTER, pos.x, pos.y + 1.5, pos.z, 1, 1, 0, 5.2f));
+
+                AABB box = new AABB(pos.x - PULL_RADIUS, pos.y - 2.0, pos.z - PULL_RADIUS,
+                        pos.x + PULL_RADIUS, pos.y + 24.0, pos.z + PULL_RADIUS);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+                    if (e.getUUID().equals(casterId) || e instanceof FrostDragonEntity) continue;
+                    if (Math.hypot(e.getX() - pos.x, e.getZ() - pos.z) > PULL_RADIUS + 0.5) continue;
+                    boolean frozen = FreezeManager.isFrozen(e);
+                    if (frozen) FreezeManager.unfreezeEntity(e, false);
+                    boolean wasAlive = e.isAlive();
+                    e.hurt(level.damageSources().freeze(), (frozen ? 28.0f : 18.0f) * mult);
+                    if (!(e instanceof IceHourglassEntity)) {
+                        Vec3 out = new Vec3(e.getX() - pos.x, 0, e.getZ() - pos.z);
+                        out = out.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : out.normalize();
+                        e.setDeltaMovement(out.x * 0.85, 0.55, out.z * 0.85);
+                        e.hurtMarked = true;
+                    }
+                    if (caster != null) {
+                        WizardProgressionManager.grantCombatXp(caster, "awakened_glacier_wave", e, wasAlive && !e.isAlive(), 4);
+                    }
+                }
+            }
+
+            return age < DURATION;
         }
     }
 
