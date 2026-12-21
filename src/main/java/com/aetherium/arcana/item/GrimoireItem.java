@@ -125,6 +125,18 @@ public class GrimoireItem extends Item {
                     return InteractionResultHolder.sidedSuccess(stack, false);
                 }
             }
+            // Если активна «Печать Огненной Лисы» -> повторный ПКМ мгновенно меняет связанных врагов местами и взрывает печать (0 MP)!
+            if (data.getSelectedSpell() == Spell.AWAKENED_FOX_DASH) {
+                if (SpellManager.tryTriggerKitsuneSwap(sl, sp)) {
+                    return InteractionResultHolder.sidedSuccess(stack, false);
+                }
+            }
+            // Если открыты первые «Врата Пекла» -> второй ПКМ бесплатно ставит Врата II (0 MP, без КД)!
+            if (data.getSelectedSpell() == Spell.AWAKENED_SOLAR_FLARES) {
+                if (SpellManager.tryPlaceSecondInfernoGate(sl, sp)) {
+                    return InteractionResultHolder.sidedSuccess(stack, false);
+                }
+            }
         }
 
         Spell spell = data.getSelectedSpell();

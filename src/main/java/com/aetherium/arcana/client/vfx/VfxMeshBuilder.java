@@ -4276,7 +4276,7 @@ public final class VfxMeshBuilder {
         Vec3 fwd = forwardDir.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : forwardDir.normalize();
         Vec3 upRef = upDir.lengthSqr() < 1e-6 ? new Vec3(0.0, 1.0, 0.0) : upDir.normalize();
         Vec3 right = fwd.cross(upRef);
-        if (right.lengthSqr() < 1e-4) {
+        if (right.lengthSqr() < 1e-5) {
             Vec3 ref = Math.abs(fwd.y) > 0.94 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
             right = fwd.cross(ref).normalize();
         } else {
@@ -4392,55 +4392,115 @@ public final class VfxMeshBuilder {
     }
 
     /**
-     * Пышный объёмный 3D-дух «Огненной Лисы» (Кицунэ):
-     * гранёная 3D-голова-клин, 2 высоких острых уха, стройное 8-гранное туловище и 5 пушистых 3D-хвостов!
+     * Стильный резной 3D «Огненный Фонарь-Талисман Кицунэ» (вместо неловких фигурок лис!):
+     * гранёный ромб-кристалл с 4 вертикальными лентами-офуда и перекрещённым ореолом!
      */
-    public static void drawSculptedFoxSpirit3D(PoseStack poseStack, Vec3 center, Vec3 forwardDir,
-                                               float scale, float timeSec, float phase, float a) {
+    public static void drawKitsuneTalisman3D(PoseStack poseStack, Vec3 center, float scale,
+                                              float spinRad, float bobPhase,
+                                              float r, float g, float b, float a) {
         if (scale <= 0.05f || a <= 0.01f) return;
-        Vec3 fwd = forwardDir.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : forwardDir.normalize();
-        Vec3 upRef = Math.abs(fwd.y) > 0.92 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
-        Vec3 right = fwd.cross(upRef).normalize();
-        Vec3 up = right.cross(fwd).normalize();
+        Vec3 up = new Vec3(0.0, 1.0, 0.0);
+        // Двойной вертикальный гранёный ромб-фонарь
+        drawMoltenMonolithBlade3D(poseStack, center, up, 1.15f * scale, 0.42f * scale, spinRad, r, g, b, a);
+        drawMoltenMonolithBlade3D(poseStack, center, new Vec3(0.0, -1.0, 0.0), 0.95f * scale, 0.38f * scale, spinRad + 0.785f, r, g * 0.75f, b, a * 0.95f);
 
-        // 1. Стройное изогнутое 7-сегментное тело + морда лисы
-        Vec3[] body = new Vec3[7];
-        float[] br = {0.18f, 0.40f, 0.48f, 0.42f, 0.36f, 0.44f, 0.08f};
-        for (int i = 0; i < 7; i++) {
-            float t = (float) i / 6.0f;
-            body[i] = center.add(fwd.scale((-1.6 + t * 3.8) * scale))
-                    .add(up.scale(Math.sin(t * Math.PI * 1.3 + timeSec * 8.0 + phase) * 0.22 * scale + (t > 0.65 ? (t - 0.65) * 0.9 * scale : 0.0)));
-            br[i] *= scale;
+        // 4 парящих заострённых «бумажных» огненных талисмана офуда по кругу вокруг фонаря
+        for (int i = 0; i < 4; i++) {
+            double ang = spinRad + i * (Math.PI * 0.5);
+            Vec3 rVec = new Vec3(Math.cos(ang), 0.0, Math.sin(ang));
+            Vec3 tRoot = center.add(rVec.scale(0.68f * scale)).add(0.0, Math.sin(bobPhase + i * 1.57f) * 0.14f * scale - 0.15f * scale, 0.0);
+            Vec3 tDir = new Vec3(Math.cos(ang) * 0.18, -0.96, Math.sin(ang) * 0.18).normalize();
+            drawFlameFeather3D(poseStack, tRoot, tDir, rVec, 1.15f * scale, 0.28f * scale, 0.12f * scale,
+                    1.00f, 0.78f, 0.24f, a * 0.92f);
         }
-        drawFlameBodyTube3D(poseStack, body, br, 8, 1.00f, 0.42f, 0.08f, a);
+    }
 
-        // 2. Два высоких острых лисьих уха!
-        Vec3 head = body[5];
+    /**
+     * Скульптурная 7.5-метровая обсидианово-золотая арка «Врат Пекла» (в стиле японских Тории!):
+     * - 2 массивные сужающиеся колонны из вулканического базальта с огненным кантом
+     * - Нижняя перекладина (нуки) + изогнутая широкая верхняя балка-арка (касаги) с острыми крыльями
+     * Вызывается под ModShaders.EARTH_STONE (каменный каркас) и затем отдельно под FLAME_WALL (огненное зеркало)!
+     */
+    public static void drawInfernoPortalFrame3D(PoseStack poseStack, Vec3 baseCenter, Vec3 facingDir,
+                                                float halfWidth, float height, float openFrac,
+                                                float r, float g, float b, float a) {
+        if (height <= 0.1f || openFrac <= 0.02f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(facingDir.x, 0.0, facingDir.z);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : fwd.normalize();
+        Vec3 right = fwd.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
+        Vec3 up = new Vec3(0.0, 1.0, 0.0);
+
+        float sc = openFrac;
+        float h = height * sc;
+        float hw = halfWidth * sc;
+
+        // 1. Две сужающиеся обсидиановые колонны-пилоны по бокам + острые пьедесталы
         for (float sgn = -1.0f; sgn <= 1.0f; sgn += 2.0f) {
-            Vec3 eBase = head.add(right.scale(sgn * 0.26 * scale)).add(up.scale(0.28 * scale)).add(fwd.scale(-0.15 * scale));
-            Vec3 eDir = up.scale(0.84).add(fwd.scale(-0.46)).add(right.scale(sgn * 0.28)).normalize();
-            drawFlameFeather3D(poseStack, eBase, eDir, fwd, 1.35f * scale, 0.56f * scale, -0.14f * scale, 1.00f, 0.68f, 0.16f, a);
+            Vec3 pBase = baseCenter.add(right.scale(sgn * hw)).add(0.0, -0.35, 0.0);
+            Vec3 pTop = baseCenter.add(right.scale(sgn * hw * 0.90f)).add(0.0, h * 0.94f, 0.0);
+            drawFlameBodyTube3D(poseStack,
+                    new Vec3[]{pBase, pBase.lerp(pTop, 0.5), pTop},
+                    new float[]{0.62f * sc, 0.44f * sc, 0.36f * sc},
+                    6, r, g, b, a);
+            // Мощная базальтовая подставка-камень у ног каждой колонны
+            drawMoltenMonolithBlade3D(poseStack, pBase.add(0.0, 0.25, 0.0), up, 1.45f * sc, 0.78f * sc,
+                    (float) Math.atan2(fwd.z, fwd.x), r * 0.9f, g * 0.8f, b * 0.8f, a);
         }
 
-        // 3. Пять пушистых каплевидных 3D-хвостов-факелов (НЕ плоские ленты!)
-        Vec3 tRoot = body[0];
-        for (int tIdx = 0; tIdx < 5; tIdx++) {
-            float norm = (tIdx - 2.0f) / 2.0f;
-            Vec3[] tp = new Vec3[7];
-            float[] tr = new float[7];
-            float tLen = (3.4f - Math.abs(norm) * 0.55f) * scale;
-            for (int i = 0; i < 7; i++) {
-                float f = (float) i / 6.0f;
-                double swX = Math.sin(f * Math.PI * 2.0 - timeSec * 10.0 + tIdx * 1.1 + phase) * 0.36 * f * scale;
-                double swY = Math.cos(f * Math.PI * 1.6 - timeSec * 8.0 + tIdx * 0.8) * 0.28 * f * scale;
-                tp[i] = tRoot.add(fwd.scale(-f * tLen))
-                        .add(right.scale(norm * f * 1.65 * scale + swX))
-                        .add(up.scale(0.25 * f * scale + swY));
-                // Пышный пушистый лисий хвост: толще всего в середине (f ~ 0.45), острый на кончике!
-                tr[i] = (float) Math.sin(Math.pow(Math.max(0.03, Math.min(0.99, f)), 0.72) * Math.PI) * 0.36f * scale;
-            }
-            drawFlameBodyTube3D(poseStack, tp, tr, 6, 1.00f, tIdx % 2 == 0 ? 0.34f : 0.72f, tIdx % 2 == 0 ? 0.06f : 0.18f, a * 0.96f);
+        // 2. Вторая поперечная балка (нуки) на высоте ~74%
+        Vec3 nukiL = baseCenter.add(right.scale(-hw * 1.24f)).add(0.0, h * 0.74f, 0.0);
+        Vec3 nukiR = baseCenter.add(right.scale( hw * 1.24f)).add(0.0, h * 0.74f, 0.0);
+        drawFlameBodyTube3D(poseStack,
+                new Vec3[]{nukiL, nukiL.lerp(nukiR, 0.5), nukiR},
+                new float[]{0.20f * sc, 0.30f * sc, 0.20f * sc},
+                6, r * 1.15f, g * 1.15f, b, a);
+
+        // 3. Главная верхняя изогнутая дуга-перекладина Тории (касаги) с вздёрнутыми краями!
+        Vec3[] archPts = new Vec3[9];
+        float[] archRad = new float[9];
+        for (int i = 0; i <= 8; i++) {
+            float u = (float) i / 8.0f; // 0..1
+            float norm = (u - 0.5f) * 2.0f; // -1..+1
+            double side = norm * hw * 1.50;
+            // Изящный изгиб вверх на концах арки (norm^2)
+            double lift = h * 0.93 + (norm * norm) * 1.15 * sc;
+            archPts[i] = baseCenter.add(right.scale(side)).add(0.0, lift, 0.0);
+            archRad[i] = (0.50f - Math.abs(norm) * 0.14f) * sc;
         }
+        drawFlameBodyTube3D(poseStack, archPts, archRad, 6, r * 1.10f, g * 1.05f, b, a);
+
+        // 4. Центральный вертикальный ромб-табличка (гаку) прямо под сводом арки!
+        Vec3 tabletBase = baseCenter.add(0.0, h * 0.71f, 0.0);
+        drawMoltenMonolithBlade3D(poseStack, tabletBase, up, 1.55f * sc, 0.42f * sc,
+                (float) Math.atan2(fwd.z, fwd.x) + 1.57f, r * 1.2f, g * 1.3f, b, a);
+    }
+
+    /**
+     * Плоская вертикальная живая завеса пламени ВНУТРИ арки портала (для ModShaders.FLAME_WALL).
+     */
+    public static void drawInfernoPortalSheet3D(PoseStack poseStack, Vec3 baseCenter, Vec3 facingDir,
+                                                float halfWidth, float height, float openFrac,
+                                                float r, float g, float b, float a) {
+        if (height <= 0.1f || openFrac <= 0.02f || a <= 0.01f) return;
+        Vec3 fwd = new Vec3(facingDir.x, 0.0, facingDir.z);
+        fwd = fwd.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : fwd.normalize();
+        Vec3 right = fwd.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
+
+        float hw = halfWidth * 0.86f * openFrac;
+        float h = height * 0.90f * openFrac;
+        Vec3 pBL = baseCenter.add(right.scale(-hw)).add(0.0, 0.05, 0.0);
+        Vec3 pBR = baseCenter.add(right.scale( hw)).add(0.0, 0.05, 0.0);
+        Vec3 pTR = baseCenter.add(right.scale( hw * 0.94f)).add(0.0, h, 0.0);
+        Vec3 pTL = baseCenter.add(right.scale(-hw * 0.94f)).add(0.0, h, 0.0);
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        // uv.x = 0..3 повторяет языки огня, uv.y = 0 (основание) -> 0.86 (не задевает прозрачную пустоту наверху!)
+        bb.addVertex(mat, (float) pBL.x, (float) pBL.y, (float) pBL.z).setUv(0.0f, 0.0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) pBR.x, (float) pBR.y, (float) pBR.z).setUv(3.0f, 0.0f).setColor(r, g, b, a);
+        bb.addVertex(mat, (float) pTR.x, (float) pTR.y, (float) pTR.z).setUv(3.0f, 0.84f).setColor(r, g * 0.6f, b, a);
+        bb.addVertex(mat, (float) pTL.x, (float) pTL.y, (float) pTL.z).setUv(0.0f, 0.84f).setColor(r, g * 0.6f, b, a);
+        flush(bb);
     }
 
     /**

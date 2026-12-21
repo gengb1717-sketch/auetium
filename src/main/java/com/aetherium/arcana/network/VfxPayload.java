@@ -329,6 +329,9 @@ public record VfxPayload(
     public static final int TYPE_SOLAR_FLARES = 266;
     public static final int TYPE_PHOENIX_DESCENT = 267;
     public static final int TYPE_FALLING_SUN_ULT = 268;
+    public static final int TYPE_KITSUNE_LINK_FLASH = 269;
+    public static final int TYPE_KITSUNE_MARK = 270;
+    public static final int TYPE_INFERNO_PORTAL_PULSE = 271;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 

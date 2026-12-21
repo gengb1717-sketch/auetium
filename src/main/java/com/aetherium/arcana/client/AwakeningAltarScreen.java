@@ -134,7 +134,7 @@ public class AwakeningAltarScreen extends AbstractContainerScreen<AwakeningAltar
             boolean ice = (sch == MagicSchool.ICE);
             boolean fire = (sch == MagicSchool.FIRE);
             String desc1 = ice ? "• 8 колоссальных заклинаний Вечной Мерзлоты" : (fire ? "• 8 заклинаний Первородного Пламени" : "• Полностью новые 8 заклинаний (Солнце и Буря)");
-            String desc2 = ice ? "• Ледяной лотос, песочные часы, смерч, аврора!" : (fire ? "• Феникс, 9-хвостая лиса, извержение, солнце!" : "• Грозы, сон, облачный остров, облачная форма!");
+            String desc2 = ice ? "• Ледяной лотос, песочные часы, смерч, аврора!" : (fire ? "• Феникс, узы Кицунэ, парные врата, солнце!" : "• Грозы, сон, облачный остров, облачная форма!");
             int col2 = ice ? 0x8CF6FF : (fire ? 0xFF9E54 : 0xFFE688);
             gg.drawString(this.font, desc1, px, 66, 0xDCEBFF, false);
             gg.drawString(this.font, "• Возврат 100% очков + 2 бонусных очка магии", px, 79, 0x84FF9E, false);
