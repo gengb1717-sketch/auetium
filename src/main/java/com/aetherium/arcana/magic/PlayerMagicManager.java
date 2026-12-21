@@ -97,6 +97,23 @@ public class PlayerMagicManager {
         sync(player);
     }
 
+    public static void reduceOtherCooldowns(ServerPlayer player, String excludeSpellId, int ticks) {
+        if (ticks <= 0) return;
+        RuntimeState st = getState(player);
+        if (st.cooldowns.isEmpty()) return;
+        boolean changed = false;
+        Iterator<Map.Entry<String, Integer>> it = st.cooldowns.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Integer> entry = it.next();
+            if (excludeSpellId != null && excludeSpellId.equals(entry.getKey())) continue;
+            int left = entry.getValue() - ticks;
+            if (left <= 0) it.remove();
+            else entry.setValue(left);
+            changed = true;
+        }
+        if (changed) sync(player);
+    }
+
     public static float computeComboXpMultiplier(ServerPlayer player, String spellId) {
         RuntimeState st = getState(player);
         if (!spellId.equals(st.lastCombatSpellId)) {

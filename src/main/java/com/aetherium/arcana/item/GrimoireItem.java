@@ -8,6 +8,7 @@ import com.aetherium.arcana.magic.MagicSchool;
 import com.aetherium.arcana.magic.PlayerMagicManager;
 import com.aetherium.arcana.magic.Spell;
 import com.aetherium.arcana.magic.SpellManager;
+import com.aetherium.arcana.magic.TimeSpells;
 import com.aetherium.arcana.magic.WizardData;
 import com.aetherium.arcana.magic.WizardProgressionManager;
 import com.aetherium.arcana.registry.ModDataComponents;
@@ -94,7 +95,7 @@ public class GrimoireItem extends Item {
                     ClientMagicState.triggerSwitchAnim(1);
                 } else if (selected != null) {
                     int effCost = ArcaneEquipmentHelper.getEffectiveManaCost(player, selected);
-                    ChatFormatting col = data.getSchool() == MagicSchool.VOID ? ChatFormatting.DARK_PURPLE : (data.getSchool() == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (data.getSchool() == MagicSchool.RUNES ? ChatFormatting.GREEN : (data.getSchool() == MagicSchool.GOLEM ? ChatFormatting.GOLD : (data.getSchool() == MagicSchool.STARS ? ChatFormatting.YELLOW : (data.getSchool() == MagicSchool.SLIME ? ChatFormatting.GREEN : (data.getSchool() == MagicSchool.DEATH ? ChatFormatting.GRAY : (data.getSchool() == MagicSchool.ILLUSION ? ChatFormatting.LIGHT_PURPLE : (data.getSchool() == MagicSchool.LIGHTNING ? ChatFormatting.AQUA : ((data.getSchool() == MagicSchool.CLOUD || data.getSchool() == MagicSchool.CLOUD_AWAKENED) ? ChatFormatting.WHITE : (data.getSchool() == MagicSchool.EARTH ? ChatFormatting.GOLD : ((data.getSchool() == MagicSchool.ICE || data.getSchool() == MagicSchool.ICE_AWAKENED) ? ChatFormatting.AQUA : ChatFormatting.GOLD)))))))))));
+                    ChatFormatting col = data.getSchool() == MagicSchool.VOID ? ChatFormatting.DARK_PURPLE : (data.getSchool() == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (data.getSchool() == MagicSchool.RUNES ? ChatFormatting.GREEN : (data.getSchool() == MagicSchool.TIME ? ChatFormatting.YELLOW : (data.getSchool() == MagicSchool.GOLEM ? ChatFormatting.GOLD : (data.getSchool() == MagicSchool.STARS ? ChatFormatting.YELLOW : (data.getSchool() == MagicSchool.SLIME ? ChatFormatting.GREEN : (data.getSchool() == MagicSchool.DEATH ? ChatFormatting.GRAY : (data.getSchool() == MagicSchool.ILLUSION ? ChatFormatting.LIGHT_PURPLE : (data.getSchool() == MagicSchool.LIGHTNING ? ChatFormatting.AQUA : ((data.getSchool() == MagicSchool.CLOUD || data.getSchool() == MagicSchool.CLOUD_AWAKENED) ? ChatFormatting.WHITE : (data.getSchool() == MagicSchool.EARTH ? ChatFormatting.GOLD : ((data.getSchool() == MagicSchool.ICE || data.getSchool() == MagicSchool.ICE_AWAKENED) ? ChatFormatting.AQUA : ChatFormatting.GOLD))))))))))));
                     player.displayClientMessage(Component.literal("✦ " + selected.getDisplayName()
                             + " (" + effCost + " Маны)").withStyle(col), true);
                     level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
@@ -149,6 +150,12 @@ public class GrimoireItem extends Item {
                     return InteractionResultHolder.sidedSuccess(stack, false);
                 }
             }
+            // Повторные [ПКМ] (0 MP, без КД) Тайной Школы Времени
+            if (data.getSelectedSpell() != null && data.getSelectedSpell().getSchool() == MagicSchool.TIME) {
+                if (TimeSpells.tryHandleRecast(sl, sp, data.getSelectedSpell())) {
+                    return InteractionResultHolder.sidedSuccess(stack, false);
+                }
+            }
         }
 
         Spell spell = data.getSelectedSpell();
@@ -196,7 +203,11 @@ public class GrimoireItem extends Item {
             }
 
             PlayerMagicManager.consumeCastResources(serverPlayer, spell);
-            SpellManager.castSpell(serverLevel, serverPlayer, spell);
+            if (spell.getSchool() == MagicSchool.TIME) {
+                TimeSpells.castSpell(serverLevel, serverPlayer, spell);
+            } else {
+                SpellManager.castSpell(serverLevel, serverPlayer, spell);
+            }
         }
 
         return InteractionResultHolder.consume(stack);
@@ -219,7 +230,7 @@ public class GrimoireItem extends Item {
                         .withStyle(ChatFormatting.DARK_PURPLE));
             }
         } else {
-            ChatFormatting schoolCol = school == MagicSchool.VOID ? ChatFormatting.DARK_PURPLE : (school == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (school == MagicSchool.RUNES ? ChatFormatting.GREEN : (school == MagicSchool.GOLEM ? ChatFormatting.GOLD : (school == MagicSchool.STARS ? ChatFormatting.YELLOW : (school == MagicSchool.SLIME ? ChatFormatting.GREEN : (school == MagicSchool.DEATH ? ChatFormatting.GRAY : (school == MagicSchool.ILLUSION ? ChatFormatting.LIGHT_PURPLE : (school == MagicSchool.LIGHTNING ? ChatFormatting.AQUA : ((school == MagicSchool.CLOUD || school == MagicSchool.CLOUD_AWAKENED) ? ChatFormatting.WHITE : (school == MagicSchool.EARTH ? ChatFormatting.GOLD : ((school == MagicSchool.ICE || school == MagicSchool.ICE_AWAKENED) ? ChatFormatting.AQUA : ChatFormatting.GOLD)))))))))));
+            ChatFormatting schoolCol = school == MagicSchool.VOID ? ChatFormatting.DARK_PURPLE : (school == MagicSchool.GRAVITY ? ChatFormatting.LIGHT_PURPLE : (school == MagicSchool.RUNES ? ChatFormatting.GREEN : (school == MagicSchool.TIME ? ChatFormatting.YELLOW : (school == MagicSchool.GOLEM ? ChatFormatting.GOLD : (school == MagicSchool.STARS ? ChatFormatting.YELLOW : (school == MagicSchool.SLIME ? ChatFormatting.GREEN : (school == MagicSchool.DEATH ? ChatFormatting.GRAY : (school == MagicSchool.ILLUSION ? ChatFormatting.LIGHT_PURPLE : (school == MagicSchool.LIGHTNING ? ChatFormatting.AQUA : ((school == MagicSchool.CLOUD || school == MagicSchool.CLOUD_AWAKENED) ? ChatFormatting.WHITE : (school == MagicSchool.EARTH ? ChatFormatting.GOLD : ((school == MagicSchool.ICE || school == MagicSchool.ICE_AWAKENED) ? ChatFormatting.AQUA : ChatFormatting.GOLD))))))))))));
             tooltip.add(Component.literal("Школа: " + school.getDisplayName() + " [" + school.getRarity().getLabel() + "]").withStyle(schoolCol));
             tooltip.add(Component.literal("Очки магии: " + data.points()).withStyle(ChatFormatting.AQUA));
             Spell active = data.getSelectedSpell();

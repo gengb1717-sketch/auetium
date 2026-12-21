@@ -61,6 +61,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case VOID -> VfxPayload.TYPE_ALTAR_RITUAL_VOID;
             case STARS -> VfxPayload.TYPE_ALTAR_RITUAL_STARS;
             case RUNES -> VfxPayload.TYPE_ALTAR_RITUAL_RUNES;
+            case TIME -> VfxPayload.TYPE_ALTAR_RITUAL_TIME;
             case GOLEM -> VfxPayload.TYPE_ALTAR_RITUAL_GOLEM;
             case LIGHTNING -> VfxPayload.TYPE_ALTAR_RITUAL_LIGHTNING;
             case ILLUSION -> VfxPayload.TYPE_ALTAR_RITUAL_ILLUSION;
@@ -82,6 +83,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case VOID -> ChatFormatting.DARK_PURPLE;
             case STARS -> ChatFormatting.YELLOW;
             case RUNES -> ChatFormatting.GREEN;
+            case TIME -> ChatFormatting.YELLOW;
             case GOLEM -> ChatFormatting.GOLD;
             case LIGHTNING -> ChatFormatting.AQUA;
             case ILLUSION -> ChatFormatting.LIGHT_PURPLE;
@@ -170,6 +172,9 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     } else if (rolled == MagicSchool.RUNES) {
                         level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.8f, 1.35f);
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.25f);
+                    } else if (rolled == MagicSchool.TIME) {
+                        level.playSound(null, msg.pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.4f, 0.72f);
+                        level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.35f);
                     } else if (rolled == MagicSchool.GOLEM) {
                         level.playSound(null, msg.pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.1f, 0.82f);
                         level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0f, 1.15f);
@@ -266,6 +271,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                         case VOID -> VfxPayload.TYPE_VOID_BURST;
                         case STARS -> VfxPayload.TYPE_STAR_BURST;
                         case RUNES -> VfxPayload.TYPE_RUNE_BURST;
+                        case TIME -> VfxPayload.TYPE_TIME_BURST;
                         case GOLEM -> VfxPayload.TYPE_GOLEM_BURST;
                         case LIGHTNING -> VfxPayload.TYPE_LIGHTNING_BURST;
                         case ILLUSION -> VfxPayload.TYPE_ILLUSION_BURST;

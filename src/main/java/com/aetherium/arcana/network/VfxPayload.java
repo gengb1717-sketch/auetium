@@ -338,6 +338,27 @@ public record VfxPayload(
     public static final int TYPE_KITSUNE_DART = 275;
     public static final int TYPE_PHOENIX_SWOOP = 276;
 
+    // Secret Time School VFX (v0.49.0 — Bronze, Chrono Glass, Deja Vu & River of Time!)
+    public static final int TYPE_CAST_SIGIL_TIME = 277;
+    public static final int TYPE_ALTAR_RITUAL_TIME = 278;
+    public static final int TYPE_TIME_BURST = 279;
+    public static final int TYPE_DEJA_VU_RIFT = 280;
+    public static final int TYPE_TIME_PENDULUM = 281;
+    public static final int TYPE_TIME_PENDULUM_UPDATE = 282;
+    public static final int TYPE_TIME_DASH_AFTERIMAGE = 283;
+    public static final int TYPE_TIME_LOOP_ANCHOR = 284;
+    public static final int TYPE_TIME_LOOP_REWIND = 285;
+    public static final int TYPE_TIME_MOMENT_DOME = 286;
+    public static final int TYPE_TIME_MOMENT_SHATTER = 287;
+    public static final int TYPE_TIME_CHRONOS_SHEARS = 288;
+    public static final int TYPE_TIME_FATE_GEARS = 289;
+    public static final int TYPE_TIME_FATE_GEARS_UPDATE = 290;
+    public static final int TYPE_TIME_FATE_GEARS_CLASH = 291;
+    public static final int TYPE_TIME_RIVER = 292;
+    public static final int TYPE_TIME_RIVER_REVERSE = 293;
+    public static final int TYPE_TIME_ZERO_SECOND = 294;
+    public static final int TYPE_TIME_ZERO_SECOND_END = 295;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

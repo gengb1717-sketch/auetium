@@ -44,6 +44,9 @@ public class ModShaders {
     public static ShaderInstance PHOENIX_FLAME;
     public static ShaderInstance MOLTEN_CRUST;
     public static ShaderInstance FLAME_WALL;
+    public static ShaderInstance CHRONO_GLASS;
+    public static ShaderInstance CHRONO_DIAL;
+    public static ShaderInstance CHRONO_SAND;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -203,6 +206,21 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_flame_wall"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> FLAME_WALL = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_chrono_glass"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> CHRONO_GLASS = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_chrono_dial"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> CHRONO_DIAL = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_chrono_sand"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> CHRONO_SAND = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

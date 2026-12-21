@@ -10,7 +10,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.ElderGuardian;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -51,7 +53,7 @@ public class WizardProgressionManager {
         player.level().playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_SPAWN,
                 SoundSource.PLAYERS, 0.7f, 1.35f);
 
-        ChatFormatting col = school == MagicSchool.RUNES ? ChatFormatting.GREEN : ChatFormatting.GOLD;
+        ChatFormatting col = school == MagicSchool.RUNES ? ChatFormatting.GREEN : (school == MagicSchool.TIME ? ChatFormatting.YELLOW : ChatFormatting.GOLD);
         player.sendSystemMessage(Component.literal("✦ ТАЙНОЕ ЗНАНИЕ ОТКРЫТО! ")
                 .withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(school.getDisplayName()).withStyle(col))
@@ -119,6 +121,10 @@ public class WizardProgressionManager {
         // 2. Убийство Визера или Вардена -> открывает Тайную Школу Рун!
         if (victim instanceof WitherBoss || victim instanceof Warden) {
             unlockSecretSchool(killer, MagicSchool.RUNES);
+        }
+        // 3. Убийство Древнего Стража или Дракона Края -> открывает Тайную Школу Времени!
+        if (victim instanceof ElderGuardian || victim instanceof EnderDragon) {
+            unlockSecretSchool(killer, MagicSchool.TIME);
         }
     }
 

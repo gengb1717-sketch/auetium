@@ -114,12 +114,13 @@ public class SpellWheelScreen extends Screen {
         boolean isVoid = school == MagicSchool.VOID;
         boolean isStars = school == MagicSchool.STARS || school == MagicSchool.CLOUD_AWAKENED;
         boolean isRunes = school == MagicSchool.RUNES;
+        boolean isTime = school == MagicSchool.TIME;
         boolean isGolem = school == MagicSchool.GOLEM;
         boolean isLight = school == MagicSchool.LIGHTNING;
         boolean isIllu  = school == MagicSchool.ILLUSION;
         boolean isDeath = school == MagicSchool.DEATH;
-        int accentRgb = isDeath ? 0xC8D8EC : (isIllu ? 0xEA6BFF : (isLight ? 0x38D4FF : (isRunes ? 0x38F5B0 : (isGolem ? 0xE89B4C : (isStars ? 0xFFD866 : (isVoid ? 0xFF2E88 : (isGrav ? 0xB466FF : (isSlime ? 0x39E66B : (isCloud ? 0xBCE4FF : (isEarth ? 0xD49A42 : (isIce ? 0x5CE1FF : (isAsh ? 0xE07A48 : 0xFFA234))))))))))));
-        int hotRgb = isDeath ? 0xF0F6FF : (isIllu ? 0x7CF7FF : (isLight ? 0xD4B8FF : (isRunes ? 0xFFE066 : (isGolem ? 0x4CE8FF : (isStars ? 0x70CCFF : (isVoid ? 0x54F5FF : (isGrav ? 0xFFE6B0 : (isSlime ? 0xB8FFC9 : (isCloud ? 0xFFF2AD : (isEarth ? 0xFFE28A : (isIce ? 0xC8F8FF : (isAsh ? 0xFFC8A6 : 0xFFE27D))))))))))));
+        int accentRgb = isDeath ? 0xC8D8EC : (isIllu ? 0xEA6BFF : (isLight ? 0x38D4FF : (isRunes ? 0x38F5B0 : (isTime ? 0xE8C872 : (isGolem ? 0xE89B4C : (isStars ? 0xFFD866 : (isVoid ? 0xFF2E88 : (isGrav ? 0xB466FF : (isSlime ? 0x39E66B : (isCloud ? 0xBCE4FF : (isEarth ? 0xD49A42 : (isIce ? 0x5CE1FF : (isAsh ? 0xE07A48 : 0xFFA234)))))))))))));
+        int hotRgb = isDeath ? 0xF0F6FF : (isIllu ? 0x7CF7FF : (isLight ? 0xD4B8FF : (isRunes ? 0xFFE066 : (isTime ? 0x5CE6DC : (isGolem ? 0x4CE8FF : (isStars ? 0x70CCFF : (isVoid ? 0x54F5FF : (isGrav ? 0xFFE6B0 : (isSlime ? 0xB8FFC9 : (isCloud ? 0xFFF2AD : (isEarth ? 0xFFE28A : (isIce ? 0xC8F8FF : (isAsh ? 0xFFC8A6 : 0xFFE27D)))))))))))));
 
         // 1. Вращающиеся внешние арканные рунические кольца
         int ringAlpha = (int) (alpha * 165.0f);
@@ -150,10 +151,10 @@ public class SpellWheelScreen extends Screen {
             float sIn = rInner + hAnim * 4.0f;
             float sOut = rOuter + hAnim * 12.0f;
 
-            int baseIn = isDeath ? 0xDD090B10 : (isIllu ? 0xDD1A082E : (isLight ? 0xDD071430 : (isRunes ? 0xDD061C17 : (isGolem ? 0xDD1F130A : (isStars ? 0xDD09132E : (isVoid ? 0xDD08020A : (isGrav ? 0xCC140829 : (isSlime ? 0xCC082112 : (isCloud ? 0xCC14223B : (isEarth ? 0xCC1F180E : (isIce ? 0xCC0A1B2E : (isAsh ? 0xCC1A1617 : 0xCC1E101E))))))))))));
-            int baseOut = isDeath ? 0xDD181E2B : (isIllu ? 0xDD38125E : (isLight ? 0xDD112A63 : (isRunes ? 0xDD0D3329 : (isGolem ? 0xDD382211 : (isStars ? 0xDD132859 : (isVoid ? 0xDD1F0418 : (isGrav ? 0xCC27104A : (isSlime ? 0xCC0F361E : (isCloud ? 0xCC243B61 : (isEarth ? 0xCC362816 : (isIce ? 0xCC102B47 : (isAsh ? 0xCC2E2220 : 0xCC2E1712))))))))))));
+            int baseIn = isDeath ? 0xDD090B10 : (isIllu ? 0xDD1A082E : (isLight ? 0xDD071430 : (isRunes ? 0xDD061C17 : (isTime ? 0xDD1A140B : (isGolem ? 0xDD1F130A : (isStars ? 0xDD09132E : (isVoid ? 0xDD08020A : (isGrav ? 0xCC140829 : (isSlime ? 0xCC082112 : (isCloud ? 0xCC14223B : (isEarth ? 0xCC1F180E : (isIce ? 0xCC0A1B2E : (isAsh ? 0xCC1A1617 : 0xCC1E101E)))))))))))));
+            int baseOut = isDeath ? 0xDD181E2B : (isIllu ? 0xDD38125E : (isLight ? 0xDD112A63 : (isRunes ? 0xDD0D3329 : (isTime ? 0xDD2E2514 : (isGolem ? 0xDD382211 : (isStars ? 0xDD132859 : (isVoid ? 0xDD1F0418 : (isGrav ? 0xCC27104A : (isSlime ? 0xCC0F361E : (isCloud ? 0xCC243B61 : (isEarth ? 0xCC362816 : (isIce ? 0xCC102B47 : (isAsh ? 0xCC2E2220 : 0xCC2E1712)))))))))))));
             if (isCurrent) {
-                baseOut = isDeath ? 0xEE2B354A : (isIllu ? 0xEE6320A1 : (isLight ? 0xEE1E4B9E : (isRunes ? 0xEE165947 : (isGolem ? 0xEE59361A : (isStars ? 0xEE21428C : (isVoid ? 0xEE4A0830 : (isGrav ? 0xDD441B7A : (isSlime ? 0xDD1A5C30 : (isCloud ? 0xDD375D94 : (isEarth ? 0xDD59401E : (isIce ? 0xDD1A4A73 : (isAsh ? 0xDD523326 : 0xDD4D2712))))))))))));
+                baseOut = isDeath ? 0xEE2B354A : (isIllu ? 0xEE6320A1 : (isLight ? 0xEE1E4B9E : (isRunes ? 0xEE165947 : (isTime ? 0xEE4A3B1C : (isGolem ? 0xEE59361A : (isStars ? 0xEE21428C : (isVoid ? 0xEE4A0830 : (isGrav ? 0xDD441B7A : (isSlime ? 0xDD1A5C30 : (isCloud ? 0xDD375D94 : (isEarth ? 0xDD59401E : (isIce ? 0xDD1A4A73 : (isAsh ? 0xDD523326 : 0xDD4D2712)))))))))))));
             }
 
             int fillIn = ArcaneUiUtils.lerpColor(baseIn, (0xDD000000 | accentRgb), hAnim * 0.35f);

@@ -27,6 +27,7 @@ public class ArcaneButton extends Button {
         PRIMARY_VOID,
         PRIMARY_STARS,
         PRIMARY_RUNES,
+        PRIMARY_TIME,
         PRIMARY_GOLEM,
         PRIMARY_LIGHTNING,
         PRIMARY_ILLUSION,
@@ -141,6 +142,12 @@ public class ArcaneButton extends Button {
                 borderCol = active ? 0xFF38F5B0 : 0xFF1E5C48;
                 accentCol = 0xFFFFE066;
                 textCol = active ? 0xFFE3FFF4 : 0xFF6B998B;
+            }
+            case PRIMARY_TIME -> {
+                bgTop = 0xEE2B2212; bgBot = 0xEE0F1B24;
+                borderCol = active ? 0xFFE8C872 : 0xFF6B5830;
+                accentCol = 0xFF5CE6DC;
+                textCol = active ? 0xFFFFF5D6 : 0xFFA39476;
             }
             case PRIMARY_DEATH -> {
                 bgTop = 0xEE11141C; bgBot = 0xEE06080C;
