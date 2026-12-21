@@ -137,6 +137,18 @@ public class GrimoireItem extends Item {
                     return InteractionResultHolder.sidedSuccess(stack, false);
                 }
             }
+            // Если у плеча парит «Сердце Вулкана» -> повторный ПКМ метает глыбу вперёд (0 MP, без КД)!
+            if (data.getSelectedSpell() == Spell.AWAKENED_EARTH_ERUPTION) {
+                if (SpellManager.tryLaunchMoltenBoulder(sl, sp)) {
+                    return InteractionResultHolder.sidedSuccess(stack, false);
+                }
+            }
+            // Если игрок летит в «Полёте Феникса» -> повторный ПКМ запускает пронзающий рывок-стрелу (0 MP, без КД)!
+            if (data.getSelectedSpell() == Spell.AWAKENED_PHOENIX_REBIRTH) {
+                if (SpellManager.tryTriggerPhoenixSwoop(sl, sp)) {
+                    return InteractionResultHolder.sidedSuccess(stack, false);
+                }
+            }
         }
 
         Spell spell = data.getSelectedSpell();

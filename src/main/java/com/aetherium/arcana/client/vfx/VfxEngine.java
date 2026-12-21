@@ -227,11 +227,15 @@ public class VfxEngine {
             case VfxPayload.TYPE_PHOENIX_FEATHER_HOMING -> EFFECTS.add(new PhoenixFeatherHomingEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_FOX_NINE_TAILS -> EFFECTS.add(new KitsuneWispsEffect((int) p.dx(), (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_FOXFIRE_ORB -> EFFECTS.add(new FoxfireOrbEffect(pos, dir, p.scale()));
-            case VfxPayload.TYPE_EARTH_ERUPTION -> EFFECTS.add(new EarthEruptionEffect(pos, (float) p.dx(), (int) p.dy(), p.scale()));
-            case VfxPayload.TYPE_FIRE_FOX_DASH_CHAIN -> EFFECTS.add(new KitsuneSealEffect(pos, (float) p.dx(), (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_EARTH_ERUPTION -> EFFECTS.add(new VolcanicSpikeBurstEffect(pos, (float) p.dx(), (int) p.dy()));
+            case VfxPayload.TYPE_MOLTEN_BOULDER -> EFFECTS.add(new MoltenBoulderEffect((int) p.dx(), pos, (int) p.dy(), (float) p.dz(), p.scale()));
+            case VfxPayload.TYPE_MOLTEN_BOULDER_STATE -> updateMoltenBoulder((int) p.scale(), pos, dir);
+            case VfxPayload.TYPE_BOUNCING_MAGMA_ROCK -> EFFECTS.add(new BouncingMagmaRockEffect(pos, dir, p.scale()));
+            case VfxPayload.TYPE_KITSUNE_DART -> EFFECTS.add(new KitsuneDartEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_KITSUNE_LINK_FLASH -> EFFECTS.add(new KitsuneLinkFlashEffect(pos, dir, p.scale()));
             case VfxPayload.TYPE_KITSUNE_MARK -> EFFECTS.add(new KitsuneMarkEffect(pos, (int) p.dy(), (int) p.scale()));
-            case VfxPayload.TYPE_PHOENIX_REBIRTH -> EFFECTS.add(new PhoenixRebirthEffect(pos, (int) p.dx(), (int) p.dy(), p.scale()));
+            case VfxPayload.TYPE_PHOENIX_REBIRTH -> EFFECTS.add(new PhoenixFlightWingsEffect((int) p.dx(), (int) p.dy(), (int) p.dz(), p.scale()));
+            case VfxPayload.TYPE_PHOENIX_SWOOP -> triggerPhoenixSwoopVfx(pos, dir, (int) p.scale());
             case VfxPayload.TYPE_SOLAR_FLARES -> EFFECTS.add(new InfernoPortalGateEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale() > 1.5f));
             case VfxPayload.TYPE_INFERNO_PORTAL_PULSE -> EFFECTS.add(new InfernoPortalPulseEffect(pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_PHOENIX_DESCENT -> EFFECTS.add(new PhoenixDescentEffect(pos, new Vec3(p.dx(), 0, p.dz()), (int) p.dy(), p.scale()));
@@ -13116,166 +13120,251 @@ public class VfxEngine {
         }
     }
 
-    // 6. «ИЗВЕРЖЕНИЕ ЗЕМЛИ» — растрескавшаяся магмовая корка + 8 обсидиановых зубцов + 7 сочных 18-м гейзеров лавы!
-    private static class EarthEruptionEffect implements VfxEffect {
-        final Vec3 center; final float seed, radius; final int maxAge; int age = 0;
-        static final int ERUPT_TICK = 12;
+    private static void updateMoltenBoulder(int vfxId, Vec3 newPos, Vec3 stateVel) {
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof MoltenBoulderEffect mb && mb.vfxId == vfxId) {
+                if (stateVel.y > 90.0) {
+                    mb.finishNow();
+                } else if (stateVel.y < -90.0) {
+                    mb.updateHoverPos(newPos);
+                } else {
+                    mb.startFlight(newPos, stateVel);
+                }
+                return;
+            }
+        }
+    }
 
-        EarthEruptionEffect(Vec3 center, float seed, int duration, float radius) {
-            this.center = center; this.seed = seed; this.maxAge = Math.max(50, duration); this.radius = radius;
+    // 6A. Узкий одиночный обсидианово-магмовый шип (при вырывании глыбы прямо из-под цели!)
+    private static class VolcanicSpikeBurstEffect implements VfxEffect {
+        final Vec3 base; final float seed; final int maxAge; int age = 0;
+
+        VolcanicSpikeBurstEffect(Vec3 base, float seed, int duration) {
+            this.base = base; this.seed = seed; this.maxAge = Math.max(12, duration);
+            for (int i = 0; i < 20; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.08 + RNG.nextDouble() * 0.22;
+                spawnEmber(base.add(0.0, 0.3, 0.0),
+                        new Vec3(Math.cos(a) * sp, 0.26 + RNG.nextDouble() * 0.34, Math.sin(a) * sp),
+                        0.15f, 16, 1.00f, i % 2 == 0 ? 0.78f : 0.26f, i % 2 == 0 ? 0.16f : 0.02f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < maxAge; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = (age + partialTick) / (float) maxAge;
+            float rise = Math.min(1.0f, t * 4.5f);
+            float ease = 1.0f - (1.0f - rise) * (1.0f - rise);
+            float fade = t > 0.55f ? Math.max(0.0f, 1.0f - (t - 0.55f) / 0.45f) : 1.0f;
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
+            VfxMeshBuilder.drawStoneSpike(poseStack, base.add(0.0, -0.3, 0.0), new Vec3(0.0, 1.0, 0.0),
+                    4.6f * ease, 0.72f, seed, 0.24f, 0.10f, 0.08f, 0.96f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.PHOENIX_FLAME);
+            VfxMeshBuilder.drawPlasmaPillar(poseStack, base.add(0.0, -0.1, 0.0), 3.8f * ease, 0.58f * fade,
+                    timeSec * 4.5f, 1.00f, 0.36f, 0.04f, 0.85f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 6B. «СЕРДЦЕ ВУЛКАНА» — парящая у плеча и летящая по взгляду угловатая базальтово-магмовая глыба!
+    private static class MoltenBoulderEffect implements VfxEffect {
+        final int vfxId;
+        final int maxHoverAge;
+        final float seed, radius;
+        Vec3 prevPos, curPos, targetPos, vel;
+        boolean hovering = true;
+        boolean done = false;
+        final List<Vec3> trail = new ArrayList<>(12);
+        int age = 0;
+
+        MoltenBoulderEffect(int vfxId, Vec3 startPos, int maxHoverAge, float seed, float radius) {
+            this.vfxId = vfxId; this.maxHoverAge = Math.max(30, maxHoverAge);
+            this.seed = seed; this.radius = radius;
+            this.prevPos = startPos; this.curPos = startPos; this.targetPos = startPos; this.vel = Vec3.ZERO;
+        }
+
+        void updateHoverPos(Vec3 pos) {
+            if (hovering) this.targetPos = pos;
+        }
+
+        void startFlight(Vec3 pos, Vec3 newVel) {
+            if (hovering) {
+                hovering = false;
+                trail.clear();
+                trail.add(pos);
+                this.prevPos = pos;
+                this.curPos = pos;
+            }
+            this.targetPos = pos;
+            this.vel = newVel;
+        }
+
+        void finishNow() {
+            this.done = true;
         }
 
         @Override
         public boolean tick() {
+            if (done) return false;
             age++;
-            if (age == ERUPT_TICK) {
-                for (int i = 0; i < 64; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.14 + RNG.nextDouble() * 0.38;
-                    boolean gold = (i % 2 == 0);
-                    spawnEmber(center.add(Math.cos(a) * RNG.nextDouble() * radius * 0.7, 0.4, Math.sin(a) * RNG.nextDouble() * radius * 0.7),
-                            new Vec3(Math.cos(a) * sp, 0.42 + RNG.nextDouble() * 0.55, Math.sin(a) * sp),
-                            0.18f, 26 + RNG.nextInt(16), 1.00f, gold ? 0.78f : 0.24f, gold ? 0.16f : 0.02f);
+            prevPos = curPos;
+            if (hovering) {
+                curPos = curPos.lerp(targetPos, 0.38);
+                if (age % 3 == 0) {
+                    double a = RNG.nextDouble() * Math.PI * 2.0;
+                    spawnEmber(curPos.add(Math.cos(a) * radius * 0.9, (RNG.nextDouble() - 0.5) * radius, Math.sin(a) * radius * 0.9),
+                            new Vec3(0.0, 0.08, 0.0), 0.13f, 16, 1.00f, age % 6 == 0 ? 0.80f : 0.34f, 0.06f);
                 }
-            } else if (age > ERUPT_TICK && age < maxAge - 14 && age % 2 == 0) {
-                for (int i = 0; i < 4; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius * 0.9;
-                    spawnEmber(center.add(Math.cos(a) * r, 0.3, Math.sin(a) * r),
-                            new Vec3(0.0, 0.14 + RNG.nextDouble() * 0.16, 0.0), 0.14f, 22, 1.00f, 0.44f, 0.06f);
+                return age < maxHoverAge + 28;
+            } else {
+                vel = vel.add(0.0, -0.028, 0.0);
+                curPos = curPos.add(vel).lerp(targetPos, 0.25);
+                trail.add(curPos);
+                if (trail.size() > 11) trail.remove(0);
+                for (int i = 0; i < 3; i++) {
+                    spawnEmber(curPos.add((RNG.nextDouble() - 0.5) * radius, (RNG.nextDouble() - 0.5) * radius, (RNG.nextDouble() - 0.5) * radius),
+                            vel.scale(-0.08).add(0.0, 0.05, 0.0), 0.15f, 14, 1.00f, i == 0 ? 0.84f : 0.32f, 0.04f);
                 }
+                return age < maxHoverAge + 40;
             }
-            return age < maxAge;
         }
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float open = Math.min(1.0f, cur / 10.0f);
-            float ease = 1.0f - (1.0f - open) * (1.0f - open);
-            float fade = cur > (maxAge - 18.0f) ? Math.max(0.0f, (maxAge - cur) / 18.0f) : 1.0f;
+            Vec3 p = prevPos.lerp(curPos, partialTick);
+            float spinRate = hovering ? 1.4f : 7.5f;
+            float grow = Math.min(1.0f, ((float) age + partialTick) / 8.0f);
+            float rNow = radius * (0.45f + 0.55f * grow);
 
-            VfxMeshBuilder.beginTranslucent(ModShaders.MOLTEN_CRUST);
-            VfxMeshBuilder.drawMoltenDisc3D(poseStack, center.add(0.0, 0.07, 0.0), radius * ease, seed, 1.0f, 1.0f, 1.0f, 0.96f * fade);
+            // 1. Внутреннее раскалённое ядро-лава (PHOENIX_FLAME через beginTranslucent!)
+            VfxMeshBuilder.beginTranslucent(ModShaders.PHOENIX_FLAME);
+            VfxMeshBuilder.drawMoltenBoulder3D(poseStack, p, rNow * 1.06f,
+                    timeSec * spinRate + seed, timeSec * (spinRate * 0.7f), seed + 1.2f,
+                    1.00f, 0.44f, 0.06f, 0.88f);
+            if (!hovering && trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, rNow * 0.78f, 1.00f, 0.34f, 0.04f, 0.92f);
+            }
             VfxMeshBuilder.endAdditive();
 
-            if (cur >= ERUPT_TICK - 2.0f) {
-                float crT = Math.min(1.0f, (cur - (ERUPT_TICK - 2.0f)) / 6.0f);
-                float crEase = 1.0f - (1.0f - crT) * (1.0f - crT);
-                VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
-                for (int k = 0; k < 8; k++) {
-                    double a = seed + k * (Math.PI * 0.25);
-                    double rad = radius * (0.68 + (k % 2) * 0.18);
-                    Vec3 pb = center.add(Math.cos(a) * rad, -0.4, Math.sin(a) * rad);
-                    Vec3 axis = new Vec3(Math.cos(a) * 0.38, 1.0, Math.sin(a) * 0.38).normalize();
-                    VfxMeshBuilder.drawStoneSpike(poseStack, pb, axis, (3.2f + (k % 3) * 1.1f) * crEase,
-                            0.85f, (float) a, 0.28f, 0.14f, 0.12f, 0.94f * fade);
-                }
-                VfxMeshBuilder.endAdditive();
-            }
+            // 2. Тёмная угловатая базальтовая корка поверх (сквозь сколы светится магма!)
+            VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
+            VfxMeshBuilder.drawMoltenBoulder3D(poseStack, p, rNow * 0.96f,
+                    timeSec * spinRate + seed, timeSec * (spinRate * 0.7f), seed,
+                    0.26f, 0.12f, 0.10f, 0.96f);
+            VfxMeshBuilder.endAdditive();
 
-            if (cur >= ERUPT_TICK) {
-                // beginTranslucent -> насыщенные багрово-оранжевые гейзеры лавы!
-                VfxMeshBuilder.beginTranslucent(ModShaders.PHOENIX_FLAME);
-                for (int gIdx = 0; gIdx < 7; gIdx++) {
-                    float delay = (gIdx == 0) ? 0.0f : (float) gIdx * 1.6f;
-                    float local = cur - ERUPT_TICK - delay;
-                    if (local <= 0.0f || local >= 32.0f) continue;
-                    float gp = local / 32.0f;
-                    float gEnv = (float) Math.sin(Math.pow(gp, 0.65) * Math.PI);
-                    Vec3 gpPos = center;
-                    float gRad = 1.75f;
-                    float gH = 18.5f;
-                    if (gIdx > 0) {
-                        double a = seed + (gIdx - 1) * (Math.PI / 3.0);
-                        double r = radius * (0.48 + (gIdx % 2) * 0.18);
-                        gpPos = center.add(Math.cos(a) * r, 0.0, Math.sin(a) * r);
-                        gRad = 1.15f + (gIdx % 2) * 0.25f;
-                        gH = 11.5f + (gIdx % 3) * 2.4f;
-                    }
-                    VfxMeshBuilder.drawPlasmaPillar(poseStack, gpPos.add(0.0, -0.2, 0.0), gH * gEnv, gRad * gEnv,
-                            timeSec * 3.8f + gIdx, 1.00f, 0.36f, 0.04f, 0.96f * gEnv);
-                }
+            // 3. Тонкий золотистый ореол у плеча (подсказывает, что глыба заряжена к броску!)
+            if (hovering) {
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(poseStack, p, camPos.subtract(p).normalize(),
+                        rNow * 1.38f, timeSec * 1.8f, 1.00f, 0.58f, 0.12f, 0.55f);
                 VfxMeshBuilder.endAdditive();
             }
         }
     }
 
-    // 7. «ПЕЧАТЬ ОГНЕННОЙ ЛИСЫ» (v0.47.0: 5-конечная магмовая звезда + 5 парящих резных фонарей-талисманов Кицунэ — НОЛЬ фигурок лис!)
-    private static class KitsuneSealEffect implements VfxEffect {
-        final Vec3 center; final float yaw, radius; final int maxAge; int age = 0;
+    // 6C. Рикошетящий обломок раскалённой магмы (реальная гравитация + 2 отскока от земли!)
+    private static class BouncingMagmaRockEffect implements VfxEffect {
+        Vec3 pos, prevPos, vel;
+        final float seed;
+        final List<Vec3> trail = new ArrayList<>(8);
+        int bounces = 0;
+        int age = 0;
 
-        KitsuneSealEffect(Vec3 center, float yaw, int duration, float radius) {
-            this.center = center; this.yaw = yaw; this.maxAge = Math.max(40, duration); this.radius = radius;
-            for (int i = 0; i < 32; i++) {
-                double a = RNG.nextDouble() * Math.PI * 2.0, r = Math.sqrt(RNG.nextDouble()) * radius * 0.85;
-                spawnEmber(center.add(Math.cos(a) * r, 0.3, Math.sin(a) * r),
-                        new Vec3(0.0, 0.14 + RNG.nextDouble() * 0.16, 0.0), 0.15f, 24,
-                        1.00f, i % 2 == 0 ? 0.78f : 0.28f, i % 2 == 0 ? 0.18f : 0.04f);
-            }
+        BouncingMagmaRockEffect(Vec3 start, Vec3 vel, float seed) {
+            this.pos = start; this.prevPos = start; this.vel = vel; this.seed = seed;
+            trail.add(start);
         }
 
         @Override
         public boolean tick() {
             age++;
-            if (age < maxAge - 14 && age % 3 == 0) {
-                for (int i = 0; i < 3; i++) {
-                    double a = RNG.nextDouble() * Math.PI * 2.0, r = 0.6 + RNG.nextDouble() * (radius * 0.88);
-                    spawnEmber(center.add(Math.cos(a) * r, 0.25 + RNG.nextDouble() * 1.4, Math.sin(a) * r),
-                            new Vec3(-Math.cos(a) * 0.04, 0.12, -Math.sin(a) * 0.04), 0.13f, 22,
-                            1.00f, i == 0 ? 0.82f : 0.34f, i == 0 ? 0.20f : 0.04f);
-                }
+            prevPos = pos;
+            vel = vel.add(0.0, -0.055, 0.0);
+            Vec3 next = pos.add(vel);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && !mc.level.getBlockState(BlockPos.containing(next)).getCollisionShape(mc.level, BlockPos.containing(next)).isEmpty()) {
+                bounces++;
+                if (bounces >= 3) return false;
+                vel = new Vec3(vel.x * 0.74, Math.max(0.24, Math.abs(vel.y) * 0.62), vel.z * 0.74);
+                pos = pos.add(0.0, 0.18, 0.0);
+            } else {
+                pos = next;
             }
-            return age < maxAge;
+            trail.add(pos);
+            if (trail.size() > 7) trail.remove(0);
+            if (age % 2 == 0) spawnEmber(pos, vel.scale(-0.08), 0.11f, 12, 1.00f, 0.48f, 0.06f);
+            return age < 38;
         }
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float open = Math.min(1.0f, cur / 10.0f);
-            float ease = 1.0f - (1.0f - open) * (1.0f - open);
-            float fade = cur > (maxAge - 14.0f) ? Math.max(0.0f, (maxAge - cur) / 14.0f) : 1.0f;
-            float env = ease * fade;
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float fade = age > 28 ? Math.max(0.0f, (38.0f - ((float) age + partialTick)) / 10.0f) : 1.0f;
 
-            // 1. Магмовая основа печати на земле (MOLTEN_CRUST)
-            VfxMeshBuilder.beginTranslucent(ModShaders.MOLTEN_CRUST);
-            VfxMeshBuilder.drawMoltenDisc3D(poseStack, center.add(0.0, 0.07, 0.0), radius * ease, yaw + timeSec * 0.06f, 1.0f, 1.0f, 1.0f, 0.90f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            // 2. Вращающиеся золотое и алое рунические кольца
-            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0.0, 0.12, 0.0), new Vec3(0.0, 1.0, 0.0),
-                    radius * 0.96f * ease, timeSec * 0.45f, 1.00f, 0.42f, 0.06f, 0.82f * fade);
-            VfxMeshBuilder.drawMagicRing(poseStack, center.add(0.0, 0.16, 0.0), new Vec3(0.0, 1.0, 0.0),
-                    radius * 0.56f * ease, -timeSec * 0.72f, 1.00f, 0.82f, 0.24f, 0.68f * fade);
-            VfxMeshBuilder.endAdditive();
-
-            // 3. Огненная 5-конечная звезда + 5 парящих резных 3D-фонарей-талисманов Кицунэ!
             VfxMeshBuilder.beginTranslucent(ModShaders.PHOENIX_FLAME);
-            for (int i = 0; i < 5; i++) {
-                double a1 = yaw + timeSec * 0.18 + i * (Math.PI * 2.0 / 5.0);
-                double a2 = yaw + timeSec * 0.18 + ((i + 2) % 5) * (Math.PI * 2.0 / 5.0);
-                Vec3 p1 = center.add(Math.cos(a1) * radius * 0.86 * ease, 0.15, Math.sin(a1) * radius * 0.86 * ease);
-                Vec3 p2 = center.add(Math.cos(a2) * radius * 0.86 * ease, 0.15, Math.sin(a2) * radius * 0.86 * ease);
-                VfxMeshBuilder.drawBeam(poseStack, p1, p2, 0.28f * fade, 1.00f, 0.52f, 0.08f, 0.92f * fade);
-
-                // Парящий фонарь-талисман над каждой вершиной звезды (плавно стягивается перед взрывом!)
-                double pull = cur > (maxAge - 14.0f) ? Math.max(0.2, 1.0 - (cur - (maxAge - 14.0f)) / 14.0) : 1.0;
-                Vec3 lanPos = center.add(Math.cos(a1) * radius * 0.86 * ease * pull,
-                        2.35 + Math.sin(timeSec * 3.2 + i * 1.25) * 0.35,
-                        Math.sin(a1) * radius * 0.86 * ease * pull);
-                VfxMeshBuilder.drawKitsuneTalisman3D(poseStack, lanPos, 0.95f * env,
-                        timeSec * 1.8f + (float) i, timeSec * 3.8f + (float) i,
-                        1.00f, 0.38f, 0.06f, 0.98f * fade);
+            VfxMeshBuilder.drawMoltenBoulder3D(poseStack, cur, 0.62f * fade, timeSec * 9.0f + seed, timeSec * 6.5f, seed + 0.8f,
+                    1.00f, 0.42f, 0.05f, 0.90f * fade);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.30f * fade, 1.00f, 0.36f, 0.04f, 0.80f * fade);
             }
             VfxMeshBuilder.endAdditive();
 
-            // 4. Финальная вспышка-корона пламени при обмене местами!
-            if (cur > maxAge - 16.0f) {
-                float wf = (float) Math.sin(((cur - (maxAge - 16.0f)) / 16.0f) * Math.PI);
-                VfxMeshBuilder.beginTranslucent(ModShaders.FLAME_WALL);
-                VfxMeshBuilder.drawFlameWallCurtain3D(poseStack, center, radius * 0.72f, yaw, 6.28318f,
-                        6.8f * wf, 10.0f, 36, 0.94f * wf);
-                VfxMeshBuilder.endAdditive();
+            VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
+            VfxMeshBuilder.drawMoltenBoulder3D(poseStack, cur, 0.56f * fade, timeSec * 9.0f + seed, timeSec * 6.5f, seed,
+                    0.24f, 0.11f, 0.09f, 0.95f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 7. «ОБМЕН КИЦУНЭ» — стремительная талисман-стрела, метящая цель А (0 AoE!)
+    private static class KitsuneDartEffect implements VfxEffect {
+        Vec3 pos, prevPos;
+        final Vec3 vel, dir;
+        final float scale;
+        final List<Vec3> trail = new ArrayList<>(10);
+        int age = 0;
+
+        KitsuneDartEffect(Vec3 start, Vec3 vel, float scale) {
+            this.pos = start; this.prevPos = start; this.vel = vel;
+            this.dir = vel.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : vel.normalize();
+            this.scale = scale;
+            trail.add(start);
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            prevPos = pos;
+            pos = pos.add(vel);
+            trail.add(pos);
+            if (trail.size() > 9) trail.remove(0);
+            spawnEmber(pos, vel.scale(-0.05), 0.11f, 10, 1.00f, age % 2 == 0 ? 0.80f : 0.36f, 0.10f);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && !mc.level.getBlockState(BlockPos.containing(pos)).isAir()) return false;
+            return age < 14;
+        }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            Vec3 cur = prevPos.lerp(pos, partialTick);
+            float fade = Math.max(0.0f, 1.0f - ((float) age + partialTick) / 14.0f);
+
+            VfxMeshBuilder.beginTranslucent(ModShaders.PHOENIX_FLAME);
+            VfxMeshBuilder.drawKitsuneTalisman3D(poseStack, cur, 0.42f * scale,
+                    timeSec * 12.0f, timeSec * 8.0f, 1.00f, 0.42f, 0.06f, 0.98f * fade);
+            if (trail.size() >= 2) {
+                VfxMeshBuilder.drawRibbon(poseStack, trail, camPos, 0.22f * scale * fade, 1.00f, 0.38f, 0.06f, 0.90f * fade);
             }
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+            VfxMeshBuilder.drawStar3D(poseStack, cur, 0.35f * scale * fade, timeSec * 6.0f, 1.00f, 0.92f, 0.42f, fade);
+            VfxMeshBuilder.endAdditive();
         }
     }
 
@@ -13345,49 +13434,114 @@ public class VfxEngine {
         }
     }
 
-    // 8. «ВОЗРОЖДЕНИЕ ФЕНИКСА» — огромные 12-бл. насыщенные ало-золотые крылья феникса за парящим игроком!
-    private static class PhoenixRebirthEffect implements VfxEffect {
-        final Vec3 takeoffPos; final int casterId, maxAge; final float halfSpan; int age = 0;
+    private static void triggerPhoenixSwoopVfx(Vec3 pos, Vec3 dir, int vfxId) {
+        EFFECTS.add(new PhoenixSwoopConeEffect(pos, dir));
+        for (VfxEffect eff : EFFECTS) {
+            if (eff instanceof PhoenixFlightWingsEffect pf && pf.vfxId == vfxId) {
+                pf.startSwoop();
+                return;
+            }
+        }
+    }
 
-        PhoenixRebirthEffect(Vec3 takeoffPos, int casterId, int duration, float halfSpan) {
-            this.takeoffPos = takeoffPos; this.casterId = casterId;
-            this.maxAge = Math.max(30, duration); this.halfSpan = halfSpan;
+    // 8A. «ПОЛЁТ ФЕНИКСА» — огромные 12-бл. машущие крылья, которые складываются в стрелу во время рывка!
+    private static class PhoenixFlightWingsEffect implements VfxEffect {
+        final int casterId, maxAge, vfxId;
+        final float halfSpan;
+        boolean swooping = false;
+        int swoopAge = 0;
+        int age = 0;
+
+        PhoenixFlightWingsEffect(int casterId, int duration, int vfxId, float halfSpan) {
+            this.casterId = casterId; this.maxAge = Math.max(30, duration);
+            this.vfxId = vfxId; this.halfSpan = halfSpan;
         }
 
-        @Override public boolean tick() { return ++age < maxAge; }
+        void startSwoop() {
+            this.swooping = true;
+            this.swoopAge = 0;
+        }
+
+        @Override
+        public boolean tick() {
+            age++;
+            if (swooping) {
+                swoopAge++;
+                return swoopAge < 12;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                Entity ent = mc.level.getEntity(casterId);
+                if (ent != null && ent.isAlive() && age % 2 == 0) {
+                    Vec3 look = ent.getLookAngle().normalize();
+                    Vec3 p = ent.position().add(0.0, 1.0, 0.0).subtract(look.scale(1.2));
+                    spawnEmber(p.add((RNG.nextDouble() - 0.5) * 1.4, (RNG.nextDouble() - 0.5) * 0.8, (RNG.nextDouble() - 0.5) * 1.4),
+                            look.scale(-0.08), 0.14f, 16, 1.00f, age % 4 == 0 ? 0.82f : 0.34f, 0.06f);
+                }
+            }
+            return age < maxAge;
+        }
 
         @Override
         public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
-            float cur = age + partialTick;
-            float open = Math.min(1.0f, cur / 8.0f);
-            float fade = cur > (maxAge - 14.0f) ? Math.max(0.0f, (maxAge - cur) / 14.0f) : 1.0f;
-
-            if (cur < 22.0f) {
-                float tf = 1.0f - cur / 22.0f;
-                VfxMeshBuilder.beginTranslucent(ModShaders.FLAME_WALL);
-                VfxMeshBuilder.drawFlameWallCurtain3D(poseStack, takeoffPos, 1.5f + 6.5f * (1.0f - tf), 0.0f, 6.28318f,
-                        4.2f * tf, 8.0f, 32, 0.94f * tf);
-                VfxMeshBuilder.endAdditive();
-            }
-
             Minecraft mc = Minecraft.getInstance();
             if (mc.level == null) return;
             Entity ent = mc.level.getEntity(casterId);
             if (ent == null || !ent.isAlive()) return;
             if (ent == mc.player && mc.options.getCameraType().isFirstPerson()) return;
 
+            float cur = (float) age + partialTick;
+            float open = Math.min(1.0f, cur / 8.0f);
+            float fade = swooping
+                    ? Math.max(0.0f, 1.0f - ((float) swoopAge + partialTick) / 12.0f)
+                    : (cur > (float) maxAge - 14.0f ? Math.max(0.0f, ((float) maxAge - cur) / 14.0f) : 1.0f);
+            float fold = swooping ? Math.min(0.85f, ((float) swoopAge + partialTick) * 0.35f) : 0.0f;
+
             Vec3 pPos = new Vec3(
                     ent.xo + (ent.getX() - ent.xo) * partialTick,
                     ent.yo + (ent.getY() - ent.yo) * partialTick + 1.25,
                     ent.zo + (ent.getZ() - ent.zo) * partialTick
             );
-            Vec3 look = ent.getViewVector(partialTick);
-            Vec3 flat = new Vec3(look.x, 0.0, look.z);
-            flat = flat.lengthSqr() < 1e-4 ? new Vec3(0.0, 0.0, 1.0) : flat.normalize();
+            Vec3 look = ent.getViewVector(partialTick).normalize();
+            Vec3 upVec = new Vec3(0.0, 1.0, 0.0);
 
             VfxMeshBuilder.beginTranslucent(ModShaders.PHOENIX_FLAME);
-            VfxMeshBuilder.drawPhoenixWings3D(poseStack, pPos.subtract(flat.scale(0.35)), flat, new Vec3(0.0, 1.0, 0.0),
-                    halfSpan, open, 0.0f, timeSec * 5.2f, 1.00f, 0.36f, 0.05f, 0.98f * fade);
+            VfxMeshBuilder.drawPhoenixWings3D(poseStack, pPos.subtract(look.scale(0.35)), look, upVec,
+                    halfSpan, open, fold, timeSec * (swooping ? 12.0f : 6.2f), 1.00f, 0.36f, 0.05f, 0.98f * fade);
+            VfxMeshBuilder.endAdditive();
+        }
+    }
+
+    // 8B. Свето-огненный ударный конус в момент старта «Рывка-Стрелы Феникса»!
+    private static class PhoenixSwoopConeEffect implements VfxEffect {
+        final Vec3 origin, dir;
+        int age = 0;
+        static final int MAX_AGE = 14;
+
+        PhoenixSwoopConeEffect(Vec3 origin, Vec3 dir) {
+            this.origin = origin;
+            this.dir = dir.lengthSqr() < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : dir.normalize();
+            for (int i = 0; i < 24; i++) {
+                double a = RNG.nextDouble() * Math.PI * 2.0, sp = 0.16 + RNG.nextDouble() * 0.32;
+                spawnEmber(origin, this.dir.scale(0.25).add(Math.cos(a) * sp, (RNG.nextDouble() - 0.5) * sp, Math.sin(a) * sp),
+                        0.15f, 14, 1.00f, i % 2 == 0 ? 0.84f : 0.32f, 0.06f);
+            }
+        }
+
+        @Override public boolean tick() { return ++age < MAX_AGE; }
+
+        @Override
+        public void render(PoseStack poseStack, Vec3 camPos, float partialTick, float timeSec) {
+            float t = ((float) age + partialTick) / (float) MAX_AGE;
+            float fade = Math.max(0.0f, 1.0f - t * t);
+            VfxMeshBuilder.beginTranslucent(ModShaders.PHOENIX_FLAME);
+            VfxMeshBuilder.drawVolumetricFlameSlash3D(poseStack, origin.add(dir.scale(t * 14.0)), dir,
+                    2.2f + t * 1.4f, 2.5f, 1.85f * fade, 0.0f, 1.00f, 0.42f, 0.05f, 0.96f * fade);
+            VfxMeshBuilder.endAdditive();
+
+            VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+            VfxMeshBuilder.drawMagicRing(poseStack, origin, dir, 1.2f + t * 3.8f, timeSec * 4.0f,
+                    1.00f, 0.82f, 0.24f, 0.88f * fade);
             VfxMeshBuilder.endAdditive();
         }
     }

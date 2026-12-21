@@ -4587,4 +4587,76 @@ public final class VfxMeshBuilder {
         }
         flush(bb);
     }
+
+    /**
+     * Скульптурная угловатая 3D «Вулканическая Глыба» (для «Сердца Вулкана» v0.48.0):
+     * 8-гранный асимметричный обломок скалы с фасеточными сколами (EARTH_STONE или PHOENIX_FLAME слой).
+     * При рисовании внутреннего слоя чуть большего масштаба сквозь трещины сияет раскалённая магма!
+     */
+    public static void drawMoltenBoulder3D(PoseStack poseStack, Vec3 center, float radius,
+                                           float rotY, float rotX, float seed,
+                                           float r, float g, float b, float a) {
+        if (radius <= 0.04f || a <= 0.01f) return;
+
+        int stacks = 5;
+        int slices = 7;
+        float cy = (float) Math.cos(rotY), sy = (float) Math.sin(rotY);
+        float cx = (float) Math.cos(rotX), sx = (float) Math.sin(rotX);
+
+        Matrix4f mat = poseStack.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+
+        for (int i = 0; i < stacks; i++) {
+            float v0 = (float) i / (float) stacks;
+            float v1 = (float) (i + 1) / (float) stacks;
+            double phi0 = (v0 - 0.5) * Math.PI;
+            double phi1 = (v1 - 0.5) * Math.PI;
+
+            for (int j = 0; j < slices; j++) {
+                float u0 = (float) j / (float) slices;
+                float u1 = (float) (j + 1) / (float) slices;
+                double th0 = u0 * Math.PI * 2.0;
+                double th1 = u1 * Math.PI * 2.0;
+
+                Vec3 p00 = boulderVertex(center, radius, phi0, th0, seed, cy, sy, cx, sx);
+                Vec3 p10 = boulderVertex(center, radius, phi0, th1, seed, cy, sy, cx, sx);
+                Vec3 p11 = boulderVertex(center, radius, phi1, th1, seed, cy, sy, cx, sx);
+                Vec3 p01 = boulderVertex(center, radius, phi1, th0, seed, cy, sy, cx, sx);
+
+                // Контрастная фасеточная светотень граней скалы
+                float shade = 0.72f + 0.28f * (float) Math.sin(phi0 + 0.8 + j * 1.1);
+                float cr = Math.min(1.0f, r * shade);
+                float cg = Math.min(1.0f, g * shade);
+                float cb = Math.min(1.0f, b * shade);
+
+                bb.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setUv(u0, v0).setColor(cr, cg, cb, a);
+                bb.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setUv(u1, v0).setColor(cr, cg, cb, a);
+                bb.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setUv(u1, v1).setColor(cr, cg, cb, a);
+                bb.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setUv(u0, v1).setColor(cr, cg, cb, a);
+            }
+        }
+        flush(bb);
+    }
+
+    private static Vec3 boulderVertex(Vec3 center, float radius, double phi, double theta,
+                                      float seed, float cy, float sy, float cx, float sx) {
+        double cp = Math.cos(phi);
+        double lx = cp * Math.cos(theta);
+        double ly = Math.sin(phi);
+        double lz = cp * Math.sin(theta);
+
+        // Детерминированные неровные грани и сколы камня (полюсы чуть сглажены, чтобы не рвать вершины)
+        double jag = 1.0 + 0.24 * Math.sin(theta * 3.0 + phi * 2.0 + seed)
+                         + 0.16 * Math.cos(theta * 5.0 - phi * 3.0 + seed * 1.7) * cp;
+        lx *= radius * jag;
+        ly *= radius * jag * 0.88;
+        lz *= radius * jag;
+
+        // Поворот вокруг X, затем вокруг Y
+        double ry = ly * cx - lz * sx;
+        double rz = ly * sx + lz * cx;
+        double fx = lx * cy + rz * sy;
+        double fz = -lx * sy + rz * cy;
+        return new Vec3(center.x + fx, center.y + ry, center.z + fz);
+    }
 }

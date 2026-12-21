@@ -332,6 +332,11 @@ public record VfxPayload(
     public static final int TYPE_KITSUNE_LINK_FLASH = 269;
     public static final int TYPE_KITSUNE_MARK = 270;
     public static final int TYPE_INFERNO_PORTAL_PULSE = 271;
+    public static final int TYPE_MOLTEN_BOULDER = 272;
+    public static final int TYPE_MOLTEN_BOULDER_STATE = 273;
+    public static final int TYPE_BOUNCING_MAGMA_ROCK = 274;
+    public static final int TYPE_KITSUNE_DART = 275;
+    public static final int TYPE_PHOENIX_SWOOP = 276;
 
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
