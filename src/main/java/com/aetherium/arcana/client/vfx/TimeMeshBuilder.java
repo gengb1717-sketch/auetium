@@ -40,7 +40,13 @@ public final class TimeMeshBuilder {
 
     private static Vec3[] basis(Vec3 normal) {
         Vec3 n = normal.lengthSqr() < 1e-6 ? new Vec3(0.0, 1.0, 0.0) : normal.normalize();
-        Vec3 ref = Math.abs(n.y) > 0.96 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
+        if (Math.abs(n.y) > 0.96) {
+            // Горизонтальная плоскость XZ: угол 0 -> +X, угол pi/2 -> +Z (совпадает с Math.atan2(z, x))
+            Vec3 r = new Vec3(1.0, 0.0, 0.0);
+            Vec3 f = new Vec3(0.0, 0.0, n.y >= 0.0 ? 1.0 : -1.0);
+            return new Vec3[]{r, f, n};
+        }
+        Vec3 ref = new Vec3(0.0, 1.0, 0.0);
         Vec3 r = n.cross(ref).normalize();
         Vec3 f = r.cross(n).normalize();
         return new Vec3[]{r, f, n};
@@ -62,13 +68,14 @@ public final class TimeMeshBuilder {
                                    Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3,
                                    float r, float g, float b, float a) {
         float s = shade(p0, p1, p2);
-        float cr = Math.min(1.0f, r * s);
-        float cg = Math.min(1.0f, g * s);
-        float cb = Math.min(1.0f, b * s);
-        bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setColor(cr, cg, cb, a);
-        bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setColor(cr, cg, cb, a);
-        bb.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setColor(cr, cg, cb, a);
-        bb.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setColor(cr, cg, cb, a);
+        float cr = Math.max(0.0f, Math.min(1.0f, r * s));
+        float cg = Math.max(0.0f, Math.min(1.0f, g * s));
+        float cb = Math.max(0.0f, Math.min(1.0f, b * s));
+        float ca = Math.max(0.0f, Math.min(1.0f, a));
+        bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setColor(cr, cg, cb, ca);
+        bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setColor(cr, cg, cb, ca);
+        bb.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setColor(cr, cg, cb, ca);
+        bb.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setColor(cr, cg, cb, ca);
     }
 
     private static void addUvQuad(BufferBuilder bb, Matrix4f mat,
@@ -77,10 +84,14 @@ public final class TimeMeshBuilder {
                                   Vec3 p2, float u2, float v2,
                                   Vec3 p3, float u3, float v3,
                                   float r, float g, float b, float a) {
-        bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(u0, v0).setColor(r, g, b, a);
-        bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(u1, v1).setColor(r, g, b, a);
-        bb.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setUv(u2, v2).setColor(r, g, b, a);
-        bb.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setUv(u3, v3).setColor(r, g, b, a);
+        float cr = Math.max(0.0f, Math.min(1.0f, r));
+        float cg = Math.max(0.0f, Math.min(1.0f, g));
+        float cb = Math.max(0.0f, Math.min(1.0f, b));
+        float ca = Math.max(0.0f, Math.min(1.0f, a));
+        bb.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(u0, v0).setColor(cr, cg, cb, ca);
+        bb.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(u1, v1).setColor(cr, cg, cb, ca);
+        bb.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setUv(u2, v2).setColor(cr, cg, cb, ca);
+        bb.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setUv(u3, v3).setColor(cr, cg, cb, ca);
     }
 
     private static void addLitBox(BufferBuilder bb, Matrix4f mat, Vec3 center,

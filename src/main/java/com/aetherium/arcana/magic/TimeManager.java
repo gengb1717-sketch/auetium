@@ -22,16 +22,17 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.HashMap;
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @EventBusSubscriber(modid = AetheriumMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class TimeManager {
 
-    private static final Map<UUID, TimeEntry> ENTRIES = new HashMap<>();
-    private static final Map<UUID, Integer> FALL_SAFE = new HashMap<>();
+    private static final Map<UUID, TimeEntry> ENTRIES = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> FALL_SAFE = new ConcurrentHashMap<>();
     private static boolean internalDamage = false;
 
     public static class TimeEntry {
@@ -178,22 +179,19 @@ public class TimeManager {
     }
 
     public static void detonateZeroSecondForCaster(ServerLevel level, UUID casterId, Vec3 center, double radius, float baseBonusDamage) {
-        Iterator<Map.Entry<UUID, TimeEntry>> it = ENTRIES.entrySet().iterator();
-        while (it.hasNext()) {
-            TimeEntry entry = it.next().getValue();
+        List<TimeEntry> snapshot = new ArrayList<>(ENTRIES.values());
+        for (TimeEntry entry : snapshot) {
             if (entry.level != level || !entry.zeroSecond || entry.stasisTicks <= 0) continue;
             if (casterId != null && entry.zeroCasterId != null && !casterId.equals(entry.zeroCasterId)) continue;
             LivingEntity entity = entry.entity;
             if (!entity.isAlive() || entity.isRemoved()) {
                 restoreAiIfNeeded(entry);
-                it.remove();
+                ENTRIES.remove(entity.getUUID(), entry);
+                syncClear(entry.level, entity);
                 continue;
             }
             if (entity.position().distanceTo(center) > radius + 3.5) continue;
             releaseAndDetonateZero(entry, baseBonusDamage, center);
-            if (entry.isEmpty()) {
-                it.remove();
-            }
         }
     }
 
@@ -233,7 +231,8 @@ public class TimeManager {
                     new VfxPayload(VfxPayload.TYPE_DEJA_VU_RIFT, mid.x, mid.y, mid.z, 0.0, 1.0, 0.0, 1.35f + Math.min(0.9f, stored * 0.02f)));
         }
 
-        if (entry.isEmpty()) {
+        if (!entity.isAlive() || entity.isRemoved() || entry.isEmpty()) {
+            ENTRIES.remove(entity.getUUID(), entry);
             syncClear(entry.level, entity);
         } else {
             sync(entry);
@@ -359,6 +358,7 @@ public class TimeManager {
 
     @SubscribeEvent
     public static void onKnockBack(LivingKnockBackEvent event) {
+        if (event.getEntity().level().isClientSide()) return;
         TimeEntry entry = ENTRIES.get(event.getEntity().getUUID());
         if (entry != null && entry.stasisTicks > 0) {
             event.setStrength(0.0f);
@@ -368,6 +368,7 @@ public class TimeManager {
 
     @SubscribeEvent
     public static void onLivingFall(LivingFallEvent event) {
+        if (event.getEntity().level().isClientSide()) return;
         if (FALL_SAFE.containsKey(event.getEntity().getUUID())) {
             event.setDamageMultiplier(0.0f);
             event.setDistance(0.0f);
@@ -376,6 +377,7 @@ public class TimeManager {
 
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
+        if (event.getEntity().level().isClientSide()) return;
         UUID id = event.getEntity().getUUID();
         FALL_SAFE.remove(id);
         TimeEntry entry = ENTRIES.remove(id);
@@ -395,32 +397,37 @@ public class TimeManager {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         if (!FALL_SAFE.isEmpty()) {
-            Iterator<Map.Entry<UUID, Integer>> fit = FALL_SAFE.entrySet().iterator();
-            while (fit.hasNext()) {
-                Map.Entry<UUID, Integer> e = fit.next();
+            for (Map.Entry<UUID, Integer> e : new ArrayList<>(FALL_SAFE.entrySet())) {
                 int left = e.getValue() - 1;
-                if (left <= 0) fit.remove();
-                else e.setValue(left);
+                if (left <= 0) FALL_SAFE.remove(e.getKey(), e.getValue());
+                else FALL_SAFE.replace(e.getKey(), e.getValue(), left);
             }
         }
 
         if (ENTRIES.isEmpty()) return;
-        Iterator<Map.Entry<UUID, TimeEntry>> it = ENTRIES.entrySet().iterator();
-        while (it.hasNext()) {
-            TimeEntry entry = it.next().getValue();
+        List<TimeEntry> toDetonate = null;
+        for (TimeEntry entry : new ArrayList<>(ENTRIES.values())) {
             LivingEntity entity = entry.entity;
             if (!entity.isAlive() || entity.isRemoved()) {
                 restoreAiIfNeeded(entry);
+                ENTRIES.remove(entity.getUUID(), entry);
                 syncClear(entry.level, entity);
-                it.remove();
                 continue;
+            }
+
+            if (entry.dejaVuTicks > 0) entry.dejaVuTicks--;
+            if (entry.debtTicks > 0) {
+                entry.debtTicks--;
+                if (entry.debtTicks <= 0) entry.storedDebt = 0.0f;
             }
 
             if (entry.stasisTicks > 0) {
                 entry.stasisTicks--;
                 if (entry.stasisTicks <= 0) {
                     if (entry.zeroSecond) {
-                        releaseAndDetonateZero(entry, 14.0f, entity.position());
+                        if (toDetonate == null) toDetonate = new ArrayList<>();
+                        toDetonate.add(entry);
+                        continue;
                     } else {
                         restoreAiIfNeeded(entry);
                         sync(entry);
@@ -443,20 +450,22 @@ public class TimeManager {
                 }
             }
 
-            if (entry.dejaVuTicks > 0) entry.dejaVuTicks--;
-            if (entry.debtTicks > 0) {
-                entry.debtTicks--;
-                if (entry.debtTicks <= 0) entry.storedDebt = 0.0f;
-            }
-
             if (entry.isEmpty()) {
+                ENTRIES.remove(entity.getUUID(), entry);
                 syncClear(entry.level, entity);
-                it.remove();
             } else {
                 entry.syncCounter++;
                 if (entry.syncCounter >= 10) {
                     entry.syncCounter = 0;
                     sync(entry);
+                }
+            }
+        }
+
+        if (toDetonate != null) {
+            for (TimeEntry entry : toDetonate) {
+                if (entry.zeroSecond) {
+                    releaseAndDetonateZero(entry, 14.0f, entry.entity.position());
                 }
             }
         }

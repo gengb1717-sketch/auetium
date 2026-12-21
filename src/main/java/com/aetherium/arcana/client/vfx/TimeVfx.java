@@ -617,9 +617,13 @@ public class TimeVfx {
             float cur = age + pt;
             float a = cur <= snapTick ? Math.min(1.0f, cur / 4.0f) : Math.max(0.0f, 1.0f - (cur - snapTick) / 14.0f);
             float spread;
+            Vec3 cutEnd = origin.add(dir.scale(length));
             if (cur < snapTick) {
                 float p = cur / snapTick;
-                spread = 0.72f * (1.0f - p * p * p);
+                spread = 0.78f * (1.0f - p * p * p);
+                VfxMeshBuilder.beginTranslucent(ModShaders.CHRONO_GLASS);
+                VfxMeshBuilder.drawVoidRiftTear(ps, origin, cutEnd, camPos, 0.14f, 0.45f + 0.55f * p, 2.3f, 0.45f, 0.94f, 0.90f, a * (0.28f + 0.35f * p));
+                VfxMeshBuilder.endAdditive();
             } else {
                 spread = 0.0f;
             }
@@ -629,9 +633,9 @@ public class TimeVfx {
             TimeMeshBuilder.drawClockHand3D(ps, origin.add(0.0, 0.08, 0.0), up, baseYaw - spread, length, 0.48f, 0.14f, 0.36f, 0.92f, 0.88f, a * 0.96f);
 
             if (cur >= snapTick - 0.5f) {
-                float ft = Math.max(0.0f, 1.0f - (cur - snapTick) / 10.0f);
+                float ft = Math.max(0.0f, Math.min(1.0f, 1.0f - (cur - snapTick) / 10.0f));
                 VfxMeshBuilder.beginTranslucent(ModShaders.CHRONO_GLASS);
-                VfxMeshBuilder.drawVoidRiftTear(ps, origin, origin.add(dir.scale(length)), camPos, 0.65f, ft, 2.3f, 1.0f, 0.96f, 0.94f, ft);
+                VfxMeshBuilder.drawVoidRiftTear(ps, origin, cutEnd, camPos, 0.68f, ft, 2.3f, 1.0f, 0.96f, 0.94f, ft);
                 VfxMeshBuilder.endAdditive();
             }
         }
