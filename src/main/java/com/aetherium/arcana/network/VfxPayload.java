@@ -359,6 +359,33 @@ public record VfxPayload(
     public static final int TYPE_TIME_ZERO_SECOND = 294;
     public static final int TYPE_TIME_ZERO_SECOND_END = 295;
 
+    // Awakened Gravity School VFX (v0.50.0 — Primordial Cosmos!)
+    public static final int TYPE_CAST_SIGIL_COSMOS = 296;
+    public static final int TYPE_ALTAR_RITUAL_COSMOS = 297;
+    public static final int TYPE_COSMOS_AWAKENING_RITUAL = 298;
+    public static final int TYPE_COSMOS_BURST = 299;
+    public static final int TYPE_WHITE_DWARF_PROJ = 300;
+    public static final int TYPE_MICRO_SINGULARITY = 301;
+    public static final int TYPE_MICRO_SINGULARITY_END = 302;
+    public static final int TYPE_VACUUM_WINGS = 303;
+    public static final int TYPE_VACUUM_SLAM = 304;
+    public static final int TYPE_FEROCIOUS_TIGER = 305;
+    public static final int TYPE_FEROCIOUS_TIGER_INVERT = 306;
+    public static final int TYPE_THREE_STARS_ORBIT = 307;
+    public static final int TYPE_THREE_STARS_LAUNCH = 308;
+    public static final int TYPE_STELLAR_PROJ = 309;
+    public static final int TYPE_NEUTRON_BEACON = 310;
+    public static final int TYPE_METEOR_RIFT_PORTAL = 311;
+    public static final int TYPE_METEOR_PLANETOID = 312;
+    public static final int TYPE_METEOR_RIFT_SPLIT = 313;
+    public static final int TYPE_VACUUM_DOME = 314;
+    public static final int TYPE_VACUUM_DOME_COLLAPSE = 315;
+    public static final int TYPE_GALAXY_IMPACT_CHARGE = 316;
+    public static final int TYPE_GALAXY_IMPACT_STRIKE = 317;
+    public static final int TYPE_GARGANTUA_ULT = 318;
+    public static final int TYPE_GARGANTUA_UPDATE = 319;
+    public static final int TYPE_GARGANTUA_BIG_BANG = 320;
+
     public static final Type<VfxPayload> TYPE = new Type<>(AetheriumMod.id("vfx_spawn"));
 
     public static final StreamCodec<ByteBuf, VfxPayload> STREAM_CODEC = new StreamCodec<>() {

@@ -52,6 +52,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case ICE -> VfxPayload.TYPE_ALTAR_RITUAL_ICE;
             case ICE_AWAKENED -> VfxPayload.TYPE_ALTAR_RITUAL_ICE_AWAKENED;
             case FIRE_AWAKENED -> VfxPayload.TYPE_ALTAR_RITUAL_FIRE_AWAKENED;
+            case GRAVITY_AWAKENED -> VfxPayload.TYPE_ALTAR_RITUAL_COSMOS;
             case SLIME -> VfxPayload.TYPE_ALTAR_RITUAL_SLIME;
             case GRAVITY -> VfxPayload.TYPE_ALTAR_RITUAL_GRAVITY;
             case ASH -> VfxPayload.TYPE_ALTAR_RITUAL_ASH;
@@ -75,7 +76,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case ICE, ICE_AWAKENED -> ChatFormatting.AQUA;
             case FIRE_AWAKENED -> ChatFormatting.GOLD;
             case SLIME -> ChatFormatting.GREEN;
-            case GRAVITY -> ChatFormatting.LIGHT_PURPLE;
+            case GRAVITY, GRAVITY_AWAKENED -> ChatFormatting.LIGHT_PURPLE;
             case ASH -> ChatFormatting.GOLD;
             case CLOUD -> ChatFormatting.WHITE;
             case CLOUD_AWAKENED -> ChatFormatting.YELLOW;
@@ -265,6 +266,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
             case FIRE_AWAKENED -> VfxPayload.TYPE_SOLAR_IMPACT;
                         case SLIME -> VfxPayload.TYPE_SLIME_SPLASH;
                         case GRAVITY -> VfxPayload.TYPE_GRAV_SHOCKWAVE;
+                        case GRAVITY_AWAKENED -> VfxPayload.TYPE_COSMOS_BURST;
                         case ASH -> VfxPayload.TYPE_ASH_BURST;
                         case CLOUD, CLOUD_AWAKENED -> VfxPayload.TYPE_CLOUD_IMPACT;
                         case EARTH -> VfxPayload.TYPE_EARTH_SEISMIC_BURST;

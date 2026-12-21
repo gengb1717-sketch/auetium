@@ -73,7 +73,11 @@ public enum MagicSchool {
 
     FIRE_AWAKENED("fire_awakened", "Первородное Пламя [Пробужд.]", RarityTier.AWAKENED, 0, false, false,
             "Пробудите Школу Пламени на Пробуждающем Алтаре с Пером Первородного Феникса",
-            0xFF5E1A, 1.00f, 0.38f, 0.10f);
+            0xFF5E1A, 1.00f, 0.38f, 0.10f),
+
+    GRAVITY_AWAKENED("gravity_awakened", "Первозданный Космос [Пробужд.]", RarityTier.AWAKENED, 0, false, false,
+            "Пробудите Школу Гравитации на Пробуждающем Алтаре с Сердцем Сингулярности",
+            0xC084FC, 0.75f, 0.52f, 0.99f);
 
     public enum RarityTier {
         COMMON("Обычная", 0xD8D8E6),
@@ -141,8 +145,8 @@ public enum MagicSchool {
     public float getB() { return b; }
 
     public boolean isAwakenedForm() { return this.rarity == RarityTier.AWAKENED; }
-    public MagicSchool getAwakenedForm() { return this == CLOUD ? CLOUD_AWAKENED : (this == ICE ? ICE_AWAKENED : (this == FIRE ? FIRE_AWAKENED : null)); }
-    public MagicSchool getBaseSchool() { return this == CLOUD_AWAKENED ? CLOUD : (this == ICE_AWAKENED ? ICE : (this == FIRE_AWAKENED ? FIRE : this)); }
+    public MagicSchool getAwakenedForm() { return this == CLOUD ? CLOUD_AWAKENED : (this == ICE ? ICE_AWAKENED : (this == FIRE ? FIRE_AWAKENED : (this == GRAVITY ? GRAVITY_AWAKENED : null))); }
+    public MagicSchool getBaseSchool() { return this == CLOUD_AWAKENED ? CLOUD : (this == ICE_AWAKENED ? ICE : (this == FIRE_AWAKENED ? FIRE : (this == GRAVITY_AWAKENED ? GRAVITY : this))); }
     public boolean canBeAwakened() { return getAwakenedForm() != null; }
 
     public boolean isUnlockedFor(WizardData wizardData) {

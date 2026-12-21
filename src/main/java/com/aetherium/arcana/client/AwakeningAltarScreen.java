@@ -64,7 +64,7 @@ public class AwakeningAltarScreen extends AbstractContainerScreen<AwakeningAltar
             boolean hasRelic = creative || (req != null && relic.is(req));
             boolean enoughXp = creative || xp >= AwakeningAltarBlockEntity.AWAKEN_XP_COST;
             awakenButton.active = hasRelic && enoughXp;
-            String ic = (sch == MagicSchool.ICE) ? "❄" : ((sch == MagicSchool.FIRE) ? "🔥" : "☀");
+            String ic = (sch == MagicSchool.ICE) ? "❄" : ((sch == MagicSchool.FIRE) ? "🔥" : ((sch == MagicSchool.GRAVITY) ? "✦" : "☀"));
             if (creative) awakenButton.setMessage(Component.literal(ic + " ПРОБУДИТЬ ШКОЛУ (Креатив) " + ic));
             else if (!hasRelic) awakenButton.setMessage(Component.literal("Нужен: " + (req != null ? req.getDescription().getString() : "Реликвия")));
             else if (!enoughXp) awakenButton.setMessage(Component.literal("Нужно " + AwakeningAltarBlockEntity.AWAKEN_XP_COST + " ур. XP"));
@@ -111,10 +111,11 @@ public class AwakeningAltarScreen extends AbstractContainerScreen<AwakeningAltar
         if (grim.isEmpty() || !(grim.getItem() instanceof GrimoireItem)) {
             gg.drawString(this.font, "Положите Гримуар с базовой школой", px, 38, 0xFFE8B8, true);
             gg.drawString(this.font, "и Реликвию Пробуждения слева.", px, 51, 0xC8D8F0, false);
-            gg.drawString(this.font, "Доступные Пробуждения:", px, 69, 0x70D8FF, true);
-            gg.drawString(this.font, "• Облака + Амулет Солнца", px, 79, 0xFFFFE888, false);
-            gg.drawString(this.font, "• Лёд + Сердце Вечной Зимы", px, 89, 0x8CF6FF, false);
-            gg.drawString(this.font, "• Пламя + Перо Феникса", px, 99, 0xFF8C42, false);
+            gg.drawString(this.font, "Доступные Пробуждения:", px, 62, 0x70D8FF, true);
+            gg.drawString(this.font, "• Облака + Амулет Солнца", px, 71, 0xFFFFE888, false);
+            gg.drawString(this.font, "• Лёд + Сердце Вечной Зимы", px, 80, 0x8CF6FF, false);
+            gg.drawString(this.font, "• Пламя + Перо Феникса", px, 89, 0xFF8C42, false);
+            gg.drawString(this.font, "• Гравитация + Сердце Сингулярн.", px, 98, 0xC88CFF, false);
             return;
         }
         GrimoireData data = GrimoireItem.getData(grim);
@@ -133,16 +134,17 @@ public class AwakeningAltarScreen extends AbstractContainerScreen<AwakeningAltar
             gg.drawString(this.font, "Реликвия: " + (req != null ? req.getDescription().getString() : "-"), px, 51, hasRelic ? 0xFF7BFFAA : 0xFFFF7A88, false);
             boolean ice = (sch == MagicSchool.ICE);
             boolean fire = (sch == MagicSchool.FIRE);
-            String desc1 = ice ? "• 8 колоссальных заклинаний Вечной Мерзлоты" : (fire ? "• 8 заклинаний Первородного Пламени" : "• Полностью новые 8 заклинаний (Солнце и Буря)");
-            String desc2 = ice ? "• Ледяной лотос, песочные часы, смерч, аврора!" : (fire ? "• Глыба, обмен Кицунэ, полёт, врата, солнце!" : "• Грозы, сон, облачный остров, облачная форма!");
-            int col2 = ice ? 0x8CF6FF : (fire ? 0xFF9E54 : 0xFFE688);
+            boolean grav = (sch == MagicSchool.GRAVITY);
+            String desc1 = ice ? "• 8 колоссальных заклинаний Вечной Мерзлоты" : (fire ? "• 8 заклинаний Первородного Пламени" : (grav ? "• 8 заклинаний Первозданного Космоса" : "• Полностью новые 8 заклинаний (Солнце и Буря)"));
+            String desc2 = ice ? "• Ледяной лотос, песочные часы, смерч, аврора!" : (fire ? "• Глыба, обмен Кицунэ, полёт, врата, солнце!" : (grav ? "• Звёзды, метеор, вакуум, Галактический Удар!" : "• Грозы, сон, облачный остров, облачная форма!"));
+            int col2 = ice ? 0x8CF6FF : (fire ? 0xFF9E54 : (grav ? 0xD49CFF : 0xFFE688));
             gg.drawString(this.font, desc1, px, 66, 0xDCEBFF, false);
             gg.drawString(this.font, "• Возврат 100% очков + 2 бонусных очка магии", px, 79, 0x84FF9E, false);
             gg.drawString(this.font, desc2, px, 92, col2, false);
         } else {
             gg.drawString(this.font, "Текущая школа: " + sch.getDisplayName(), px, 40, 0xFF000000 | sch.getColorHex(), true);
-            gg.drawString(this.font, "Доступны: Облака, Лёд и Пламя", px, 58, 0xFFE688, false);
-            gg.drawString(this.font, "(Амулет / Сердце Зимы / Перо Феникса).", px, 72, 0xC8D8F0, false);
+            gg.drawString(this.font, "Доступны: Облака, Лёд, Пламя,", px, 58, 0xFFE688, false);
+            gg.drawString(this.font, "Гравитация (с реликвией).", px, 72, 0xC8D8F0, false);
         }
     }
 

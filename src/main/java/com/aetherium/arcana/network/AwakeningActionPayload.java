@@ -83,18 +83,19 @@ public record AwakeningActionPayload(BlockPos pos, int actionType) implements Cu
 
                 boolean isIceAw = (awakened == MagicSchool.ICE_AWAKENED);
                 boolean isFireAw = (awakened == MagicSchool.FIRE_AWAKENED);
-                level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.90f, isIceAw ? 1.65f : (isFireAw ? 0.92f : 1.45f));
-                level.playSound(null, msg.pos, isIceAw ? SoundEvents.GLASS_BREAK : (isFireAw ? SoundEvents.BLAZE_SHOOT : SoundEvents.LIGHTNING_BOLT_THUNDER),
-                        SoundSource.BLOCKS, 1.45f, isIceAw ? 0.72f : (isFireAw ? 0.78f : 1.15f));
-                level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 1.05f, isIceAw ? 1.40f : (isFireAw ? 1.05f : 1.20f));
+                boolean isGravAw = (awakened == MagicSchool.GRAVITY_AWAKENED);
+                level.playSound(null, msg.pos, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 1.05f, isIceAw ? 1.65f : (isFireAw ? 0.92f : (isGravAw ? 0.62f : 1.45f)));
+                level.playSound(null, msg.pos, isIceAw ? SoundEvents.GLASS_BREAK : (isFireAw ? SoundEvents.BLAZE_SHOOT : (isGravAw ? SoundEvents.BEACON_ACTIVATE : SoundEvents.LIGHTNING_BOLT_THUNDER)),
+                        SoundSource.BLOCKS, 1.45f, isIceAw ? 0.72f : (isFireAw ? 0.78f : (isGravAw ? 0.68f : 1.15f)));
+                level.playSound(null, msg.pos, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 1.05f, isIceAw ? 1.40f : (isFireAw ? 1.05f : (isGravAw ? 0.85f : 1.20f)));
                 level.playSound(null, msg.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.10f, 1.25f);
 
-                int ritualType = isIceAw ? VfxPayload.TYPE_ICE_AWAKENING_RITUAL : (isFireAw ? VfxPayload.TYPE_FIRE_AWAKENING_RITUAL : VfxPayload.TYPE_AWAKENING_RITUAL);
-                PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 128.0,
-                        new VfxPayload(ritualType, cx, cy, cz, 0, 74, 0, 2.2f));
+                int ritualType = isIceAw ? VfxPayload.TYPE_ICE_AWAKENING_RITUAL : (isFireAw ? VfxPayload.TYPE_FIRE_AWAKENING_RITUAL : (isGravAw ? VfxPayload.TYPE_COSMOS_AWAKENING_RITUAL : VfxPayload.TYPE_AWAKENING_RITUAL));
+                PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 140.0,
+                        new VfxPayload(ritualType, cx, cy, cz, 0, 80, 0, 2.5f));
 
-                String sym = isIceAw ? "❄" : (isFireAw ? "🔥" : "☀");
-                ChatFormatting titleCol = isIceAw ? ChatFormatting.AQUA : (isFireAw ? ChatFormatting.RED : ChatFormatting.GOLD);
+                String sym = isIceAw ? "❄" : (isFireAw ? "🔥" : (isGravAw ? "✦" : "☀"));
+                ChatFormatting titleCol = isIceAw ? ChatFormatting.AQUA : (isFireAw ? ChatFormatting.RED : (isGravAw ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD));
                 String starterName = starter != null ? starter.getDisplayName() : "стартовый скилл";
                 player.sendSystemMessage(Component.literal(sym + " ПРОБУЖДЕНИЕ СВЕРШИЛОСЬ! ").withStyle(titleCol)
                         .append(Component.literal("Гримуар возвысился до «" + awakened.getDisplayName() + "»!").withStyle(isIceAw ? ChatFormatting.WHITE : ChatFormatting.YELLOW))

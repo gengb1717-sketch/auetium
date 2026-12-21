@@ -47,6 +47,10 @@ public class ModShaders {
     public static ShaderInstance CHRONO_GLASS;
     public static ShaderInstance CHRONO_DIAL;
     public static ShaderInstance CHRONO_SAND;
+    public static ShaderInstance COSMOS_SKY;
+    public static ShaderInstance SINGULARITY_LENS;
+    public static ShaderInstance GALAXY_IMPACT;
+    public static ShaderInstance STELLAR_SURFACE;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -221,6 +225,26 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_chrono_sand"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> CHRONO_SAND = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_cosmos_sky"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> COSMOS_SKY = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_singularity_lens"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> SINGULARITY_LENS = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_galaxy_impact"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> GALAXY_IMPACT = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_stellar_surface"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> STELLAR_SURFACE = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

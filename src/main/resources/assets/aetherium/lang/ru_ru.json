@@ -36,5 +36,6 @@
   "block.aetherium.solid_cloud": "Твёрдое Облако",
   "item.aetherium.frost_heart_relic": "Сердце Вечной Зимы",
   "entity.aetherium.ice_hourglass": "Ледяные Песочные Часы",
-  "item.aetherium.phoenix_feather_relic": "Перо Первородного Феникса"
+  "item.aetherium.phoenix_feather_relic": "Перо Первородного Феникса",
+  "item.aetherium.singularity_core_relic": "Сердце Сингулярности"
 }

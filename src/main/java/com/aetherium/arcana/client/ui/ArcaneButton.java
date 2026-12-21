@@ -23,6 +23,7 @@ public class ArcaneButton extends Button {
         PRIMARY_CLOUD_AWAKENED,
         PRIMARY_ICE_AWAKENED,
         PRIMARY_FIRE_AWAKENED,
+        PRIMARY_GRAVITY_AWAKENED,
         PRIMARY_EARTH,
         PRIMARY_VOID,
         PRIMARY_STARS,
@@ -76,6 +77,12 @@ public class ArcaneButton extends Button {
                 borderCol = active ? 0xFFFF7B29 : 0xFF7D3418;
                 accentCol = 0xFFFFE47A;
                 textCol = active ? 0xFFFFF4D6 : 0xFFA68674;
+            }
+            case PRIMARY_GRAVITY_AWAKENED -> {
+                bgTop = 0xEE1C0A38; bgBot = 0xEE080214;
+                borderCol = active ? 0xFFD08CFF : 0xFF5D2D8A;
+                accentCol = 0xFFFFE680;
+                textCol = active ? 0xFFF8EBFF : 0xFF9A7CB8;
             }
             case PRIMARY_ICE_AWAKENED -> {
                 bgTop = 0xEE082442; bgBot = 0xEE041126;

@@ -28,11 +28,12 @@ public class AwakeningAltarRenderer implements BlockEntityRenderer<AwakeningAlta
         MagicSchool sch = hasGrim ? GrimoireItem.getData(grimoire).getSchool() : MagicSchool.NONE;
         boolean isIceMode = (sch == MagicSchool.ICE || sch == MagicSchool.ICE_AWAKENED || relic.is(com.aetherium.arcana.registry.ModItems.FROST_HEART_RELIC.get()));
         boolean isFireMode = (sch == MagicSchool.FIRE || sch == MagicSchool.FIRE_AWAKENED || relic.is(com.aetherium.arcana.registry.ModItems.PHOENIX_FEATHER_RELIC.get()));
-        boolean goldenReady = (hasRelic || sch.isAwakenedForm()) && !isIceMode && !isFireMode;
+        boolean isGravMode = (sch == MagicSchool.GRAVITY || sch == MagicSchool.GRAVITY_AWAKENED || relic.is(com.aetherium.arcana.registry.ModItems.SINGULARITY_CORE_RELIC.get()));
+        boolean goldenReady = (hasRelic || sch.isAwakenedForm()) && !isIceMode && !isFireMode && !isGravMode;
         VfxEngine.queueAltarAura(be.getBlockPos(), hasGrim || hasRelic,
-                isIceMode ? 0.42f : (isFireMode ? 1.00f : (goldenReady ? 1.00f : 0.68f)),
-                isIceMode ? 0.94f : (isFireMode ? 0.36f : (goldenReady ? 0.88f : 0.86f)),
-                isIceMode ? 1.00f : (isFireMode ? 0.08f : (goldenReady ? 0.36f : 1.00f)));
+                isIceMode ? 0.42f : (isFireMode ? 1.00f : (isGravMode ? 0.78f : (goldenReady ? 1.00f : 0.68f))),
+                isIceMode ? 0.94f : (isFireMode ? 0.36f : (isGravMode ? 0.34f : (goldenReady ? 0.88f : 0.86f))),
+                isIceMode ? 1.00f : (isFireMode ? 0.08f : (isGravMode ? 1.00f : (goldenReady ? 0.36f : 1.00f))));
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
         float t = gameTime + partialTick;

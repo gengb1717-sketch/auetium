@@ -51,7 +51,7 @@ public class SpellHudOverlay {
         MagicSchool school = data.getSchool();
         boolean isIce = school == MagicSchool.ICE || school == MagicSchool.ICE_AWAKENED;
         boolean isSlime = school == MagicSchool.SLIME;
-        boolean isGrav = school == MagicSchool.GRAVITY;
+        boolean isGrav = school == MagicSchool.GRAVITY || school == MagicSchool.GRAVITY_AWAKENED;
         boolean isAsh = school == MagicSchool.ASH;
         boolean isCloud = school == MagicSchool.CLOUD;
         boolean isEarth = school == MagicSchool.EARTH;
