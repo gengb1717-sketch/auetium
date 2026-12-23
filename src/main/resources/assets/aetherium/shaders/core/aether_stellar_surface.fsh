@@ -42,28 +42,26 @@ void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    vec3 crossN = cross(dFdx(vViewPos), dFdy(vViewPos));
-    float lenN = length(crossN);
-    vec3 N = (lenN > 1e-5) ? (crossN / lenN) : vec3(0.0, 1.0, 0.0);
     float lenV = length(vViewPos);
     vec3 V = (lenV > 1e-5) ? (-vViewPos / lenV) : vec3(0.0, 0.0, 1.0);
+    vec3 N = normalize(cross(dFdx(vViewPos), dFdy(vViewPos)) + vec3(0.0, 0.0001, 0.0));
     float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
-    float fresnel = pow(1.0 - ndotv, 1.8);
+    float fresnel = pow(1.0 - ndotv, 1.65);
 
-    // Convective boiling granules
-    vec2 p = vec2(uv.x * 8.0 + t * 0.45, uv.y * 4.5 - t * 0.30);
+    vec2 p = vec2(uv.x * 9.0 + t * 0.55, uv.y * 5.0 - t * 0.35);
     float w = fbm(p);
-    float gran = fbm(p * 1.9 + vec2(w * 2.2, -w * 1.6));
-    float flare = smoothstep(0.58, 0.84, gran);
+    float gran = fbm(p * 2.1 + vec2(w * 2.4, -w * 1.8));
+    float spot = smoothstep(0.32, 0.16, gran);
+    float flare = smoothstep(0.54, 0.80, gran);
 
-    vec3 darkSpot = vertexColor.rgb * 0.24;
-    vec3 midPlasma = vertexColor.rgb * 1.05;
-    vec3 hotCore = mix(vertexColor.rgb, vec3(1.0, 0.98, 0.94), 0.78);
+    vec3 sunspot = vertexColor.rgb * 0.14;
+    vec3 midPlasma = vertexColor.rgb * 1.15;
+    vec3 hotCore = mix(vertexColor.rgb, vec3(1.0, 0.99, 0.95), 0.84);
 
-    vec3 col = mix(darkSpot, midPlasma, gran);
-    col = mix(col, hotCore, flare * 0.85 + fresnel * 0.65);
+    vec3 col = mix(midPlasma, sunspot, spot * 0.85);
+    col = mix(col, hotCore, flare * 0.90 + fresnel * 0.78);
 
-    float alpha = clamp(vertexColor.a * (0.90 + fresnel * 0.10), 0.0, 1.0);
+    float alpha = clamp(vertexColor.a, 0.0, 1.0);
     if (alpha < 0.02) discard;
     fragColor = vec4(col, alpha) * ColorModulator;
 }

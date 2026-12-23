@@ -51,6 +51,7 @@ public class ModShaders {
     public static ShaderInstance SINGULARITY_LENS;
     public static ShaderInstance GALAXY_IMPACT;
     public static ShaderInstance STELLAR_SURFACE;
+    public static ShaderInstance METEOR_CRUST;
     public static ShaderInstance MAGIC_RING;
     public static ShaderInstance EMBER_GLOW;
 
@@ -245,6 +246,11 @@ public class ModShaders {
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_stellar_surface"),
                         DefaultVertexFormat.POSITION_TEX_COLOR),
                 shader -> STELLAR_SURFACE = shader
+        );
+        event.registerShader(
+                new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_meteor_crust"),
+                        DefaultVertexFormat.POSITION_TEX_COLOR),
+                shader -> METEOR_CRUST = shader
         );
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), AetheriumMod.id("aether_magic_ring"),

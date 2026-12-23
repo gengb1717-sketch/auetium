@@ -17,6 +17,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Quaternionf;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -80,7 +81,7 @@ public class CosmosVfx {
             }
             case VfxPayload.TYPE_STELLAR_PROJ -> {
                 int kind = (int) p.scale();
-                float rad = kind == 0 ? 1.25f : (kind == 1 ? 1.05f : (kind == 2 ? 0.72f : 0.78f));
+                float rad = kind == 0 ? 2.15f : (kind == 1 ? 1.75f : (kind == 2 ? 1.15f : 0.95f));
                 EFFECTS.add(new StellarProjEffect(pos, d, kind, rad));
             }
             case VfxPayload.TYPE_NEUTRON_BEACON -> EFFECTS.add(new NeutronBeaconEffect(pos, (int) p.dy(), p.scale()));
@@ -104,10 +105,7 @@ public class CosmosVfx {
             }
             case VfxPayload.TYPE_GARGANTUA_ULT -> EFFECTS.add(new GargantuaUltEffect((int) p.dx(), pos, (int) p.dy(), p.scale()));
             case VfxPayload.TYPE_GARGANTUA_UPDATE -> {
-                int id = (int) p.dx();
-                for (CosmosEffect e : EFFECTS) {
-                    if (e instanceof GargantuaUltEffect gu && gu.vfxId == id) gu.targetPos = pos;
-                }
+                // Stationary in v0.50.1 — no rubber-banding movement
             }
             case VfxPayload.TYPE_GARGANTUA_BIG_BANG -> {
                 int id = (int) p.dx();
@@ -414,8 +412,8 @@ public class CosmosVfx {
             for (int i = 0; i < 3; i++) {
                 if (launched[i]) continue;
                 double ang = t * 1.4 + i * (Math.PI * 2.0 / 3.0);
-                Vec3 sp = lastPos.add(Math.cos(ang) * 2.8, 3.2 + Math.sin(t * 2.8 + i) * 0.25, Math.sin(ang) * 2.8);
-                float rad = i == 0 ? 0.78f : (i == 1 ? 0.68f : 0.48f);
+                Vec3 sp = lastPos.add(Math.cos(ang) * 3.4, 3.8 + Math.sin(t * 2.8 + i) * 0.28, Math.sin(ang) * 3.4);
+                float rad = i == 0 ? 1.25f : (i == 1 ? 1.05f : 0.78f);
                 CosmosMeshBuilder.drawStarWithCorona3D(ps, sp, rad * env, i, timeSec, env);
             }
         }
@@ -439,18 +437,34 @@ public class CosmosVfx {
         public void render(PoseStack ps, Vec3 camPos, Quaternionf camRot, float pt, float timeSec) {
             float cur = age + pt;
             float env = Math.min(1.0f, Math.min(cur / 6.0f, (maxAge - cur) / 8.0f));
-            CosmosMeshBuilder.drawStarWithCorona3D(ps, center, 0.92f * env, 2, timeSec * 2.5f, env);
-            double ang = (cur / 20.0) * 3.4;
+            CosmosMeshBuilder.drawStarWithCorona3D(ps, center, 1.35f * env, 2, timeSec * 3.2f, env);
+            double ang = (cur / 20.0) * 3.8;
             Vec3 jet = new Vec3(Math.cos(ang), 0.0, Math.sin(ang));
+            Vec3 side = new Vec3(-jet.z, 0.0, jet.x);
+            Vec3 up = new Vec3(0.0, 1.0, 0.0);
             Vec3 pA = center.add(jet.scale(jetLen * env));
             Vec3 pB = center.subtract(jet.scale(jetLen * env));
 
-            VfxMeshBuilder.beginTranslucent(ModShaders.COSMOS_SKY);
-            VfxMeshBuilder.drawBeam(ps, pB, pA, 0.85f * env, 0.72f, 0.36f, 1.0f, 0.86f * env);
-            VfxMeshBuilder.endAdditive();
+            // Два круглых 3D сужающихся релятивистских джета (без плоских прямоугольных досок!)
+            CosmosMeshBuilder.drawTaperedJet3D(ps, center, pA, 0.78f * env, 0.12f * env, 12, 0.64f, 0.32f, 1.0f, 0.82f * env, false);
+            CosmosMeshBuilder.drawTaperedJet3D(ps, center, pA, 0.34f * env, 0.04f * env, 10, 0.56f, 0.96f, 1.0f, env, true);
+            CosmosMeshBuilder.drawTaperedJet3D(ps, center, pB, 0.78f * env, 0.12f * env, 12, 0.64f, 0.32f, 1.0f, 0.82f * env, false);
+            CosmosMeshBuilder.drawTaperedJet3D(ps, center, pB, 0.34f * env, 0.04f * env, 10, 0.56f, 0.96f, 1.0f, env, true);
+
+            // Спиральная энергетическая лента, обвивающая оба джета
             if (ModShaders.STAR_LIGHT != null) {
                 VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
-                VfxMeshBuilder.drawBeam(ps, pB, pA, 0.34f * env, 0.56f, 0.94f, 1.0f, env);
+                for (int sgn : new int[]{-1, 1}) {
+                    List<Vec3> helix = new ArrayList<>(20);
+                    for (int s = 0; s <= 18; s++) {
+                        float f = s / 18.0f;
+                        double ha = f * Math.PI * 6.0 - timeSec * 14.0;
+                        double hr = (0.72 * (1.0 - f) + 0.18) * env;
+                        helix.add(center.add(jet.scale(sgn * f * jetLen * env))
+                                .add(side.scale(Math.cos(ha) * hr)).add(up.scale(Math.sin(ha) * hr)));
+                    }
+                    VfxMeshBuilder.drawRibbon(ps, helix, camPos, 0.18f * env, 0.72f, 0.94f, 1.0f, 0.78f * env);
+                }
                 VfxMeshBuilder.endAdditive();
             }
         }
@@ -566,8 +580,13 @@ public class CosmosVfx {
             float cur = age + pt;
             float env = Math.min(1.0f, Math.min(cur / 7.0f, (maxAge - cur) / 12.0f));
             Vec3 up = new Vec3(0.0, 1.0, 0.0);
-            CosmosMeshBuilder.drawCosmosPortalDisc3D(ps, center, up, radius * env, 36, 0.96f, 0.80f, 1.0f, 0.96f * env);
-            CosmosMeshBuilder.drawGravityTorusRing3D(ps, ModShaders.GALAXY_IMPACT, center, up, radius * env, 0.65f * env, 36, 6, timeSec * 1.8f, 1.0f, 0.72f, 1.0f, env);
+            CosmosMeshBuilder.drawCosmosPortalDisc3D(ps, center, up, radius * env, 48, 0.98f, 0.94f, 1.0f, 0.98f * env);
+            CosmosMeshBuilder.drawGravityTorusRing3D(ps, ModShaders.GALAXY_IMPACT, center, up, radius * env, 0.72f * env, 44, 8, timeSec * 1.6f, 1.0f, 0.72f, 1.0f, env);
+            if (ModShaders.MAGIC_RING != null) {
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(ps, center.add(0.0, -0.35, 0.0), up, radius * 1.18f * env, -timeSec * 1.4f, 0.84f, 0.42f, 1.0f, 0.90f * env);
+                VfxMeshBuilder.endAdditive();
+            }
         }
     }
 
@@ -598,19 +617,45 @@ public class CosmosVfx {
         public void render(PoseStack ps, Vec3 camPos, Quaternionf camRot, float pt, float timeSec) {
             float t = Math.min(1.0f, (age + pt) / 32.0f);
             Vec3 cur = start.lerp(target, Math.pow(t, 1.45));
-            // Огромный раскалённый планетоид + 6 орбитальных астероидов
-            if (ModShaders.MOLTEN_CRUST != null) {
-                VfxMeshBuilder.beginTranslucent(ModShaders.MOLTEN_CRUST);
-                VfxMeshBuilder.drawMoltenBoulder3D(ps, cur, 3.85f, timeSec * 1.8f, timeSec * 1.2f, 2.7f, 0.94f, 0.62f, 1.0f, 0.98f);
-                for (int i = 0; i < 6; i++) {
-                    double ang = timeSec * 2.6 + i * (Math.PI / 3.0);
-                    Vec3 ap = cur.add(Math.cos(ang) * 5.8, Math.sin(ang * 1.5) * 2.6, Math.sin(ang) * 5.8);
-                    VfxMeshBuilder.drawRockBoulder(ps, ap, 0.95f, timeSec * 4.0f + i, timeSec * 3.0f, i * 1.9f, 0.75f, 0.52f, 0.95f, 0.95f);
+            // 1. Твёрдый (opaque) 18x28 исполинский планетоид с кратерами и трещинами магмы
+            if (ModShaders.METEOR_CRUST != null) {
+                CosmosMeshBuilder.drawPlanetoid3D(ps, ModShaders.METEOR_CRUST, cur, 5.2f, timeSec * 1.2f, timeSec * 0.85f, 2.7f, 1.0f, 18, 28, 1.0f, 1.0f, 1.0f);
+                for (int i = 0; i < 8; i++) {
+                    double ang = timeSec * 2.2 + i * (Math.PI * 0.25);
+                    Vec3 ap = cur.add(Math.cos(ang) * (7.2 + (i % 2) * 1.4), Math.sin(ang * 1.4 + i) * 3.4, Math.sin(ang) * (7.2 + (i % 2) * 1.4));
+                    CosmosMeshBuilder.drawPlanetoid3D(ps, ModShaders.METEOR_CRUST, ap, 1.15f + (i % 3) * 0.35f, timeSec * 3.2f + i, timeSec * 2.4f, i * 2.3f, 1.2f, 10, 14, 1.0f, 1.0f, 1.0f);
+                }
+            }
+            // 2. Пылающий конус входа в атмосферу (Mach cone) вокруг падающего планетоида
+            CosmosMeshBuilder.drawReentryCone3D(ps, cur, 5.6f, 18.0f, timeSec * 2.8f, 1.0f, 0.42f, 0.14f, 0.72f);
+            CosmosMeshBuilder.drawReentryCone3D(ps, cur, 6.2f, 22.0f, -timeSec * 2.1f, 0.88f, 0.22f, 0.92f, 0.48f);
+
+            // 3. 6 спиральных кометных хвостов вверх к разлому
+            if (ModShaders.STAR_LIGHT != null) {
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                for (int rIdx = 0; rIdx < 6; rIdx++) {
+                    List<Vec3> pts = new ArrayList<>(14);
+                    double baseA = timeSec * 4.2 + rIdx * (Math.PI / 3.0);
+                    for (int s = 0; s <= 12; s++) {
+                        float f = s / 12.0f;
+                        double rad = 3.8 + f * 3.2;
+                        double a = baseA + f * 3.6;
+                        pts.add(cur.add(Math.cos(a) * rad, f * 18.0, Math.sin(a) * rad));
+                    }
+                    boolean hot = rIdx % 2 == 0;
+                    VfxMeshBuilder.drawRibbon(ps, pts, camPos, 0.65f, 1.0f, hot ? 0.56f : 0.26f, hot ? 0.16f : 0.92f, 0.78f);
                 }
                 VfxMeshBuilder.endAdditive();
             }
-            CosmosMeshBuilder.drawGravityTorusRing3D(ps, ModShaders.GALAXY_IMPACT, cur, new Vec3(0.0, 1.0, 0.0), 5.6f, 0.42f, 30, 6, timeSec * 3.2f, 1.0f, 0.68f, 1.0f, 0.90f);
-            CosmosMeshBuilder.drawCosmosPortalDisc3D(ps, target.add(0.0, 0.14, 0.0), new Vec3(0.0, 1.0, 0.0), 12.0f * (0.35f + 0.65f * t), 32, 0.85f, 0.55f, 1.0f, 0.68f * t);
+
+            // 4. Чёткие рунические кольца прицела на земле (без мутного серого круга!)
+            if (ModShaders.MAGIC_RING != null) {
+                Vec3 up = new Vec3(0.0, 1.0, 0.0);
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(ps, target.add(0.0, 0.14, 0.0), up, 16.0f * (0.4f + 0.6f * t), timeSec * 1.8f, 0.88f, 0.28f, 1.0f, 0.92f);
+                VfxMeshBuilder.drawMagicRing(ps, target.add(0.0, 0.28, 0.0), up, 9.5f * (1.25f - 0.35f * t), -timeSec * 3.2f, 1.0f, 0.72f, 0.26f, 0.88f);
+                VfxMeshBuilder.endAdditive();
+            }
         }
     }
 
@@ -639,23 +684,44 @@ public class CosmosVfx {
             float ease = 1.0f - (1.0f - open) * (1.0f - open);
             float rNow = radius * ease;
 
-            // Внешняя оболочка — настоящее звёздное ночное небо и туманности днём!
-            CosmosMeshBuilder.drawSphereDome3D(ps, ModShaders.COSMOS_SKY, center, rNow, 0.95f, 0.5f, 1.0f, 16, 32, 0.96f, 0.88f, 1.0f, 0.82f * ease);
-            // Тонкий слой трещин реальности поверх купола
-            CosmosMeshBuilder.drawSphereDome3D(ps, ModShaders.GALAXY_IMPACT, center, rNow * 1.01f, 0.95f, 0.5f, 1.0f, 12, 24, 0.82f, 0.52f, 1.0f, 0.36f * ease);
-            CosmosMeshBuilder.drawGravityTorusRing3D(ps, ModShaders.COSMOS_SKY, center.add(0.0, 0.25, 0.0), new Vec3(0.0, 1.0, 0.0), rNow, 0.55f * ease, 40, 6, timeSec * 1.2f, 1.0f, 0.82f, 1.0f, 0.95f * ease);
+            // 1. Высокополигональный купол (24x48) — глубочайшее ночное звёздное небо с параллаксом днём!
+            CosmosMeshBuilder.drawSphereDome3D(ps, ModShaders.COSMOS_SKY, center, rNow, 0.95f, 0.5f, 1.0f, 24, 48, false, 1.0f, 1.0f, 1.0f, 0.96f * ease);
 
-            // Парящие внутри 3D-камни и звёзды
-            if (ModShaders.EARTH_STONE != null) {
-                VfxMeshBuilder.beginTranslucent(ModShaders.EARTH_STONE);
-                for (int i = 0; i < 10; i++) {
-                    double ang = timeSec * 0.45 + i * (Math.PI * 2.0 / 10.0);
-                    double rad = rNow * (0.42 + (i % 3) * 0.18);
-                    double y = 2.0 + (i % 4) * 2.2 + Math.sin(timeSec * 1.6 + i) * 0.65;
-                    VfxMeshBuilder.drawRockBoulder(ps, center.add(Math.cos(ang) * rad, y, Math.sin(ang) * rad),
-                            0.68f * ease, timeSec + i, timeSec * 0.7f, i * 2.3f, 0.55f, 0.42f, 0.78f, 0.92f * ease);
+            // 2. Изящное двойное светящееся основание вместо толстого квадратного тора
+            Vec3 up = new Vec3(0.0, 1.0, 0.0);
+            if (ModShaders.GRAVITY_WARP != null) {
+                VfxMeshBuilder.beginTranslucent(ModShaders.GRAVITY_WARP);
+                VfxMeshBuilder.drawAccretionDisk(ps, center.add(0.0, 0.12, 0.0), up, rNow * 0.92f, rNow * 1.04f, timeSec * 0.65f, 64, 0.56f, 0.28f, 0.96f, 0.88f * ease);
+                VfxMeshBuilder.endAdditive();
+            }
+            if (ModShaders.MAGIC_RING != null) {
+                VfxMeshBuilder.beginAdditive(ModShaders.MAGIC_RING);
+                VfxMeshBuilder.drawMagicRing(ps, center.add(0.0, 0.16, 0.0), up, rNow * 1.02f, -timeSec * 0.45f, 0.68f, 0.42f, 1.0f, 0.85f * ease);
+                VfxMeshBuilder.drawMagicRing(ps, center.add(0.0, 0.22, 0.0), up, rNow * 0.64f, timeSec * 0.75f, 1.0f, 0.88f, 0.54f, 0.42f * ease);
+                VfxMeshBuilder.endAdditive();
+            }
+
+            // 3. Парящие 24 тонкие 3D-звёздочки и 12 твёрдых обсидиановых осколков внутри вакуума
+            if (ModShaders.STAR_LIGHT != null) {
+                VfxMeshBuilder.beginAdditive(ModShaders.STAR_LIGHT);
+                for (int i = 0; i < 24; i++) {
+                    double ang = timeSec * 0.22 + i * 2.39996;
+                    double rad = rNow * (0.28 + (i % 5) * 0.14);
+                    double y = 1.6 + (i % 6) * 1.7 + Math.sin(timeSec * 1.4 + i) * 0.4;
+                    boolean gold = i % 3 == 0;
+                    VfxMeshBuilder.drawStar3D(ps, center.add(Math.cos(ang) * rad, y, Math.sin(ang) * rad),
+                            0.20f * ease, timeSec * 1.8f + i, gold ? 1.0f : 0.68f, gold ? 0.90f : 0.90f, gold ? 0.56f : 1.0f, 0.85f * ease);
                 }
                 VfxMeshBuilder.endAdditive();
+            }
+            if (ModShaders.METEOR_CRUST != null) {
+                for (int i = 0; i < 12; i++) {
+                    double ang = timeSec * 0.32 + i * (Math.PI * 2.0 / 12.0);
+                    double rad = rNow * (0.48 + (i % 3) * 0.16);
+                    double y = 2.4 + (i % 4) * 2.3 + Math.sin(timeSec * 1.2 + i) * 0.55;
+                    CosmosMeshBuilder.drawPlanetoid3D(ps, ModShaders.METEOR_CRUST, center.add(Math.cos(ang) * rad, y, Math.sin(ang) * rad),
+                            0.58f * ease, timeSec * 0.8f + i, timeSec * 0.5f, i * 2.3f, 1.3f, 8, 12, 0.6f, 0.5f, 0.8f);
+                }
             }
         }
     }
@@ -754,9 +820,8 @@ public class CosmosVfx {
 
             if (age < 16) {
                 float ba = 1.0f - (age + pt) / 16.0f;
-                VfxMeshBuilder.beginTranslucent(ModShaders.GALAXY_IMPACT);
-                VfxMeshBuilder.drawBeam(ps, fist, target.add(0.0, 1.5, 0.0), 1.65f * ba, 0.98f, 0.25f, 0.65f, ba);
-                VfxMeshBuilder.endAdditive();
+                CosmosMeshBuilder.drawTaperedJet3D(ps, fist, target.add(0.0, 1.5, 0.0), 1.25f * ba, 2.25f * ba, 12, 0.96f, 0.22f, 0.62f, ba * 0.88f, false);
+                CosmosMeshBuilder.drawTaperedJet3D(ps, fist, target.add(0.0, 1.5, 0.0), 0.45f * ba, 0.85f * ba, 10, 1.0f, 0.92f, 0.72f, ba, true);
             }
 
             // 5. Разлетающиеся 8 чёрно-малиновых молний от купола

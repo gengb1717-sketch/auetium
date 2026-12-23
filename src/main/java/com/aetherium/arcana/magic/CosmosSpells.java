@@ -572,25 +572,25 @@ public class CosmosSpells {
 
         private void detonate(Vec3 at) {
             if (kind == 0) {
-                // Красный Гигант: втягивающий взрыв 10 бл.
-                level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.85f, 0.58f);
-                sendVfx(level, at, 200.0, new VfxPayload(VfxPayload.TYPE_COSMOS_BURST, at.x, at.y, at.z, 2.0, 1.0, 0.0, 3.8f));
-                for (LivingEntity e : findEnemies(level, casterId, new AABB(at, at).inflate(10.0))) {
-                    if (e.position().distanceTo(at) <= 10.2) {
-                        CosmosManager.dealCosmosDamage(level, casterId, e, 14.5f, 1, false, 1.25f, "awakened_three_stars_forge", 4);
+                // Красный Гигант: втягивающий взрыв 14 бл.
+                level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.52f);
+                sendVfx(level, at, 220.0, new VfxPayload(VfxPayload.TYPE_COSMOS_BURST, at.x, at.y, at.z, 2.0, 1.0, 0.0, 5.2f));
+                for (LivingEntity e : findEnemies(level, casterId, new AABB(at, at).inflate(14.0))) {
+                    if (e.position().distanceTo(at) <= 14.2) {
+                        CosmosManager.dealCosmosDamage(level, casterId, e, 22.0f, 2, false, 1.35f, "awakened_three_stars_forge", 5);
                         if (e.isAlive()) {
-                            Vec3 pull = at.subtract(e.position()).normalize().scale(0.85);
-                            e.setDeltaMovement(pull.x, 0.42, pull.z);
+                            Vec3 pull = at.subtract(e.position()).normalize().scale(1.15);
+                            e.setDeltaMovement(pull.x, 0.55, pull.z);
                             e.hurtMarked = true;
                             e.igniteForSeconds(4.0f);
                         }
                     }
                 }
             } else if (kind == 2) {
-                // Нейтронная Звезда: 4с маяк с 2 вращающимися 16-бл. полярными джетами!
-                Vec3 center = at.add(0.0, 1.4, 0.0);
-                level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.75f, 1.55f);
-                sendVfx(level, center, 210.0, new VfxPayload(VfxPayload.TYPE_NEUTRON_BEACON, center.x, center.y, center.z, 0.0, 80.0, 0.0, 16.0f));
+                // Нейтронная Звезда: 4.5с маяк с 2 вращающимися 20-бл. полярными джетами!
+                Vec3 center = at.add(0.0, 1.8, 0.0);
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.85f, 1.55f);
+                sendVfx(level, center, 230.0, new VfxPayload(VfxPayload.TYPE_NEUTRON_BEACON, center.x, center.y, center.z, 0.0, 90.0, 0.0, 20.0f));
                 schedule(new NeutronBeaconTask(level, casterId, center));
             }
         }
@@ -607,9 +607,9 @@ public class CosmosSpells {
                 // Голубой Сверхгигант: пронзает весь строй и кидает в Zero-G!
                 for (LivingEntity e : hits) {
                     if (pierced.add(e.getUUID())) {
-                        CosmosManager.dealCosmosDamage(level, casterId, e, 16.0f, 1, false, 1.25f, "awakened_three_stars_forge", 3);
+                        CosmosManager.dealCosmosDamage(level, casterId, e, 24.0f, 2, false, 1.35f, "awakened_three_stars_forge", 4);
                         if (e.isAlive()) {
-                            GravityManager.suspend(level, e, 65, 3.8, false, true);
+                            GravityManager.suspend(level, e, 80, 4.5, false, true);
                         }
                     }
                 }
@@ -643,25 +643,25 @@ public class CosmosSpells {
         @Override
         public boolean tick() {
             age++;
-            if (age % 5 == 0) {
-                double ang = (age / 20.0) * 3.4;
+            if (age % 4 == 0) {
+                double ang = (age / 20.0) * 3.8;
                 Vec3 jet = new Vec3(Math.cos(ang), 0.0, Math.sin(ang));
-                AABB box = new AABB(center, center).inflate(16.5, 4.0, 16.5);
+                AABB box = new AABB(center, center).inflate(20.5, 4.5, 20.5);
                 for (LivingEntity e : findEnemies(level, casterId, box)) {
                     Vec3 rel = e.position().subtract(center);
                     double horiz = Math.hypot(rel.x, rel.z);
-                    if (horiz > 16.2 || Math.abs(rel.y) > 3.2) continue;
+                    if (horiz > 20.2 || Math.abs(rel.y) > 3.8) continue;
                     double proj = rel.x * jet.x + rel.z * jet.z;
                     double perp = Math.abs(rel.x * jet.z - rel.z * jet.x);
-                    if (perp <= 1.85 && Math.abs(proj) <= 16.2) {
-                        CosmosManager.dealCosmosDamage(level, casterId, e, 5.2f, age % 15 == 0 ? 1 : 0, false, 1.25f, "awakened_three_stars_forge", 1);
+                    if (perp <= 2.35 && Math.abs(proj) <= 20.2) {
+                        CosmosManager.dealCosmosDamage(level, casterId, e, 7.5f, age % 12 == 0 ? 1 : 0, false, 1.3f, "awakened_three_stars_forge", 2);
                     }
                 }
             }
-            if (age % 18 == 1) {
-                level.playSound(null, center.x, center.y, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.75f);
+            if (age % 16 == 1) {
+                level.playSound(null, center.x, center.y, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.95f, 1.75f);
             }
-            return age < 80;
+            return age < 90;
         }
     }
 
@@ -679,9 +679,9 @@ public class CosmosSpells {
 
         level.playSound(null, sky.x, sky.y, sky.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.85f, 0.72f);
         level.playSound(null, target.x, target.y, target.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.35f, 0.65f);
-        sendVfx(level, sky, 260.0, new VfxPayload(
+        sendVfx(level, sky, 280.0, new VfxPayload(
                 VfxPayload.TYPE_METEOR_RIFT_PORTAL, sky.x, sky.y, sky.z,
-                vid, 56.0, 0.0, 9.0f));
+                vid, 60.0, 0.0, 12.5f));
         sendVfx(level, sky, 260.0, new VfxPayload(
                 VfxPayload.TYPE_METEOR_PLANETOID, sky.x, sky.y, sky.z,
                 target.x, target.y, target.z, (float) vid));
@@ -1056,7 +1056,7 @@ public class CosmosSpells {
         sendVfx(level, ground, 320.0, new VfxPayload(
                 VfxPayload.TYPE_GARGANTUA_ULT, ground.x, ground.y, ground.z,
                 vid, 360.0, 0.0, 24.0f));
-        player.displayClientMessage(Component.literal("✦ РОЖДЕНИЕ ГАРГАНТЮА (18с)! 2-й [ПКМ] — вести галактику; в последние 5с — Большой Взрыв!")
+        player.displayClientMessage(Component.literal("✦ РОЖДЕНИЕ ГАРГАНТЮА (18с)! 2-й [ПКМ] (спустя 2с) — взорвать Большим Взрывом досрочно!")
                 .withStyle(ChatFormatting.GOLD), true);
     }
 
@@ -1067,8 +1067,7 @@ public class CosmosSpells {
         final ServerLevel level;
         final UUID casterId;
         final int vfxId;
-        Vec3 center;
-        Vec3 targetCenter;
+        final Vec3 center;
         int age = 0;
         boolean done = false;
 
@@ -1077,20 +1076,11 @@ public class CosmosSpells {
             this.casterId = casterId;
             this.vfxId = vfxId;
             this.center = center;
-            this.targetCenter = center;
         }
 
         boolean handleRecast(ServerPlayer player) {
-            if (done || age < 10) return false;
-            if (DURATION - age <= 100) {
-                bigBang();
-                return true;
-            }
-            targetCenter = snapToSurface(level, raycastGround(level, player, 42.0));
-            sendVfx(level, targetCenter, 320.0, new VfxPayload(
-                    VfxPayload.TYPE_GARGANTUA_UPDATE, targetCenter.x, targetCenter.y, targetCenter.z,
-                    vfxId, DURATION - age, 0.0, 0.0f));
-            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2f, 0.85f);
+            if (done || age < 40) return false;
+            bigBang();
             return true;
         }
 
@@ -1129,16 +1119,6 @@ public class CosmosSpells {
         public boolean tick() {
             if (done) return false;
             age++;
-            Vec3 delta = targetCenter.subtract(center);
-            double len = delta.length();
-            if (len > 0.2) {
-                center = center.add(delta.scale(Math.min(0.42, len) / len));
-            }
-            if (age % 6 == 0) {
-                sendVfx(level, center, 320.0, new VfxPayload(
-                        VfxPayload.TYPE_GARGANTUA_UPDATE, center.x, center.y, center.z,
-                        vfxId, DURATION - age, 0.0, 0.0f));
-            }
 
             AABB box = new AABB(center.x - PULL_RADIUS, center.y - 6.0, center.z - PULL_RADIUS,
                     center.x + PULL_RADIUS, center.y + 34.0, center.z + PULL_RADIUS);
