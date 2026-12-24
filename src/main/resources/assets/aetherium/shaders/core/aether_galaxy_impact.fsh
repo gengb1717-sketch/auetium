@@ -16,66 +16,81 @@ float hash21(vec2 p) {
     return fract(p.x * p.y);
 }
 
-vec2 hash22(vec2 p) {
-    float n = sin(dot(p, vec2(41.0, 289.0)));
-    return fract(vec2(262144.0, 32768.0) * n);
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+        f.y
+    );
 }
 
-float voronoiEdge(vec2 x) {
-    vec2 n = floor(x);
-    vec2 f = fract(x);
-    float d1 = 8.0, d2 = 8.0;
-    for (int j = -1; j <= 1; j++) {
-        for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j));
-            vec2 o = hash22(n + g);
-            vec2 r = g + o - f;
-            float d = dot(r, r);
-            if (d < d1) { d2 = d1; d1 = d; }
-            else if (d < d2) { d2 = d; }
-        }
+float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise(p);
+        p = rot * p * 2.06 + vec2(4.3, 1.7);
+        a *= 0.5;
     }
-    return sqrt(d2) - sqrt(d1);
+    return v;
+}
+
+float pinpointStar(vec2 uv, float scale, float thresh, float t) {
+    vec2 g = uv * scale;
+    vec2 id = floor(g);
+    vec2 f = fract(g) - 0.5;
+    float s = hash21(id + scale * 0.19);
+    if (s < thresh) return 0.0;
+    vec2 off = vec2(hash21(id + 2.7), hash21(id + 9.1)) - 0.5;
+    f -= off * 0.55;
+    float tw = 0.55 + 0.45 * sin(t * 5.0 + s * 62.8318);
+    return tw * exp(-dot(f, f) * 190.0);
 }
 
 void main() {
     float t = GameTime * 1200.0;
     vec2 uv = texCoord0;
 
-    vec3 crossN = cross(dFdx(vViewPos), dFdy(vViewPos));
-    float lenN = length(crossN);
-    vec3 N = (lenN > 1e-5) ? (crossN / lenN) : vec3(0.0, 1.0, 0.0);
     float lenV = length(vViewPos);
     vec3 V = (lenV > 1e-5) ? (-vViewPos / lenV) : vec3(0.0, 0.0, 1.0);
+    vec3 N = normalize(cross(dFdx(vViewPos), dFdy(vViewPos)) + vec3(0.0, 0.0001, 0.0));
     float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
-    float fresnel = pow(1.0 - ndotv, 1.65);
 
-    // Spiraling shockwave ribs + Voronoi reality cracks
-    vec2 wp = vec2(uv.x * 10.0 + uv.y * 4.0 - t * 1.4, uv.y * 6.0 - t * 0.9);
-    float ve = voronoiEdge(wp * 0.85);
-    float crack = smoothstep(0.085, 0.008, ve);
+    // Smooth razor-sharp Fresnel gravitational lensing rim (transparent center, blazing shell edge)
+    float fresnel = pow(1.0 - ndotv, 2.35);
+    float tightRim = pow(1.0 - ndotv, 5.2);
 
-    // Jagged crimson-black Haki-style lightning veins
-    float bolt = smoothstep(0.045, 0.004, abs(sin(uv.x * 18.8495 + sin(uv.y * 16.0 - t * 12.0) * 1.4)));
-    float rings = smoothstep(0.12, 0.0, abs(fract(uv.y * 5.0 - t * 2.2) - 0.5));
+    // Seamless spherical view-space coordinates so filaments never look blocky or stretched
+    vec3 vd = -V;
+    vec2 sph = vec2(atan(vd.z, vd.x) / 6.2831853 + 0.5, asin(clamp(vd.y, -1.0, 1.0)) / 3.14159265 + 0.5);
 
-    // Tiny stars trapped inside the dome
-    vec2 sg = floor(uv * vec2(72.0, 36.0));
-    float st = step(0.972, hash21(sg)) * (0.5 + 0.5 * sin(t * 7.0 + hash21(sg) * 50.0));
+    // Smooth swirling shockwave wisps & compression ripples (NO Voronoi wireframe grid!)
+    vec2 flow = vec2(uv.x * 6.0 - t * 0.55, uv.y * 4.0 - t * 0.95);
+    float w = fbm(flow);
+    float wisps = smoothstep(0.46, 0.82, fbm(flow * 1.65 + vec2(w * 1.8, -w * 1.2)));
+    float ripple = pow(0.5 + 0.5 * sin(uv.y * 18.8495 - t * 4.2 + w * 2.6), 4.0) * 0.65;
 
-    vec3 pitchVoid = vec3(0.02, 0.005, 0.055);
-    vec3 crimson = vec3(0.95, 0.10, 0.42);
-    vec3 violet = vec3(0.72, 0.28, 1.00);
-    vec3 whiteGold = vec3(1.00, 0.92, 0.72);
+    // Fine round pinpoint sparks (NEVER flat square rectangles!)
+    float st = pinpointStar(sph * vec2(2.4, 1.2), 48.0, 0.968, t);
 
-    vec3 col = pitchVoid;
-    col = mix(col, violet, fresnel * 0.75 + rings * 0.45);
-    col = mix(col, crimson, clamp(bolt * 0.95 + crack * 0.75, 0.0, 1.0));
-    col = mix(col, whiteGold, clamp(crack * bolt * 1.4 + fresnel * rings * 0.9 + st, 0.0, 1.0));
-    col *= (0.40 + 0.60 * vertexColor.rgb);
+    // Color palette driven cleanly by vertexColor.rgb so every ability has its own distinct mood
+    vec3 accent = clamp(vertexColor.rgb, 0.05, 1.0);
+    vec3 darkCore = accent * vec3(0.05, 0.04, 0.12) + vec3(0.01, 0.006, 0.025);
+    vec3 midGlow = mix(accent, vec3(0.52, 0.24, 0.96), 0.28);
+    vec3 hotEdge = mix(accent, vec3(1.00, 0.94, 0.78), 0.78);
 
-    // Fade softly near base/top pole if needed, keep dramatic dark contrast
-    float alpha = clamp((0.52 + fresnel * 0.44 + crack * 0.55 + bolt * 0.55 + rings * 0.25) * vertexColor.a, 0.0, 0.96);
-    if (alpha < 0.02) discard;
+    vec3 col = darkCore;
+    col = mix(col, midGlow, clamp(fresnel * 0.78 + wisps * 0.34 + ripple * 0.28, 0.0, 1.0));
+    col = mix(col, hotEdge, clamp(tightRim * 1.15 + wisps * ripple * 0.85, 0.0, 1.0));
+    col += hotEdge * st * 1.35;
+
+    // Soft transparent center darkening + strong crisp shockwave rim (reads sharply in bright daylight!)
+    float alpha = (0.14 + fresnel * 0.72 + tightRim * 0.30 + wisps * 0.18 + ripple * 0.14) * vertexColor.a;
+    alpha = clamp(alpha, 0.0, 0.94);
+    if (alpha < 0.015) discard;
     fragColor = vec4(col, alpha) * ColorModulator;
 }

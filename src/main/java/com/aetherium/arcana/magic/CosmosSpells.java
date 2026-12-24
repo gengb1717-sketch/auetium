@@ -742,9 +742,9 @@ public class CosmosSpells {
                 ACTIVE_METEORS.remove(casterId, this);
                 level.playSound(null, target.x, target.y, target.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.50f);
                 level.playSound(null, target.x, target.y, target.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.75f, 0.65f);
-                sendVfx(level, target, 260.0, new VfxPayload(
-                        VfxPayload.TYPE_COSMOS_BURST, target.x, target.y + 0.5, target.z,
-                        4.0, 1.0, 0.0, 6.2f));
+                sendVfx(level, target, 280.0, new VfxPayload(
+                        VfxPayload.TYPE_COSMOS_BURST, target.x, target.y + 0.2, target.z,
+                        5.0, 1.0, 0.0, 18.0f));
                 for (LivingEntity e : findEnemies(level, casterId, new AABB(target, target).inflate(18.0, 10.0, 18.0))) {
                     double d = e.position().distanceTo(target);
                     if (d <= 18.0) {
@@ -864,8 +864,8 @@ public class CosmosSpells {
                     VfxPayload.TYPE_VACUUM_DOME_COLLAPSE, center.x, center.y, center.z,
                     vfxId, 1.0, 0.0, (float) RADIUS));
 
-            for (LivingEntity e : findEnemies(level, casterId, new AABB(center, center).inflate(RADIUS + 1.0))) {
-                if (e.position().distanceTo(center) <= RADIUS + 1.0) {
+            for (LivingEntity e : findEnemies(level, casterId, new AABB(center, center).inflate(RADIUS + 2.0))) {
+                if (e.position().distanceTo(center) <= RADIUS + 1.8) {
                     GravityManager.release(e);
                     CosmosManager.dealCosmosDamage(level, casterId, e, dmg, 0, true, 1.35f, "awakened_vacuum_dome", 7);
                     if (e.isAlive()) {
@@ -903,12 +903,50 @@ public class CosmosSpells {
                 }
             }
 
-            if (age == 1 || age % 10 == 0) {
-                for (LivingEntity e : findEnemies(level, casterId, box)) {
-                    if (e.position().distanceTo(center) <= RADIUS) {
-                        GravityManager.suspend(level, e, 24, 3.6, false, true);
-                    }
+            List<LivingEntity> enemiesInDome = findEnemies(level, casterId, box);
+            for (LivingEntity e : enemiesInDome) {
+                Vec3 rel = e.position().subtract(center);
+                double hd = Math.hypot(rel.x, rel.z);
+                double dist3d = rel.length();
+                if (dist3d > RADIUS + 0.8) continue;
+
+                // externalControl = true -> GravityManager НЕ накручивает targetY вверх каждые 10 тиков!
+                if (age == 1 || age % 10 == 0 || !GravityManager.isZeroG(e)) {
+                    GravityManager.suspend(level, e, 24, 0.0, true, true);
                 }
+
+                // Максимальная высота внутри полусферы купола в этой точке (с запасом 1.8 бл. от потолка)
+                double innerR = RADIUS - 1.8;
+                double horizClamped = Math.min(innerR - 0.5, hd);
+                double ceilingH = Math.sqrt(Math.max(2.25, innerR * innerR - horizClamped * horizClamped)) * 0.90;
+                double maxY = Math.max(center.y + 1.4, center.y + ceilingH - e.getBbHeight());
+                double baseFloat = center.y + 2.4 + ((Math.abs(e.getId() * 37) % 42) / 10.0);
+                double bob = Math.sin(age * 0.08 + e.getId()) * 0.50;
+                double desiredY = Math.min(maxY, baseFloat + bob);
+
+                Vec3 cur = e.getDeltaMovement();
+                double vx = cur.x * 0.84;
+                double vz = cur.z * 0.84;
+                // Мягкое удержание по горизонтали, чтобы мобы не вылетали сквозь стенку купола
+                if (hd > innerR - 0.6 && hd > 0.1) {
+                    double nx = -rel.x / hd;
+                    double nz = -rel.z / hd;
+                    double pull = Math.min(0.45, (hd - (innerR - 0.6)) * 0.22);
+                    vx += nx * pull;
+                    vz += nz * pull;
+                } else if (hd > 0.6) {
+                    // Едва заметный невесомый дрейф по орбите
+                    vx += (-rel.z / hd) * 0.014;
+                    vz += (rel.x / hd) * 0.014;
+                }
+                double vy = (desiredY - e.getY()) * 0.14;
+                vy = Math.max(-0.32, Math.min(0.20, vy));
+                if (e.getY() > maxY + 0.15) {
+                    vy = Math.min(vy, -0.35);
+                }
+                e.setDeltaMovement(vx, vy, vz);
+                e.fallDistance = 0.0f;
+                e.hurtMarked = true;
             }
 
             if (age >= DURATION) {
