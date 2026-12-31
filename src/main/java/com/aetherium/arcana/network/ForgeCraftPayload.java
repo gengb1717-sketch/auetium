@@ -46,19 +46,12 @@ public record ForgeCraftPayload(BlockPos pos, String recipeId) implements Custom
 
             boolean creative = player.isCreative();
             if (!creative) {
-                if (player.experienceLevel < recipe.xpLevelCost()) {
-                    player.displayClientMessage(
-                            Component.literal("Недостаточно опыта! Требуется " + recipe.xpLevelCost() + " ур.")
-                                    .withStyle(ChatFormatting.RED), true);
-                    return;
-                }
                 if (!ArcaneForgeRecipes.hasAllIngredients(player.getInventory(), recipe)) {
                     player.displayClientMessage(
                             Component.literal("Недостаточно ресурсов в инвентаре для ковки!")
                                     .withStyle(ChatFormatting.RED), true);
                     return;
                 }
-                player.giveExperienceLevels(-recipe.xpLevelCost());
                 ArcaneForgeRecipes.consumeIngredients(player.getInventory(), recipe);
             }
 

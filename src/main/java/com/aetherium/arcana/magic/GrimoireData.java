@@ -17,8 +17,10 @@ public record GrimoireData(
         int rerollCount,
         int totalPointsInfused
 ) {
-    public static final int PURGE_XP_COST = 5;
-    public static final int PURGE_DIAMOND_COST = 1;
+    public static final int PURGE_XP_COST = 0;
+    public static final int PURGE_DIAMOND_COST = 0;
+    public static final int REROLL_DIAMOND_COST = 1;
+    public static final int REROLL_ESSENCE_COST = 3;
 
     public static final GrimoireData EMPTY = new GrimoireData("none", 0, List.of(), "", 0, 0);
 
@@ -66,23 +68,23 @@ public record GrimoireData(
     }
 
     public int getRollXpCost() {
-        if (rerollCount <= 0) return 0;
-        return Math.min(30, 10 + (rerollCount - 1) * 4);
+        return 0;
     }
 
     public int getRollDiamondCost() {
-        if (rerollCount <= 0) return 0;
-        return Math.min(6, 2 + (rerollCount - 1));
+        return rerollCount <= 0 ? 0 : REROLL_DIAMOND_COST;
+    }
+
+    public int getRollEssenceCost() {
+        return rerollCount <= 0 ? 0 : REROLL_ESSENCE_COST;
     }
 
     public int getNextRollXpCostAfterPurge() {
-        int next = rerollCount + 1;
-        return Math.min(30, 10 + (next - 1) * 4);
+        return 0;
     }
 
     public int getNextRollDiamondCostAfterPurge() {
-        int next = rerollCount + 1;
-        return Math.min(6, 2 + (next - 1));
+        return REROLL_DIAMOND_COST;
     }
 
     public GrimoireData awaken(MagicSchool school, int bonusPoints) {
@@ -114,7 +116,12 @@ public record GrimoireData(
     }
 
     public GrimoireData purgeSchool() {
-        return new GrimoireData("none", this.points, List.of(), "",
+        int refunded = 0;
+        for (String id : this.unlockedSpells) {
+            Spell s = Spell.byId(id);
+            if (s != null) refunded += s.getCost();
+        }
+        return new GrimoireData("none", this.points + refunded, List.of(), "",
                 this.rerollCount + 1, this.totalPointsInfused);
     }
 

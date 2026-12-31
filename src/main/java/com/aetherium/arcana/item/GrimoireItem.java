@@ -232,8 +232,8 @@ public class GrimoireItem extends Item {
             if (data.rerollCount() > 0) {
                 tooltip.add(Component.literal("Очищенный том (перекруток: " + data.rerollCount() + ")")
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
-                tooltip.add(Component.literal("Новая крутка: " + data.getRollXpCost() + " ур. XP + "
-                        + data.getRollDiamondCost() + " Алм.").withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.literal("Новая крутка: " + GrimoireData.REROLL_ESSENCE_COST
+                        + " Эссенции или " + GrimoireData.REROLL_DIAMOND_COST + " Алмаз").withStyle(ChatFormatting.AQUA));
             } else {
                 tooltip.add(Component.literal("Положите в Алтарь Арканы для пробуждения школы")
                         .withStyle(ChatFormatting.DARK_PURPLE));

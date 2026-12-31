@@ -97,12 +97,10 @@ public class ArcaneForgeScreen extends AbstractContainerScreen<ArcaneForgeMenu> 
     private void updateButtons() {
         boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
         Inventory inv = minecraft != null && minecraft.player != null ? minecraft.player.getInventory() : null;
-        int xpLvl = minecraft != null && minecraft.player != null ? minecraft.player.experienceLevel : 0;
-
         for (int i = 0; i < recipeButtons.size(); i++) {
             ArcaneButton btn = recipeButtons.get(i);
             ArcaneForgeRecipes.ForgeRecipe rec = recipes.get(i);
-            boolean canMake = creative || (inv != null && xpLvl >= rec.xpLevelCost() && ArcaneForgeRecipes.hasAllIngredients(inv, rec));
+            boolean canMake = creative || (inv != null && ArcaneForgeRecipes.hasAllIngredients(inv, rec));
             if (i == selectedIndex) {
                 btn.setStyle(ArcaneButton.Style.PRIMARY_GOLD);
             } else if (canMake) {
@@ -110,23 +108,20 @@ public class ArcaneForgeScreen extends AbstractContainerScreen<ArcaneForgeMenu> 
             } else {
                 btn.setStyle(ArcaneButton.Style.SPELL_LOCKED);
             }
-            btn.setRightTag(canMake ? "✔" : (rec.xpLevelCost() + "XP"));
+            btn.setRightTag(canMake ? "✔" : "");
             btn.active = true;
         }
 
         ArcaneForgeRecipes.ForgeRecipe sel = getSelected();
         if (forgeButton != null && sel != null) {
-            boolean enoughXp = creative || xpLvl >= sel.xpLevelCost();
             boolean enoughItems = creative || (inv != null && ArcaneForgeRecipes.hasAllIngredients(inv, sel));
-            forgeButton.active = enoughXp && enoughItems;
+            forgeButton.active = enoughItems;
             if (creative) {
                 forgeButton.setMessage(Component.literal("⚒ Выковать (Креатив)"));
             } else if (!enoughItems) {
                 forgeButton.setMessage(Component.literal("Не хватает ресурсов"));
-            } else if (!enoughXp) {
-                forgeButton.setMessage(Component.literal("Нужно " + sel.xpLevelCost() + " ур. XP"));
             } else {
-                forgeButton.setMessage(Component.literal("⚒ Выковать (" + sel.xpLevelCost() + " ур. XP)"));
+                forgeButton.setMessage(Component.literal("⚒ Выковать Артефакт"));
             }
         }
     }
@@ -177,9 +172,8 @@ public class ArcaneForgeScreen extends AbstractContainerScreen<ArcaneForgeMenu> 
     protected void renderLabels(GuiGraphics gg, int mouseX, int mouseY) {
         gg.drawCenteredString(this.font, Component.literal("⚒ АРКАННАЯ КУЗНЯ АРТЕФАКТОВ ⚒"), imageWidth / 2, 10, 0xFFE28A);
 
-        int xpLvl = minecraft != null && minecraft.player != null ? minecraft.player.experienceLevel : 0;
-        String xpBadge = "XP: " + xpLvl;
-        gg.drawString(this.font, xpBadge, imageWidth - this.font.width(xpBadge) - 10, 10, 0x84FF9E, true);
+        String badge = "0 XP";
+        gg.drawString(this.font, badge, imageWidth - this.font.width(badge) - 10, 10, 0xFF7BFFAA, false);
     }
 
     @Override

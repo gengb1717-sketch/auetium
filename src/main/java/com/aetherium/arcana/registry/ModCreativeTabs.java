@@ -21,6 +21,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.ARCANE_FORGE.get());
                         output.accept(ModItems.AWAKENING_ALTAR.get());
                         output.accept(ModItems.GRIMOIRE.get());
+                        output.accept(ModItems.AETHER_ESSENCE.get());
                         output.accept(ModItems.WIZARD_HAT.get());
                         output.accept(ModItems.ARCHMAGE_CLOAK.get());
                         output.accept(ModItems.ZEPHYR_BOOTS.get());

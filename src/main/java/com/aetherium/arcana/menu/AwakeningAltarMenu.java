@@ -26,9 +26,9 @@ public class AwakeningAltarMenu extends AbstractContainerMenu {
         super(ModMenus.AWAKENING_ALTAR.get(), containerId);
         this.blockEntity = blockEntity;
         this.level = playerInv.player.level();
-        this.addSlot(new SlotItemHandler(blockEntity.getInventory(), AwakeningAltarBlockEntity.SLOT_GRIMOIRE, 36, 48));
-        this.addSlot(new SlotItemHandler(blockEntity.getInventory(), AwakeningAltarBlockEntity.SLOT_RELIC, 36, 98));
-        int invX = 76, invY = 148;
+        this.addSlot(new SlotItemHandler(blockEntity.getInventory(), AwakeningAltarBlockEntity.SLOT_GRIMOIRE, 40, 48));
+        this.addSlot(new SlotItemHandler(blockEntity.getInventory(), AwakeningAltarBlockEntity.SLOT_RELIC, 40, 98));
+        int invX = 83, invY = 152;
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) this.addSlot(new Slot(playerInv, col + row * 9 + 9, invX + col * 18, invY + row * 18));
         for (int col = 0; col < 9; col++) this.addSlot(new Slot(playerInv, col, invX + col * 18, invY + 58));
     }

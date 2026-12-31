@@ -63,11 +63,6 @@ public record AwakeningActionPayload(BlockPos pos, int actionType) implements Cu
                         player.displayClientMessage(Component.literal("✦ Требуется реликвия: " + reqRelic.getDescription().getString() + "!").withStyle(ChatFormatting.RED), true);
                         return;
                     }
-                    if (player.experienceLevel < AwakeningAltarBlockEntity.AWAKEN_XP_COST) {
-                        player.displayClientMessage(Component.literal("✦ Недостаточно опыта! Нужно " + AwakeningAltarBlockEntity.AWAKEN_XP_COST + " ур. XP!").withStyle(ChatFormatting.RED), true);
-                        return;
-                    }
-                    player.giveExperienceLevels(-AwakeningAltarBlockEntity.AWAKEN_XP_COST);
                     if (!relicStack.isEmpty()) relicStack.shrink(1);
                 } else if (!relicStack.isEmpty() && reqRelic != null && relicStack.is(reqRelic)) {
                     relicStack.shrink(1);

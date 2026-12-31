@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 public class AwakeningAltarBlockEntity extends BlockEntity implements MenuProvider {
     public static final int SLOT_GRIMOIRE = 0;
     public static final int SLOT_RELIC = 1;
-    public static final int AWAKEN_XP_COST = 15;
+    public static final int AWAKEN_XP_COST = 0;
 
     private final ItemStackHandler inventory = new ItemStackHandler(2) {
         @Override protected void onContentsChanged(int slot) {

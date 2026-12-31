@@ -32,6 +32,7 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
     public static final int ACTION_INFUSE_POINTS = 1;
     public static final int ACTION_UNLOCK_SPELL = 2;
     public static final int ACTION_PURGE_SCHOOL = 3;
+    public static final int ACTION_INFUSE_ALL = 4;
 
     public static final Type<AltarActionPayload> TYPE = new Type<>(AetheriumMod.id("altar_action"));
 
@@ -114,25 +115,17 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                     if (data.isAwakened()) return;
 
                     boolean isPaidReroll = data.rerollCount() > 0;
-                    int xpCost = data.getRollXpCost();
-                    int diaCost = data.getRollDiamondCost();
 
                     if (isPaidReroll && !player.isCreative()) {
                         ItemStack catalyst = altar.getCatalyst();
-                        if (!catalyst.is(Items.DIAMOND) || catalyst.getCount() < diaCost) {
+                        if (!ArcaneAltarBlockEntity.canAffordReroll(catalyst)) {
                             player.displayClientMessage(
-                                    Component.literal("Для повторной крутки нужно " + diaCost + " Алм. в слоте «Ресурс»!")
+                                    Component.literal("Для новой крутки положите " + GrimoireData.REROLL_ESSENCE_COST
+                                            + " Эфирной Эссенции или " + GrimoireData.REROLL_DIAMOND_COST + " Алмаз!")
                                             .withStyle(ChatFormatting.RED), true);
                             return;
                         }
-                        if (player.experienceLevel < xpCost) {
-                            player.displayClientMessage(
-                                    Component.literal("Недостаточно опыта! Требуется " + xpCost + " ур.")
-                                            .withStyle(ChatFormatting.RED), true);
-                            return;
-                        }
-                        player.giveExperienceLevels(-xpCost);
-                        catalyst.shrink(diaCost);
+                        catalyst.shrink(ArcaneAltarBlockEntity.getRerollFuelCost(catalyst));
                     }
 
                     WizardData wData = WizardProgressionManager.get(player);
@@ -229,36 +222,21 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                 case ACTION_PURGE_SCHOOL -> {
                     if (!data.isAwakened()) return;
 
-                    if (!player.isCreative()) {
-                        ItemStack catalyst = altar.getCatalyst();
-                        if (!catalyst.is(Items.DIAMOND) || catalyst.getCount() < GrimoireData.PURGE_DIAMOND_COST) {
-                            player.displayClientMessage(
-                                    Component.literal("Для удаления школы нужен " + GrimoireData.PURGE_DIAMOND_COST + " Алмаз в слоте «Ресурс»!")
-                                            .withStyle(ChatFormatting.RED), true);
-                            return;
-                        }
-                        if (player.experienceLevel < GrimoireData.PURGE_XP_COST) {
-                            player.displayClientMessage(
-                                    Component.literal("Недостаточно опыта! Для удаления нужно " + GrimoireData.PURGE_XP_COST + " ур.")
-                                            .withStyle(ChatFormatting.RED), true);
-                            return;
-                        }
-                        player.giveExperienceLevels(-GrimoireData.PURGE_XP_COST);
-                        catalyst.shrink(GrimoireData.PURGE_DIAMOND_COST);
-                    }
-
                     MagicSchool oldSchool = data.getSchool();
+                    int prevPoints = data.points();
                     GrimoireData purged = data.purgeSchool();
+                    int refunded = Math.max(0, purged.points() - prevPoints);
                     GrimoireItem.setData(grimoire, purged);
                     altar.syncToClient();
 
                     level.playSound(null, msg.pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0f, 0.85f);
                     level.playSound(null, msg.pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.8f, 1.25f);
 
-                    player.sendSystemMessage(Component.literal("✖ Школа «" + oldSchool.getDisplayName() + "» удалена из Гримуара. ")
+                    String refStr = refunded > 0 ? ("Возвращено очков: +" + refunded + " • ") : "";
+                    player.sendSystemMessage(Component.literal("✖ Школа «" + oldSchool.getDisplayName() + "» сброшена. ")
                             .withStyle(ChatFormatting.LIGHT_PURPLE)
-                            .append(Component.literal("Цена следующей крутки: " + purged.getRollXpCost()
-                                    + " ур. XP + " + purged.getRollDiamondCost() + " Алм.")
+                            .append(Component.literal(refStr + "Новая крутка: " + GrimoireData.REROLL_ESSENCE_COST
+                                    + " Эссенции или " + GrimoireData.REROLL_DIAMOND_COST + " Алмаз.")
                                     .withStyle(ChatFormatting.GRAY)));
 
                     int vfxType = switch (oldSchool) {
@@ -284,39 +262,34 @@ public record AltarActionPayload(BlockPos pos, int actionType, String payloadDat
                             new VfxPayload(vfxType, cx, cy, cz, 0, 1, 0, 1.2f));
                 }
 
-                case ACTION_INFUSE_POINTS -> {
+                case ACTION_INFUSE_POINTS, ACTION_INFUSE_ALL -> {
                     if (!data.isAwakened()) return;
                     ItemStack catalyst = altar.getCatalyst();
                     if (catalyst.isEmpty() || !ArcaneAltarBlockEntity.isCatalyst(catalyst)) return;
 
                     int itemCost = ArcaneAltarBlockEntity.getCatalystItemCost(catalyst, data);
-                    int xpCost = ArcaneAltarBlockEntity.getCatalystXpCost(catalyst, data);
-                    int yield = ArcaneAltarBlockEntity.getCatalystPointsYield(catalyst);
+                    int yieldPerBatch = ArcaneAltarBlockEntity.getCatalystPointsYield(catalyst);
+                    boolean infuseAll = (msg.actionType == ACTION_INFUSE_ALL);
+                    int batches = infuseAll ? Math.max(player.isCreative() ? 1 : 0, catalyst.getCount() / itemCost) : 1;
 
                     if (!player.isCreative()) {
-                        if (catalyst.getCount() < itemCost) {
+                        if (batches <= 0 || catalyst.getCount() < itemCost * batches) {
                             player.displayClientMessage(
                                     Component.literal("Недостаточно ресурса! Требуется " + itemCost + " шт.")
                                             .withStyle(ChatFormatting.RED), true);
                             return;
                         }
-                        if (player.experienceLevel < xpCost) {
-                            player.displayClientMessage(
-                                    Component.literal("Недостаточно опыта! Требуется " + xpCost + " ур.")
-                                            .withStyle(ChatFormatting.RED), true);
-                            return;
-                        }
-                        player.giveExperienceLevels(-xpCost);
-                        catalyst.shrink(itemCost);
+                        catalyst.shrink(itemCost * batches);
                     }
 
-                    GrimoireData updated = data.addPoints(yield, true);
+                    int totalYield = yieldPerBatch * batches;
+                    GrimoireData updated = data.addPoints(totalYield, true);
                     GrimoireItem.setData(grimoire, updated);
                     altar.syncToClient();
 
-                    level.playSound(null, msg.pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0f, 1.2f);
+                    level.playSound(null, msg.pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0f, infuseAll ? 1.45f : 1.2f);
                     PacketDistributor.sendToPlayersNear(level, null, cx, cy, cz, 80.0,
-                            new VfxPayload(ritualVfxFor(data.getSchool()), cx, cy, cz, 0, 1, 0, 1.0f));
+                            new VfxPayload(ritualVfxFor(data.getSchool()), cx, cy, cz, 0, 1, 0, infuseAll ? 1.45f : 1.0f));
                 }
 
                 case ACTION_UNLOCK_SPELL -> {

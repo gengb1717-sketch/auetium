@@ -67,7 +67,7 @@ public record WizardData(int level, int xp, int totalCasts, String boundSchoolId
     public static int xpForNextLevel(int currentLevel) {
         if (currentLevel >= MAX_LEVEL) return 0;
         int d = currentLevel - 1;
-        return 200 + d * 120 + d * d * 20;
+        return 180 + d * 85 + d * d * 10;
     }
 
     public int getXpToNextLevel() {

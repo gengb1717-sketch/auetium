@@ -7,6 +7,7 @@ import com.aetherium.arcana.item.AstralGreatswordItem;
 import com.aetherium.arcana.item.ChronoCubeItem;
 import com.aetherium.arcana.item.CrimsonMoonAmuletItem;
 import com.aetherium.arcana.item.EternalElixirItem;
+import com.aetherium.arcana.item.AetherEssenceItem;
 import com.aetherium.arcana.item.GrimoireItem;
 import com.aetherium.arcana.item.MagicalSetArmorItem;
 import net.minecraft.world.item.ArmorItem;
@@ -32,6 +33,9 @@ public class ModItems {
 
     public static final DeferredItem<GrimoireItem> GRIMOIRE = ITEMS.register("grimoire",
             () -> new GrimoireItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final DeferredItem<AetherEssenceItem> AETHER_ESSENCE = ITEMS.register("aether_essence",
+            () -> new AetherEssenceItem(new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON)));
 
     public static final DeferredItem<BlockItem> ARCANE_ALTAR = ITEMS.register("arcane_altar",
             () -> new BlockItem(ModBlocks.ARCANE_ALTAR.get(), new Item.Properties().rarity(Rarity.RARE)));

@@ -3,6 +3,7 @@ package com.aetherium.arcana.magic;
 import com.aetherium.arcana.AetheriumMod;
 import com.aetherium.arcana.network.WizardSyncPayload;
 import com.aetherium.arcana.registry.ModAttachments;
+import com.aetherium.arcana.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,6 +14,8 @@ import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.ElderGuardian;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -92,13 +95,23 @@ public class WizardProgressionManager {
             player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
                     SoundSource.PLAYERS, 0.85f, 1.25f);
             PlayerMagicManager.refillFull(player);
+            int essenceReward = 0;
+            for (int lvl = before.level() + 1; lvl <= after.level(); lvl++) {
+                essenceReward += (lvl >= 10) ? 2 : 1;
+            }
+            if (essenceReward > 0) {
+                ItemStack reward = new ItemStack(ModItems.AETHER_ESSENCE.get(), essenceReward);
+                if (!player.getInventory().add(reward)) {
+                    player.drop(reward, false);
+                }
+            }
             int pct = Math.round((ArcaneEquipmentHelper.getEffectiveDamageMultiplier(player, after) - 1.0f) * 100.0f);
             int maxMp = Math.round(ArcaneEquipmentHelper.getEffectiveMaxMana(player, after));
             player.sendSystemMessage(Component.literal("✦ Уровень Волшебника повышен: ")
                     .withStyle(ChatFormatting.GOLD)
                     .append(Component.literal("Ур. " + after.level() + " (" + after.getRankTitle() + ")")
                             .withStyle(ChatFormatting.AQUA))
-                    .append(Component.literal(" • Сила +" + pct + "% • Мана " + maxMp)
+                    .append(Component.literal(" • Сила +" + pct + "% • Мана " + maxMp + " • +" + essenceReward + " Эссенции")
                             .withStyle(ChatFormatting.YELLOW)));
         }
     }
@@ -106,6 +119,7 @@ public class WizardProgressionManager {
     @SubscribeEvent
     public static void onBossOrGolemKilled(LivingDeathEvent event) {
         LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide()) return;
         ServerPlayer killer = null;
         if (event.getSource().getEntity() instanceof ServerPlayer sp) {
             killer = sp;
@@ -125,6 +139,21 @@ public class WizardProgressionManager {
         // 3. Убийство Древнего Стража или Дракона Края -> открывает Тайную Школу Времени!
         if (victim instanceof ElderGuardian || victim instanceof EnderDragon) {
             unlockSecretSchool(killer, MagicSchool.TIME);
+        }
+
+        // 4. Дроп Эфирной Эссенции с враждебных мобов и боссов (основа прокачки без ванильного XP!)
+        int essenceDrop = 0;
+        if (victim instanceof WitherBoss || victim instanceof EnderDragon || victim instanceof Warden || victim instanceof ElderGuardian) {
+            essenceDrop = 8 + victim.getRandom().nextInt(7);
+        } else if (victim instanceof Monster) {
+            if (victim.getMaxHealth() >= 40.0f) {
+                essenceDrop = 2 + victim.getRandom().nextInt(3);
+            } else if (victim.getRandom().nextFloat() < 0.22f) {
+                essenceDrop = 1;
+            }
+        }
+        if (essenceDrop > 0) {
+            victim.spawnAtLocation(new ItemStack(ModItems.AETHER_ESSENCE.get(), essenceDrop));
         }
     }
 
